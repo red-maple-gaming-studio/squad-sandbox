@@ -1,7 +1,7 @@
 # Squad Sandbox
 
 A small static web version of our 3x3 squad board game, on the beach arena.
-Live: https://neo-prototype-consulting-ltd.github.io/squad-sandbox/
+Live: https://red-maple-gaming-studio.github.io/squad-sandbox/
 
 Design: Figma "Turn-Based RPG – Unit Fight Cards", section "Website · Squad Sandbox", and HacknPlan wiki #198.
 Asset sizes, colours and arena geometry: `assets/BUILD-NOTES.md`.
