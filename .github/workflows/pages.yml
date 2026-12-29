@@ -25,10 +25,10 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html style.css script.js _site/
+          cp index.html style.css script.js battle.html battle.css battle.js _site/
           mkdir -p _site/assets/arena
           cp assets/arena/beach-arena.jpg assets/arena/cells.json _site/assets/arena/
-          cp -r assets/units assets/placeholders _site/assets/
+          cp -r assets/units assets/placeholders assets/tier1 assets/tier2-3 _site/assets/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
