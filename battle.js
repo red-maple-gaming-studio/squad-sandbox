@@ -38,7 +38,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
 const LINES = [
-  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"]] },
+  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"], ["bowman-anim", "New Bowman"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
   { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
   { name: "Militia line", units: [["militia", "Militia"], ["skirmisher", "Skirmisher"], ["ranger", "Ranger"], ["rogue", "Rogue"], ["assassin", "Assassin"]] },
@@ -99,6 +99,17 @@ ANIMS["crossbow-anim"] = {
     },
   },
 };
+// New Bowman: the Archer_drawing_and_firing_bow video (72 frames at 24 fps: idle, nock, draw, release, back to idle),
+// grey background keyed out, saved at 0.7 size. Idle is video frame 1. shoot/ is every second frame (1, 3, ... 71) at
+// 12 fps; shoot-24fps/ keeps all 72. The video's arrow is removed once it leaves the bow (frame 45 = step 22) and an
+// arrow drawn on the board flies from the bow hand (bolt) to the enemy in front.
+ANIMS["bowman-anim"] = {
+  name: "New Bowman", ranged: true, shotAt: 22, bolt: [304, 106], arrow: true,
+  clips: {
+    idle: { frames: 1, fps: 1, w: 393, h: 490, ax: 150, ay: 487, ground: [107, 486, 218, 471], url: "assets/tier1/anim/bowman/idle/00.webp" },
+    attack: { frames: 36, fps: 12, w: 393, h: 490, ax: 150, ay: 487, ground: [107, 486, 218, 471], dir: "assets/tier1/anim/bowman/shoot", ext: "webp" },
+  },
+};
 const BOLT_SPEED = 1400; // board px a second
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
 const animUrl = (id, clip, i) => {
@@ -129,7 +140,7 @@ const UNIT_SCALE = {
   // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
   "fighter-anim2": 0.5,
   // New Crossbowman: helmet to feet 354 px in its video frames, so 197.5 on the board like the other foot units
-  "crossbow-anim": 0.419,
+  "crossbow-anim": 0.419, "bowman-anim": 0.49,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
   // Fighter line
@@ -373,8 +384,8 @@ function startPlay() {
       const flight = Math.max(0.15, Math.hypot(to[0] - from[0], to[1] - from[1]) / BOLT_SPEED);
       const tShot = A.shotAt / c.fps;
       // once, then the still again (also while other units are still finishing their run)
-      a.steps = [{ clip: "attack", seq: c.seq, fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
-      a.bolt = { t0: tShot, t1: tShot + flight, from, to };
+      a.steps = [{ clip: "attack", seq: c.seq || [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
+      a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else {
       const stop = tg.feetX - dir * A.reach;
@@ -426,9 +437,10 @@ function drawBolt(a, t) {
   if (!on) { if (b.el) { b.el.remove(); b.el = null; } return; }
   if (!b.el) {
     b.el = el("g", { class: "bolt" }, $("g-fx"));
-    el("line", { x1: -30, y1: 0, x2: 0, y2: 0, stroke: "#6b4423", "stroke-width": 3, "stroke-linecap": "round" }, b.el);
+    const len = b.arrow ? 52 : 30, w = b.arrow ? 2.2 : 3;   // an arrow is longer and thinner than a bolt
+    el("line", { x1: -len, y1: 0, x2: 0, y2: 0, stroke: "#6b4423", "stroke-width": w, "stroke-linecap": "round" }, b.el);
     el("polygon", { points: "0,-4 9,0 0,4", fill: "#4b5563" }, b.el);
-    el("polygon", { points: "-30,0 -38,-5 -34,0 -38,5", fill: "#e5e7eb" }, b.el);
+    el("polygon", { points: `${-len},0 ${-len - 8},-5 ${-len - 4},0 ${-len - 8},5`, fill: "#e5e7eb" }, b.el);
   }
   const u = (t - b.t0) / (b.t1 - b.t0);
   const x = b.from[0] + (b.to[0] - b.from[0]) * u, y = b.from[1] + (b.to[1] - b.from[1]) * u;
