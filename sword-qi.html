@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sword qi · Squad Sandbox</title>
+  <title>Song board · Squad Sandbox</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
   <style>
-    /* The page is the top bar plus one 16:9 stage: the painting, with the animation drawn over it on a canvas. */
+    /* The page is the top bar plus one 16:9 stage: the painting, with the board and its units drawn over it on a canvas. */
     body.qi { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
     .qi .topbar { flex: none; }
     .qi .actions button[aria-pressed="false"] { color: var(--muted); }
@@ -17,7 +17,7 @@
     .qi-main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; container-type: size; }
     .qi-stage { position: relative; aspect-ratio: 16 / 9; width: min(100cqw, 100cqh * 16 / 9); border-radius: 10px; overflow: hidden;
       background: #d9cba6 url("assets/sword-qi/background.webp") center / cover no-repeat; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
-    .qi-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .qi-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
     .qi-load { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px;
       background: rgba(18, 20, 26, .78); color: #fff; font: 600 13px Inter, sans-serif; }
     .qi-load[hidden] { display: none; }
@@ -26,69 +26,134 @@
 </head>
 <body class="qi">
   <header class="topbar">
-    <h1 class="logo">SWORD QI</h1>
+    <h1 class="logo">SONG BOARD</h1>
     <a class="page-link" href="index.html">← Squad Sandbox</a>
     <a class="page-link" href="battle.html">Battle board →</a>
     <div class="actions">
-      <button type="button" id="btn-pause" aria-pressed="false">❚❚ Pause</button>
-      <button type="button" id="btn-shadow" aria-pressed="true" title="Show or hide the ground shadow">Shadow: On</button>
+      <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
+      <button type="button" id="btn-shadow" aria-pressed="true" title="Show or hide the ground shadows">Shadow: On</button>
     </div>
   </header>
   <main class="qi-main">
     <div class="qi-stage" id="stage">
-      <canvas id="qi" width="1920" height="1080" role="img" aria-label="A swordsman on a courtyard swings his sword; crescents of sword qi fly off to the right"></canvas>
+      <canvas id="qi" width="1920" height="1080" role="img" aria-label="Two teams of Song-style units facing each other on a courtyard board, blue on the left and red on the right. Tap a unit, then a tile on its side, to move it."></canvas>
       <div class="qi-load" id="load">Loading…</div>
     </div>
   </main>
   <script>
     "use strict";
-    // The sprite frames are full 1280x720 layers: the warrior stands on the left third and the sword qi flies to the
-    // right edge. The layer is placed so his feet (FEET, frame px) stand on GROUND (stage px, the 1920x1080 painting),
-    // at a scale that takes the layer's right edge just past the painting's, so the qi flies right off the picture.
-    const FRAMES = 240, FPS = 24, FW = 1280, FH = 720;
-    const FEET = [308, 641], GROUND = [960, 800], SCALE = 1.03;
-    const X0 = GROUND[0] - FEET[0] * SCALE, Y0 = GROUND[1] - FEET[1] * SCALE;
-    // Ground shadow, as on the battle board: sun from the left, so a dark, flattened copy of the warrior leans right
-    // from his feet. Only the part of the layer around him casts it, so flying sword qi has no shadow.
-    const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24, SHADOW_ALPHA = 0.3, SHADOW_SRC_W = 640;
+    // A board on the courtyard painting (stage px, 1920x1080): 3 rows deep and 3 columns a side, blue on the left
+    // facing right, red on the right as a mirrored copy. The board narrows towards the back like the yard does.
+    const ROW_Y = [560, 672, 806, 966];                      // the 4 row lines, back to front
+    const HALF = y => 575 + (y - ROW_Y[0]) * 0.62;           // from the middle of the picture out to a side's far edge
+    const GAP = y => 46 + (y - ROW_Y[0]) * 0.06;             // from the middle to a side's near edge
+    const CX = 960, FEET_MARGIN = 0.14;                      // feet sit this share of the tile's height above its front line
+    const SIZE = y => 0.56 + (y - ROW_Y[0]) / (ROW_Y[3] - ROW_Y[0]) * 0.26;   // units grow towards the front
+    // col 0 is a side's back column (far from the enemy), col 2 its front one
+    const edge = (side, col, y) => { const d = HALF(y) - (HALF(y) - GAP(y)) * col / 3; return side === "blue" ? CX - d : CX + d; };
+    const quad = (side, r, c) => [[edge(side, c, ROW_Y[r]), ROW_Y[r]], [edge(side, c + 1, ROW_Y[r]), ROW_Y[r]], [edge(side, c + 1, ROW_Y[r + 1]), ROW_Y[r + 1]], [edge(side, c, ROW_Y[r + 1]), ROW_Y[r + 1]]];
+    const feetOf = (side, r, c) => { const y = ROW_Y[r + 1] - (ROW_Y[r + 1] - ROW_Y[r]) * FEET_MARGIN; return [(edge(side, c, y) + edge(side, c + 1, y)) / 2, y]; };
+    const TEAM = { blue: { fill: "rgba(59,130,246,.20)", line: "rgba(37,99,235,.85)" }, red: { fill: "rgba(220,38,38,.18)", line: "rgba(185,28,28,.85)" } };
+
+    // Units. The six idle loops are cut from the idle videos at one scale (assets/song/idle/idle.json holds each one's
+    // frame size, frame count and feet anchor). The Bowman has no idle video yet: it is the New Bowman's still, sized
+    // to the others, with a small breathing bob made in code.
+    const BOWMAN = { still: "assets/tier1/anim/bowman/idle/00.webp", w: 393, h: 490, ax: 150, ay: 487, ground: [107, 218], k: 0.66, breathe: 0.012, period: 3.4 };
+    const NAMES = { fighter: "Fighter", pikeman: "Pikeman", militia: "Militia", medic: "Medic", novice: "Novice", rider: "Rider", bowman: "Bowman" };
+    const START = { "0-0": "medic", "0-1": "bowman", "0-2": "pikeman", "1-0": "novice", "1-2": "fighter", "2-1": "rider", "2-2": "militia" };   // "row-col"
+    const board = { blue: { ...START }, red: { ...START } };
+    const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24, SHADOW_ALPHA = 0.3;
+
     const cv = document.getElementById("qi"), ctx = cv.getContext("2d"), load = document.getElementById("load");
-    const layer = document.createElement("canvas"); layer.width = FW; layer.height = FH; const lx = layer.getContext("2d");
-    // The effects are cut off at the video's own edges; fade the layer out towards its left, top and bottom so no
-    // straight cut shows on the painting.
-    const mask = document.createElement("canvas"); mask.width = FW; mask.height = FH;
-    { const m = mask.getContext("2d"); m.fillStyle = "#000"; m.fillRect(0, 0, FW, FH); m.globalCompositeOperation = "destination-out";
-      const fade = (x0, y0, x1, y1, r) => { const g = m.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); m.fillStyle = g; m.fillRect(...r); };
-      fade(0, 0, 90, 0, [0, 0, 90, FH]); fade(0, 0, 0, 70, [0, 0, FW, 70]); fade(0, FH, 0, FH - 40, [0, FH - 40, FW, 40]); }
-    const imgs = Array.from({ length: FRAMES }, (_, i) => { const im = new Image(); im.src = `assets/sword-qi/frames/${String(i).padStart(3, "0")}.webp`; return im; });
-    let shadow = true, paused = false, shown = -1, clock = 0, last = 0;
-    function draw(i) {
-      const im = imgs[i]; if (!im.complete || !im.naturalWidth) return false;
-      lx.globalCompositeOperation = "copy"; lx.drawImage(im, 0, 0); lx.globalCompositeOperation = "destination-in"; lx.drawImage(mask, 0, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    const work = document.createElement("canvas"), wx = work.getContext("2d", { willReadFrequently: true });
+    let UNITS = {}, shadow = true, tint = true, picked = null, t0 = 0;
+    const phase = {};                                        // each unit starts its loop at its own random frame
+    const phaseOf = (side, k) => (phase[side + k] ??= Math.random());
+
+    // Red team: the same sprite mirrored, with its blue cloth turned maroon. Blue-dominant pixels are recoloured, by how
+    // blue they are, so skin, leather, wood and steel stay as painted.
+    function reddened(img, w, h) {
+      work.width = w; work.height = h; wx.clearRect(0, 0, w, h); wx.drawImage(img, 0, 0, w, h);
+      const im = wx.getImageData(0, 0, w, h), p = im.data;
+      for (let i = 0; i < p.length; i += 4) {
+        if (!p[i + 3]) continue;
+        const r = p[i], g = p[i + 1], b = p[i + 2], m = Math.min(1, Math.max(0, (b - Math.max(r, g * 0.92) - 4) / 20));
+        if (!m) continue;
+        p[i] = r + (Math.min(255, b * 1.12) - r) * m; p[i + 1] = g + (g * 0.5 - g) * m; p[i + 2] = b + (r * 0.6 - b) * m;
+      }
+      wx.putImageData(im, 0, 0);
+      return work;
+    }
+    function drawUnit(side, k, now) {
+      const id = board[side][k]; if (!id) return;
+      const [r, c] = k.split("-").map(Number), [fx, fy] = feetOf(side, r, c), U = UNITS[id];
+      let img, sy = 1;
+      if (U.still) { img = U.img; sy = 1 + U.breathe * Math.sin((now / 1000 / U.period + phaseOf(side, k)) * 2 * Math.PI); }
+      else img = U.imgs[Math.floor((now / 1000 * U.fps) + phaseOf(side, k) * U.frames) % U.frames];
+      if (!img.complete || !img.naturalWidth) return;
+      const s = (U.k || 1) * SIZE(fy), dir = side === "red" ? -1 : 1;
+      const src = side === "red" ? reddened(img, U.w, U.h) : img;
       if (shadow && "filter" in ctx) {
-        const py = GROUND[1];
-        ctx.save(); ctx.filter = "brightness(0) blur(5px)"; ctx.globalAlpha = SHADOW_ALPHA;
-        ctx.setTransform(1, 0, -SHADOW_LEAN, SHADOW_FLAT, SHADOW_LEAN * py, py - SHADOW_FLAT * py);
-        ctx.drawImage(layer, 0, 0, SHADOW_SRC_W, FH, X0, Y0, SHADOW_SRC_W * SCALE, FH * SCALE);
+        // sun from the left: a dark, flattened copy leaning right from the feet line (never mirrored with the unit's facing)
+        ctx.save(); ctx.filter = "brightness(0) blur(3px)"; ctx.globalAlpha = SHADOW_ALPHA;
+        ctx.translate(fx, fy); ctx.transform(1, 0, -SHADOW_LEAN, SHADOW_FLAT, 0, 0);
+        ctx.transform(dir * s, 0, 0, s * sy, 0, 0);
+        ctx.drawImage(src, -U.ax, -U.ay, U.w, U.h);
         ctx.restore();
       }
-      ctx.drawImage(layer, X0, Y0, FW * SCALE, FH * SCALE);
-      shown = i; cv.dataset.frame = i; return true;
+      ctx.save(); ctx.translate(fx, fy); ctx.scale(dir * s, s * sy);
+      if (picked && picked.side === side && picked.k === k) { ctx.shadowColor = "#fde047"; ctx.shadowBlur = 18; }
+      ctx.drawImage(src, -U.ax, -U.ay, U.w, U.h);
+      ctx.restore();
     }
-    function tick(now) {
-      if (!paused) clock += Math.min(100, now - last) / 1000;
-      last = now;
-      const i = Math.floor(clock * FPS) % FRAMES;
-      if (i !== shown) draw(i);
-      requestAnimationFrame(tick);
+    function path(q) { ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+    function draw(now) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const side of ["blue", "red"]) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        path(quad(side, r, c));
+        const open = picked && picked.side === side && !(picked.k === `${r}-${c}`);
+        if (tint) { ctx.fillStyle = TEAM[side].fill; ctx.fill(); }
+        if (open) { ctx.fillStyle = "rgba(253,224,71,.16)"; ctx.fill(); }
+        ctx.lineWidth = 2; ctx.strokeStyle = tint ? TEAM[side].line : "rgba(60,50,30,.45)"; ctx.stroke();
+      }
+      for (let r = 0; r < 3; r++) for (const side of ["blue", "red"]) for (let c = 0; c < 3; c++) drawUnit(side, `${r}-${c}`, now);
+      cv.dataset.t = Math.round(now - t0);
     }
-    // Start once every frame is in, so the first loop doesn't stutter.
-    let got = 0;
-    Promise.all(imgs.map(im => (im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = im.onerror = r; })).then(() => { load.textContent = `Loading… ${Math.round(++got / FRAMES * 100)}%`; })))
-      .then(() => { load.hidden = true; last = performance.now(); requestAnimationFrame(tick); });
-    document.getElementById("btn-pause").addEventListener("click", e => { paused = !paused; e.currentTarget.textContent = paused ? "▶ Play" : "❚❚ Pause"; e.currentTarget.setAttribute("aria-pressed", paused); });
-    document.getElementById("btn-shadow").addEventListener("click", e => { shadow = !shadow; e.currentTarget.textContent = "Shadow: " + (shadow ? "On" : "Off"); e.currentTarget.setAttribute("aria-pressed", shadow); if (shown >= 0) draw(shown); });
-    window.__qi = { seek: i => { paused = true; clock = (i + 0.5) / FPS; return draw(i); } };   // for tests: hold one frame
+    function tick(now) { draw(now); requestAnimationFrame(tick); }
+
+    // Tap a unit, then a tile on its own side: it moves there, or swaps with the unit standing there.
+    function cellAt(e) {
+      const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * cv.width, y = (e.clientY - b.top) / b.height * cv.height;
+      for (const side of ["blue", "red"]) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { path(quad(side, r, c)); if (ctx.isPointInPath(x, y)) return { side, k: `${r}-${c}` }; }
+      return null;
+    }
+    cv.addEventListener("click", e => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const at = cellAt(e);
+      if (!at) { picked = null; return; }
+      if (!picked) { if (board[at.side][at.k]) picked = at; return; }
+      if (picked.side === at.side && picked.k !== at.k) {
+        const B = board[at.side], a = B[picked.k], b = B[at.k], pa = phase[at.side + picked.k], pb = phase[at.side + at.k];
+        if (b) B[picked.k] = b; else delete B[picked.k];
+        B[at.k] = a; phase[at.side + at.k] = pa; phase[at.side + picked.k] = pb;
+        picked = null;
+      } else picked = picked.k === at.k && picked.side === at.side ? null : (board[at.side][at.k] ? at : null);
+    });
+    document.getElementById("btn-shadow").addEventListener("click", e => { shadow = !shadow; e.currentTarget.textContent = "Shadow: " + (shadow ? "On" : "Off"); e.currentTarget.setAttribute("aria-pressed", shadow); });
+    document.getElementById("btn-tint").addEventListener("click", e => { tint = !tint; e.currentTarget.textContent = "Tile colour: " + (tint ? "On" : "Off"); e.currentTarget.setAttribute("aria-pressed", tint); });
+
+    // Load every frame first, so the loops don't stutter while pictures are still arriving.
+    fetch("assets/song/idle/idle.json?v=1").then(r => r.json()).then(meta => {
+      const all = [];
+      for (const [id, m] of Object.entries(meta)) {
+        UNITS[id] = { ...m, imgs: Array.from({ length: m.frames }, (_, i) => { const im = new Image(); im.src = `assets/song/idle/${id}/${String(i).padStart(3, "0")}.webp?v=1`; all.push(im); return im; }) };
+        UNITS[id].ground = m.ground;
+      }
+      const bow = new Image(); bow.src = BOWMAN.still; all.push(bow); UNITS.bowman = { ...BOWMAN, img: bow };
+      let got = 0;
+      return Promise.all(all.map(im => (im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = im.onerror = r; })).then(() => { load.textContent = `Loading… ${Math.round(++got / all.length * 100)}%`; })));
+    }).then(() => { load.hidden = true; t0 = performance.now(); window.__board = { board, UNITS, feetOf, quad }; requestAnimationFrame(tick); })
+      .catch(() => { load.textContent = "Couldn't load the unit pictures"; });
   </script>
 </body>
 </html>
