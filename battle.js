@@ -72,9 +72,11 @@ const ANIMS = {
   // attack-24fps/ keeps all 119 frames (WebP). hit: the frames where the blade lands.
   // Walk: Medieval_soldier_walking_with_sword video frames 77-115 (2 steps, loops cleanly), pink keyed out,
   // every second frame, played at 24 fps (twice the filmed pace); walk-24fps/ keeps all 39 frames. walkSpeed matches
-  // his steps at that rate, so the feet don't slide.
+  // his steps at that rate, so the feet don't slide. walkFar: up to `dist` board px he walks at walkSpeed; further than
+  // that he speeds up so the walk takes as long as a `dist` one, but never faster than `max` px a second. The walk's
+  // frame rate rises with the speed (the same board px per frame), so the feet still don't slide.
   "fighter-anim2": {
-    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 170,
+    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 170, walkFar: { dist: 450, max: 340 },
     clips: {
       idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402, ground: [64, 400, 180, 373] },
       walk: { frames: 20, fps: 24, w: 311, h: 392, ax: 112, ay: 387, ground: [40, 386, 200, 386] },
@@ -457,13 +459,15 @@ function startPlay() {
       a.hitWindow = [tHit, tHit + 0.3];
     } else {
       const stop = tg.feetX - dir * A.reach;
-      const walk = Math.abs(stop - home) / (A.walkSpeed || WALK_SPEED);
+      const D = Math.abs(stop - home), base = A.walkSpeed || WALK_SPEED, far = A.walkFar;
+      const speed = far && D > far.dist ? Math.min(far.max, base * D / far.dist) : base;
+      const walk = D / speed, wfps = A.clips.walk.fps * speed / base;
       const at = A.clips.attack;
       a.steps = [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
-        { clip: "walk", dur: walk, x0: home, x1: stop, flip: face },
+        { clip: "walk", dur: walk, fps: wfps, x0: home, x1: stop, flip: face },
         { clip: "attack", dur: at.frames / at.fps, x0: stop, x1: stop, flip: face },
-        { clip: "walk", dur: walk, x0: stop, x1: home, flip: !face },  // walk back facing home
+        { clip: "walk", dur: walk, fps: wfps, x0: stop, x1: home, flip: !face },  // walk back facing home
         { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
       ];
       const tAtk = 0.6 + walk;
