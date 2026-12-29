@@ -110,6 +110,13 @@ ANIMS["bowman-anim"] = {
     attack: { frames: 36, fps: 12, w: 393, h: 490, ax: 150, ay: 487, ground: [107, 486, 218, 471], dir: "assets/tier1/anim/bowman/shoot", ext: "webp" },
   },
 };
+// How high an arrow rises above the straight line to its target, in board px: more for a far target, a little more
+// again when the target stands higher on the board than the archer (it has to be lobbed up to it).
+function arrowArc(from, to) {
+  const dist = Math.hypot(to[0] - from[0], to[1] - from[1]), up = Math.max(0, from[1] - to[1]);
+  return Math.min(260, Math.max(30, dist * 0.16 + up * 0.25));
+}
+const ARROW_SPEED = 1000;
 const BOLT_SPEED = 1400; // board px a second
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
 const animUrl = (id, clip, i) => {
@@ -390,11 +397,13 @@ function startPlay() {
       const c = A.clips.attack, k2 = c.k || scaleOf(side, id);
       const from = [home + dir * (A.bolt[0] - c.ax) * k2, g.feetY + (A.bolt[1] - c.ay) * k2];
       const to = [tg.feetX - dir * 18, tg.feetY - 105];   // the target's chest
-      const flight = Math.max(0.15, Math.hypot(to[0] - from[0], to[1] - from[1]) / BOLT_SPEED);
+      const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      // an arrow is slower than a bolt and travels a longer, curved path
+      const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arrowArc(from, to) / Math.max(1, dist) : 1);
       const tShot = A.shotAt / c.fps;
       // once, then the still again (also while other units are still finishing their run)
       a.steps = [{ clip: "attack", seq: c.seq || [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
-      a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow };
+      a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc: A.arrow ? arrowArc(from, to) : 0 };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else {
       const stop = tg.feetX - dir * A.reach;
@@ -452,8 +461,13 @@ function drawBolt(a, t) {
     el("polygon", { points: `${-len},0 ${-len - 8},-5 ${-len - 4},0 ${-len - 8},5`, fill: "#e5e7eb" }, b.el);
   }
   const u = (t - b.t0) / (b.t1 - b.t0);
-  const x = b.from[0] + (b.to[0] - b.from[0]) * u, y = b.from[1] + (b.to[1] - b.from[1]) * u;
-  const ang = Math.atan2(b.to[1] - b.from[1], b.to[0] - b.from[0]) * 180 / Math.PI;
+  const dx = b.to[0] - b.from[0], dy = b.to[1] - b.from[1];
+  // A bolt flies straight. An arrow flies an arc from the bow to the target: it rises by b.arc at mid flight (set
+  // from the distance to the target, see arrowArc) on top of the straight line between the two points, so a far or
+  // higher target gets a taller, longer arc, and the arrow points along its path, nose down as it lands.
+  const lift = b.arc || 0;
+  const x = b.from[0] + dx * u, y = b.from[1] + dy * u - lift * 4 * u * (1 - u);
+  const ang = Math.atan2(dy - lift * 4 * (1 - 2 * u), dx) * 180 / Math.PI;
   b.el.setAttribute("transform", `translate(${x} ${y}) rotate(${ang})`);
 }
 
