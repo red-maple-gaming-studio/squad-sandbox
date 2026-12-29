@@ -51,6 +51,7 @@ for (const side of SIDES) for (const lane of HALF_LANES) for (const col of COLS)
 // pick: "melee" = first ground unit in each enemy lane; "any" = any enemy.
 const UNITS = {
   atlantica: [
+    { id: "fighter", name: "Fighter", pick: "melee", anim: true, rule: "Sword and shield. Hits one target. Press Play to see him walk to the enemy in front of him and back." },
     { id: "spear", name: "Spear", pick: "melee", rule: "Hits the target and the unit right behind it at 50%." },
     { id: "sword", name: "Sword", pick: "melee", rule: "Hits one target. Can't hit flyers." },
     { id: "axe", name: "Axe", pick: "melee", rule: "Hits the target and its neighbours in the same row at 50% (50% is a proposal)." },
@@ -62,6 +63,7 @@ const UNITS = {
     { id: "bard", name: "Bard", pick: "any", rule: "Hits the target and the unit right behind it at 50% (proposal). Stops at a gap." },
   ],
   ideas: [
+    { id: "fighter", name: "Fighter", pick: "melee", anim: true, rule: "Sword and shield. Hits one target. Press Play to see him walk to the enemy in front of him and back." },
     { id: "spear", name: "Spear", pick: "melee", rule: "Target 100%, the unit right behind it 50%, for hit and damage." },
     { id: "axe", name: "Axe", pick: "melee", rule: "Target 100%, its neighbours in the same row 50%, for hit and damage." },
     { id: "shield", name: "Sword + Shield", sprite: "sword", pick: "melee", rule: "Hits one target. Takes direct hits aimed at the ally right behind it." },
@@ -102,7 +104,7 @@ const GUARD_SAMPLE = {
 };
 
 // Short codes for shared links.
-const CODE = { spear: "s", sword: "w", axe: "a", bow: "b", gun: "g", cannon: "c", healer: "h", wizard: "z", bard: "d", shield: "p", lance: "l", dualaxes: "x", dualswords: "v", assassin: "n", mage: "m" };
+const CODE = { fighter: "f", spear: "s", sword: "w", axe: "a", bow: "b", gun: "g", cannon: "c", healer: "h", wizard: "z", bard: "d", shield: "p", lance: "l", dualaxes: "x", dualswords: "v", assassin: "n", mage: "m" };
 const FROM_CODE = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v, k]));
 
 // ---------- state ----------
@@ -403,6 +405,7 @@ function render() {
   renderInfo();
   document.body.classList.toggle("has-selection", !!selected);
   document.body.classList.toggle("has-half-spots", hasHalfSpots());
+  $("btn-play").disabled = playing || !fighters().length;
 }
 
 function renderList() {
@@ -486,11 +489,13 @@ function renderArena() {
       el("image", {
         href: spriteUrl(side, id, state.set), x: g.cx - 80, y: g.feetY - 150, width: 160, height: 150,
         preserveAspectRatio: "xMidYMax meet", class: "sprite" + (dim ? " dim" : "") + (lifted ? " lifted" : ""),
+        "data-side": side, "data-key": k,
       }, gs);
       const def = unitDef(state.set, id);
       const label = `${n} · ${(def ? def.name : id).toUpperCase()}`;
       const color = side === "blue" ? "#3b82f6" : "#ef4444";
       const name = pill(gs, g.cx, g.feetY - 160, label, color, { h: 28, charW: 10 });
+      name.dataset.side = side; name.dataset.key = k;
       if (isHalf(k)) {
         // With H12 and H23 both filled these pills lie over the upper unit, so they must not catch taps.
         const guard = pill(gs, g.cx, g.feetY - 187, stunsOf(side)[k] ? "STUNNED · 3/3" : "GUARD · 2 LANES", stunsOf(side)[k] ? "#8b5cf6" : color, { h: 22, charW: 8, cls: "guard-text" });
@@ -849,6 +854,110 @@ function onCancel(e) {
   render();
 }
 
+// ---------- Play: animated units walk to the enemy in front of them and back ----------
+// Sheets are one row of square frames (300 x 300 px), feet centred at the bottom like the still sprite.
+// Blue faces right, red faces left; the "-left" / "-right" sheets are the facing.
+const ANIM = {
+  fighter: { size: 300, fps: 12, idle: 12, walk: 13 },
+};
+const WALK_SPEED = 140;     // image pixels per second
+const STOP_GAP = 110;       // stop this far in front of the enemy's feet
+const IDLE_BEFORE = 600, PAUSE_AT_ENEMY = 400, IDLE_AFTER = 600; // ms
+let playing = false;
+const sheetUrl = (side, id, kind, facing) => `assets/units/${side}/${id}-${kind}-${facing}.webp`;
+
+// Every animated unit on the board, both sides.
+function fighters() {
+  const out = [];
+  for (const side of SIDES) for (const k of spotsInOrder()) {
+    const def = unitDef(state.set, board(side)[k]);
+    if (def && def.anim && ANIM[def.id]) out.push({ side, key: k, id: def.id });
+  }
+  return out;
+}
+// The enemy in front: the nearest enemy (front column first) in the unit's own lane.
+// On a half-tile spot both lanes count and the nearer enemy wins. With nobody in the lane,
+// the unit walks up to the enemy's empty front cell in its lane.
+function walkTarget(side, k) {
+  const enemySide = enemyOf(side), enemy = board(enemySide);
+  let best = null;
+  for (const lane of lanesOf(k)) for (let ci = 0; ci < 3; ci++) {
+    const occ = occupants(enemy, lane, ci);
+    if (!occ.length) continue;
+    if (!best || ci < best.ci) best = { ci, key: occ[0] };
+    break;
+  }
+  const g = GEOM[`${enemySide}:${best ? best.key : `${parseKey(k).lane}-front`}`];
+  const dir = side === "blue" ? 1 : -1;
+  return { x: g.cx - dir * STOP_GAP, feetY: g.feetY, found: !!best };
+}
+function preload(urls) {
+  return Promise.all(urls.map(u => new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = u; })));
+}
+function animSprite(parent, side, id, x, feetY) {
+  const a = ANIM[id];
+  const svg = el("svg", { x: x - 80, y: feetY - 150, width: 160, height: 150, viewBox: `0 0 ${a.size} ${a.size}`, preserveAspectRatio: "xMidYMax meet", class: "sprite" }, parent);
+  const img = el("image", { x: 0, y: 0, height: a.size }, svg);
+  let cur = "";
+  return {
+    set(kind, facing, frame, px, py) {
+      const url = sheetUrl(side, id, kind, facing);
+      if (url !== cur) { img.setAttribute("href", url); img.setAttribute("width", a.size * a[kind]); cur = url; }
+      svg.setAttribute("viewBox", `${(frame % a[kind]) * a.size} 0 ${a.size} ${a.size}`);
+      svg.setAttribute("x", px - 80);
+      svg.setAttribute("y", py - 150);
+    },
+  };
+}
+async function play() {
+  const units = fighters();
+  if (playing || !units.length) return;
+  playing = true;
+  closeMenu();
+  if (armed) setArmed(armed);
+  selected = null; targetKey = null;
+  render();
+  document.body.classList.add("is-playing");
+  const urls = [];
+  for (const u of units) for (const kind of ["idle", "walk"]) for (const f of ["left", "right"]) urls.push(sheetUrl(u.side, u.id, kind, f));
+  await preload(urls);
+
+  const layer = $("g-anim");
+  const runs = units.map(u => {
+    document.querySelectorAll(`#g-sprites [data-side="${u.side}"][data-key="${u.key}"]`).forEach(n => n.setAttribute("visibility", "hidden"));
+    const home = GEOM[`${u.side}:${u.key}`];
+    const to = walkTarget(u.side, u.key);
+    const fwd = u.side === "blue" ? "right" : "left", back = u.side === "blue" ? "left" : "right";
+    const walkMs = Math.abs(to.x - home.cx) / WALK_SPEED * 1000;
+    // Timeline: idle at home, walk there, pause, walk back, idle at home.
+    const t1 = IDLE_BEFORE, t2 = t1 + walkMs, t3 = t2 + PAUSE_AT_ENEMY, t4 = t3 + walkMs, t5 = t4 + IDLE_AFTER;
+    return { u, home, to, fwd, back, t: [t1, t2, t3, t4, t5], sprite: animSprite(layer, u.side, u.id, home.cx, home.feetY) };
+  });
+  const end = Math.max(...runs.map(r => r.t[4]));
+  const start = performance.now();
+  await new Promise(done => {
+    const step = now => {
+      const ms = now - start;
+      for (const r of runs) {
+        const a = ANIM[r.u.id];
+        const [t1, t2, t3, t4] = r.t;
+        const lerp = f => [r.home.cx + (r.to.x - r.home.cx) * f, r.home.feetY + (r.to.feetY - r.home.feetY) * f];
+        let kind = "idle", facing = r.fwd, pos = lerp(0), phase = ms;
+        if (ms >= t1 && ms < t2) { kind = "walk"; pos = lerp((ms - t1) / (t2 - t1)); phase = ms - t1; }
+        else if (ms >= t2 && ms < t3) { pos = lerp(1); }
+        else if (ms >= t3 && ms < t4) { kind = "walk"; facing = r.back; pos = lerp(1 - (ms - t3) / (t4 - t3)); phase = ms - t3; }
+        r.sprite.set(kind, facing, Math.floor(phase / 1000 * a.fps), pos[0], pos[1]);
+      }
+      if (ms < end) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+  layer.innerHTML = "";
+  document.body.classList.remove("is-playing");
+  playing = false;
+  render();
+}
+
 // ---------- wiring ----------
 function wire() {
   $("unit-list").addEventListener("pointerdown", e => {
@@ -881,6 +990,7 @@ function wire() {
     selected = null; targetKey = null; armed = null; $("hint").hidden = true;
     commit();
   }));
+  $("btn-play").addEventListener("click", play);
   $("btn-sample").addEventListener("click", () => {
     const s = SAMPLES[state.set];
     for (const side of SIDES) {
