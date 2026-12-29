@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sword qi · Squad Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=10">
+  <style>
+    /* The page is the top bar plus one 16:9 stage: the painting, with the animation drawn over it on a canvas. */
+    body.qi { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    .qi .topbar { flex: none; }
+    .qi .actions button[aria-pressed="false"] { color: var(--muted); }
+    .qi .actions { display: flex; position: static; flex-direction: row; background: none; border: 0; padding: 0; margin-left: auto; }   /* two buttons: no phone menu needed */
+    .qi-main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; container-type: size; }
+    .qi-stage { position: relative; aspect-ratio: 16 / 9; width: min(100cqw, 100cqh * 16 / 9); border-radius: 10px; overflow: hidden;
+      background: #d9cba6 url("assets/sword-qi/background.webp") center / cover no-repeat; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+    .qi-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .qi-load { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px;
+      background: rgba(18, 20, 26, .78); color: #fff; font: 600 13px Inter, sans-serif; }
+    .qi-load[hidden] { display: none; }
+    @media (max-height: 500px) { .qi-main { padding: 4px; } .qi .logo { font-size: 18px; } .qi .actions button { padding: 4px 10px; font-size: 12px; } }
+  </style>
+</head>
+<body class="qi">
+  <header class="topbar">
+    <h1 class="logo">SWORD QI</h1>
+    <a class="page-link" href="index.html">← Squad Sandbox</a>
+    <a class="page-link" href="battle.html">Battle board →</a>
+    <div class="actions">
+      <button type="button" id="btn-pause" aria-pressed="false">❚❚ Pause</button>
+      <button type="button" id="btn-shadow" aria-pressed="true" title="Show or hide the ground shadow">Shadow: On</button>
+    </div>
+  </header>
+  <main class="qi-main">
+    <div class="qi-stage" id="stage">
+      <canvas id="qi" width="1920" height="1080" role="img" aria-label="A swordsman on a courtyard swings his sword; crescents of sword qi fly off to the right"></canvas>
+      <div class="qi-load" id="load">Loading…</div>
+    </div>
+  </main>
+  <script>
+    "use strict";
+    // The sprite frames are full 1280x720 layers: the warrior stands on the left third and the sword qi flies to the
+    // right edge. The layer is placed so his feet (FEET, frame px) stand on GROUND (stage px, the 1920x1080 painting),
+    // at a scale that takes the layer's right edge just past the painting's, so the qi flies right off the picture.
+    const FRAMES = 240, FPS = 24, FW = 1280, FH = 720;
+    const FEET = [308, 641], GROUND = [960, 800], SCALE = 1.03;
+    const X0 = GROUND[0] - FEET[0] * SCALE, Y0 = GROUND[1] - FEET[1] * SCALE;
+    // Ground shadow, as on the battle board: sun from the left, so a dark, flattened copy of the warrior leans right
+    // from his feet. Only the part of the layer around him casts it, so flying sword qi has no shadow.
+    const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24, SHADOW_ALPHA = 0.3, SHADOW_SRC_W = 640;
+    const cv = document.getElementById("qi"), ctx = cv.getContext("2d"), load = document.getElementById("load");
+    const layer = document.createElement("canvas"); layer.width = FW; layer.height = FH; const lx = layer.getContext("2d");
+    // The effects are cut off at the video's own edges; fade the layer out towards its left, top and bottom so no
+    // straight cut shows on the painting.
+    const mask = document.createElement("canvas"); mask.width = FW; mask.height = FH;
+    { const m = mask.getContext("2d"); m.fillStyle = "#000"; m.fillRect(0, 0, FW, FH); m.globalCompositeOperation = "destination-out";
+      const fade = (x0, y0, x1, y1, r) => { const g = m.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); m.fillStyle = g; m.fillRect(...r); };
+      fade(0, 0, 90, 0, [0, 0, 90, FH]); fade(0, 0, 0, 70, [0, 0, FW, 70]); fade(0, FH, 0, FH - 40, [0, FH - 40, FW, 40]); }
+    const imgs = Array.from({ length: FRAMES }, (_, i) => { const im = new Image(); im.src = `assets/sword-qi/frames/${String(i).padStart(3, "0")}.webp`; return im; });
+    let shadow = true, paused = false, shown = -1, clock = 0, last = 0;
+    function draw(i) {
+      const im = imgs[i]; if (!im.complete || !im.naturalWidth) return false;
+      lx.globalCompositeOperation = "copy"; lx.drawImage(im, 0, 0); lx.globalCompositeOperation = "destination-in"; lx.drawImage(mask, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      if (shadow && "filter" in ctx) {
+        const py = GROUND[1];
+        ctx.save(); ctx.filter = "brightness(0) blur(5px)"; ctx.globalAlpha = SHADOW_ALPHA;
+        ctx.setTransform(1, 0, -SHADOW_LEAN, SHADOW_FLAT, SHADOW_LEAN * py, py - SHADOW_FLAT * py);
+        ctx.drawImage(layer, 0, 0, SHADOW_SRC_W, FH, X0, Y0, SHADOW_SRC_W * SCALE, FH * SCALE);
+        ctx.restore();
+      }
+      ctx.drawImage(layer, X0, Y0, FW * SCALE, FH * SCALE);
+      shown = i; cv.dataset.frame = i; return true;
+    }
+    function tick(now) {
+      if (!paused) clock += Math.min(100, now - last) / 1000;
+      last = now;
+      const i = Math.floor(clock * FPS) % FRAMES;
+      if (i !== shown) draw(i);
+      requestAnimationFrame(tick);
+    }
+    // Start once every frame is in, so the first loop doesn't stutter.
+    let got = 0;
+    Promise.all(imgs.map(im => (im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = im.onerror = r; })).then(() => { load.textContent = `Loading… ${Math.round(++got / FRAMES * 100)}%`; })))
+      .then(() => { load.hidden = true; last = performance.now(); requestAnimationFrame(tick); });
+    document.getElementById("btn-pause").addEventListener("click", e => { paused = !paused; e.currentTarget.textContent = paused ? "▶ Play" : "❚❚ Pause"; e.currentTarget.setAttribute("aria-pressed", paused); });
+    document.getElementById("btn-shadow").addEventListener("click", e => { shadow = !shadow; e.currentTarget.textContent = "Shadow: " + (shadow ? "On" : "Off"); e.currentTarget.setAttribute("aria-pressed", shadow); if (shown >= 0) draw(shown); });
+    window.__qi = { seek: i => { paused = true; clock = (i + 0.5) / FPS; return draw(i); } };   // for tests: hold one frame
+  </script>
+</body>
+</html>
