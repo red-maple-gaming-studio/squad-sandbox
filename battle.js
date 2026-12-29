@@ -64,7 +64,7 @@ const ANIMS = {
     clips: {
       idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379, ground: [185, 376, 253, 360] },
       walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379, ground: [120, 375, 260, 375] },
-      attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411, ground: [185, 408, 253, 392] },
+      attack: { frames: 14, fps: 18, w: 576, h: 416, ax: 192, ay: 411, ground: [185, 408, 253, 392] },
     },
   },
   // Idle: the still PNG. Attack: Attacking_sprite_descending_from video frames 1-95 (0-based; guard, raise, lunge and
