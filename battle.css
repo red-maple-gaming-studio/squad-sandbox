@@ -48,7 +48,9 @@ body.no-tint .cell.occ-blue, body.no-tint .cell.occ-red { fill: transparent; str
 @media (max-height: 500px) and (orientation: landscape) { .play-btn { padding: 3px 12px; font-size: 12px; } }
 body.playing #unit-list, body.playing #arena { pointer-events: none; }
 body.playing #btn-sample, body.playing #btn-clear { pointer-events: none; opacity: .5; }
-#g-sprites .sprite.hit { filter: brightness(1.6) drop-shadow(0 0 6px #ef4444); }
+/* One being-hit reaction: a bright flash that settles. battle.js takes the class off between hits, so each hit restarts it. */
+#g-sprites .sprite.hit { filter: brightness(1.6) drop-shadow(0 0 6px #ef4444); animation: hit-flash .25s ease-out; }
+@keyframes hit-flash { from { filter: brightness(2.4) drop-shadow(0 0 12px #ef4444); } to { filter: brightness(1.3) drop-shadow(0 0 4px #ef4444); } }
 .battle .ghost { object-fit: contain; object-position: 50% 100%; }
 /* New Crossbowman's card: a wide video frame, the figure sits left of the middle */
 

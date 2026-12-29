@@ -149,6 +149,7 @@ const animUrl = (id, clip, i) => {
 };
 const canPlay = isAnim;
 const WALK_SPEED = 160; // board px a second
+const HIT_FLASH = 0.25, HIT_GAP = 0.1; // seconds: how long one being-hit reaction lasts, and the pause before the next
 const unitName = id => unitDef(id).name;
 const spriteUrl = (side, id) => (isAnim(id) ? animUrl(id, "idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
 // No red Tier 2-3 sprite yet: show the blue one mirrored on the red side.
@@ -483,7 +484,15 @@ function startPlay() {
   }
   if (!actors.length) { flashHint("No enemy in the animated unit's row to attack"); return; }
   if (missing) flashHint("An animated unit with no enemy in its row stays put");
-  play = { actors, t0: performance.now() };
+  // Every hit plays its own reaction on its target. A unit's hits queue up: one that lands while a reaction is still
+  // playing (or right on top of another) waits and plays straight after it, HIT_GAP apart, so each one shows.
+  const landed = new Map();
+  for (const a of actors) if (a.target) landed.set(a.target, [...(landed.get(a.target) || []), a.hitWindow[0]]);
+  const hits = [...landed].map(([target, times]) => {
+    let free = 0;
+    return { target, windows: times.sort((x, y) => x - y).map(t => { const s = Math.max(t, free); free = s + HIT_FLASH + HIT_GAP; return [s, s + HIT_FLASH]; }) };
+  });
+  play = { actors, hits, end: Math.max(0, ...hits.map(h => h.windows.at(-1)[1])), t0: performance.now() };
   document.body.classList.add("playing");
   updatePlayButton();
 }
@@ -499,7 +508,6 @@ function playFrame(a, t) {
   if (st.seq) i = st.seq[Math.min(st.seq.length - 1, i)];
   else i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
   setFrame(a.img, a.side, a.id, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
-  if (a.target) a.target.classList.toggle("hit", T >= a.hitWindow[0] && T < a.hitWindow[1]);
   if (a.bolt) drawBolt(a, T);
 }
 
@@ -568,6 +576,8 @@ function tick(now) {
       playFrame(a, t);
       if (t < a.total) done = false;
     }
+    for (const h of play.hits) h.target.classList.toggle("hit", h.windows.some(w => t >= w[0] && t < w[1]));
+    if (t < play.end) done = false;
     if (done) {
       play = null;
       idleT0 = now;
