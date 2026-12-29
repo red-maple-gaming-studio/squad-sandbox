@@ -66,15 +66,17 @@ const ANIMS = {
       attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
     },
   },
-  // Idle: the still PNG. Attack: the downward-slash sheet 5a118522 (7 frames, magenta keyed out).
+  // Idle: the still PNG. Attack: Attacking_sprite_descending_from video frames 1-95 (0-based; guard, raise, lunge and
+  // slash, hold, back to guard), background, slash streak, sparks and dust keyed out, every second frame at 12 fps.
+  // attack-24fps/ keeps all 119 frames (WebP). hit: the frames where the blade lands.
   // Walk: Medieval_soldier_walking_with_sword video frames 77-115 (2 steps, loops cleanly), pink keyed out,
   // every second frame at 12 fps; walk-24fps/ keeps all 39 frames. walkSpeed matches his steps, so the feet don't slide.
   "fighter-anim2": {
-    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 115, hit: [4, 5], walkSpeed: 85,
+    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 85,
     clips: {
       idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402 },
       walk: { frames: 20, fps: 12, w: 311, h: 392, ax: 112, ay: 387 },
-      attack: { frames: 7, fps: 9, w: 293, h: 480, ax: 123, ay: 478 },
+      attack: { frames: 48, fps: 12, w: 575, h: 452, ax: 172, ay: 449 },
     },
   },
 };
