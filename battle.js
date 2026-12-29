@@ -85,20 +85,22 @@ const ANIMS = {
   },
 };
 // New Crossbowman: the still Tier 2-3 Crossbowman sprite everywhere (board, card, drag ghost), and the plants-shield
-// video only while it attacks on Play (frames 58-120: crouch behind the pavise, rise, aim, shoot, hold; then back
-// down into the crouch), played once. The video's own bolt leaves the frame after 3 frames and a drawn bolt carries
-// on from there (shotAt, bolt) to the enemy in front. The ground shadow painted into the video is keyed out of the
-// frames, so the board's own shadow is the only one. The attack clip has its own scale (k) and anchor so the man
-// stands as tall as the still, on the same feet. The files still sit in the "arbalest" folder.
+// video only while it attacks on Play: frames 45-120 (he pulls the pavise down, plants it, crouches behind it, rises,
+// aims, shoots, holds), all 76 played once, then every second frame backwards so he takes the pavise up again.
+// The video's own bolt leaves the frame after 3 frames and a drawn bolt carries on from there (shotAt, bolt) to the
+// enemy in front. The ground shadow painted into the video is keyed out of the frames, so the board's own shadow is
+// the only one. The attack clip has its own scale (k) and anchor: the man stands as tall as the still and the middle
+// of his two feet sits where the still's does. fade: the still and the clip's first frame are different poses, so
+// each dissolves into the other over this many seconds instead of cutting. The files sit in the "arbalest" folder.
 ANIMS["crossbow-anim"] = {
-  name: "New Crossbowman", ranged: true,
+  name: "New Crossbowman", ranged: true, fade: 0.18,
   card: "assets/tier2-3/crossbowman.png?v=2",
-  shotAt: 48, bolt: [478, 87],                   // attack step where the video bolt leaves the frame, and where (frame px)
+  shotAt: 61, bolt: [478, 87],                   // attack step where the video bolt leaves the frame, and where (frame px)
   clips: {
     idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556, url: "assets/tier2-3/crossbowman.png?v=2", ground: [161, 553, 323, 531] },
     attack: {
-      frames: 63, fps: 24, w: 481, h: 359, ax: 137, ay: 359, k: 0.56, ground: [27, 358, 296, 358], dir: "assets/tier2-3/anim/arbalest", ext: "webp", ver: "?v=2",
-      seq: [...Array(63).keys(), ...Array.from({ length: 37 }, (_, j) => 36 - j)],
+      frames: 76, fps: 24, w: 481, h: 359, ax: 130, ay: 359, k: 0.56, ground: [27, 358, 296, 358], dir: "assets/tier2-3/anim/arbalest", ext: "webp", ver: "?v=3",
+      seq: [...Array(76).keys(), ...Array.from({ length: 37 }, (_, j) => 74 - 2 * j), 0],
     },
   },
 };
@@ -427,7 +429,11 @@ function startPlay() {
       const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arrowArc(from, to) / Math.max(1, dist) : 1);
       const tShot = A.shotAt / c.fps;
       // once, then the still again (also while other units are still finishing their run)
-      a.steps = [{ clip: "attack", seq: c.seq || [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
+      const seq = c.seq || [...Array(c.frames).keys()];
+      a.steps = [
+        { clip: "attack", seq, fps: c.fps, x0: home, x1: home, flip: face, fade: A.fade, from: { clip: "idle", i: 0 } },
+        { clip: "idle", dur: A.fade || 0.05, x0: home, x1: home, flip: face, fade: A.fade, from: { clip: "attack", i: seq.at(-1) } },
+      ];
       a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc: A.arrow ? arrowArc(from, to) : 0 };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else if (A.rider) {
@@ -481,6 +487,13 @@ function startPlay() {
     const gs = $("g-sprites"), row = Number(k[0]);
     const after = [...gs.children].find(n => Number(n.dataset.row) > row);
     gs.insertBefore(img, after || null);
+    if (A.fade) {
+      // the look being left, drawn over the new one and fading out (see playFrame)
+      a.ghost = el("image", { opacity: 0, "pointer-events": "none" });
+      a.ghost.dataset.row = row;
+      setFrame(a.ghost, side, id, "idle", 0, a.steps[0].x0, a.feetY, a.steps[0].flip);
+      gs.insertBefore(a.ghost, img.nextSibling);
+    }
   }
   if (!actors.length) { flashHint("No enemy in the animated unit's row to attack"); return; }
   if (missing) flashHint("An animated unit with no enemy in its row stays put");
@@ -507,7 +520,13 @@ function playFrame(a, t) {
   let i = Math.floor(t * fps);
   if (st.seq) i = st.seq[Math.min(st.seq.length - 1, i)];
   else i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
-  setFrame(a.img, a.side, a.id, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
+  const x = st.x0 + (st.x1 - st.x0) * u;
+  setFrame(a.img, a.side, a.id, st.clip, i, x, a.feetY, st.flip);
+  if (a.ghost) {
+    const f = st.fade && st.from && t < st.fade ? 1 - t / st.fade : 0;
+    if (f > 0) setFrame(a.ghost, a.side, a.id, st.from.clip, st.from.i, x, a.feetY, st.flip);
+    a.ghost.setAttribute("opacity", f.toFixed(3));
+  }
   if (a.bolt) drawBolt(a, T);
 }
 
