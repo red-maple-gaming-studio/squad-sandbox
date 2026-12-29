@@ -55,10 +55,11 @@
     const feetOf = (side, r, c) => { const y = ROW_Y[r + 1] - (ROW_Y[r + 1] - ROW_Y[r]) * FEET_MARGIN; return [(edge(side, c, y) + edge(side, c + 1, y)) / 2, y]; };
     const TEAM = { blue: { fill: "rgba(59,130,246,.20)", line: "rgba(37,99,235,.85)" }, red: { fill: "rgba(220,38,38,.18)", line: "rgba(185,28,28,.85)" } };
 
-    // Units. The six idle loops are cut from the idle videos at one scale (assets/song/idle/idle.json holds each one's
-    // frame size, frame count and feet anchor). The Bowman has no idle video yet: it is the New Bowman's still, sized
-    // to the others, with a small breathing bob made in code.
-    const BOWMAN = { still: "assets/tier1/anim/bowman/idle/00.webp", w: 393, h: 490, ax: 150, ay: 487, ground: [107, 218], k: 0.66, breathe: 0.012, period: 3.4 };
+    // Units: seven idle loops cut from the idle videos (assets/song/idle/idle.json holds each one's frame size, frame
+    // count and feet anchor). Each video framed its unit to fill the picture, so the cuts are all about the same
+    // height; idle.json also gives `figure`, the unit's measured height in its frames (head or hat top to soles or
+    // hooves, without spear or plume), and `k`, the scale that brings it to its height in the Song lineup picture
+    // relative to the Fighter (`ratio`). The depth scaling (SIZE) applies on top.
     const NAMES = { fighter: "Fighter", pikeman: "Pikeman", militia: "Militia", medic: "Medic", novice: "Novice", rider: "Rider", bowman: "Bowman" };
     const START = { "0-0": "medic", "0-1": "bowman", "0-2": "pikeman", "1-0": "novice", "1-2": "fighter", "2-1": "rider", "2-2": "militia" };   // "row-col"
     const board = { blue: { ...START }, red: { ...START } };
@@ -87,9 +88,7 @@
     function drawUnit(side, k, now) {
       const id = board[side][k]; if (!id) return;
       const [r, c] = k.split("-").map(Number), [fx, fy] = feetOf(side, r, c), U = UNITS[id];
-      let img, sy = 1;
-      if (U.still) { img = U.img; sy = 1 + U.breathe * Math.sin((now / 1000 / U.period + phaseOf(side, k)) * 2 * Math.PI); }
-      else img = U.imgs[Math.floor((now / 1000 * U.fps) + phaseOf(side, k) * U.frames) % U.frames];
+      const img = U.imgs[Math.floor((now / 1000 * U.fps) + phaseOf(side, k) * U.frames) % U.frames], sy = 1;
       if (!img.complete || !img.naturalWidth) return;
       const s = (U.k || 1) * SIZE(fy), dir = side === "red" ? -1 : 1;
       const src = side === "red" ? reddened(img, U.w, U.h) : img;
@@ -143,13 +142,12 @@
     document.getElementById("btn-tint").addEventListener("click", e => { tint = !tint; e.currentTarget.textContent = "Tile colour: " + (tint ? "On" : "Off"); e.currentTarget.setAttribute("aria-pressed", tint); });
 
     // Load every frame first, so the loops don't stutter while pictures are still arriving.
-    fetch("assets/song/idle/idle.json?v=1").then(r => r.json()).then(meta => {
+    fetch("assets/song/idle/idle.json?v=2").then(r => r.json()).then(meta => {
       const all = [];
       for (const [id, m] of Object.entries(meta)) {
         UNITS[id] = { ...m, imgs: Array.from({ length: m.frames }, (_, i) => { const im = new Image(); im.src = `assets/song/idle/${id}/${String(i).padStart(3, "0")}.webp?v=1`; all.push(im); return im; }) };
         UNITS[id].ground = m.ground;
       }
-      const bow = new Image(); bow.src = BOWMAN.still; all.push(bow); UNITS.bowman = { ...BOWMAN, img: bow };
       let got = 0;
       return Promise.all(all.map(im => (im.decode ? im.decode().catch(() => {}) : new Promise(r => { im.onload = im.onerror = r; })).then(() => { load.textContent = `Loading… ${Math.round(++got / all.length * 100)}%`; })));
     }).then(() => { load.hidden = true; t0 = performance.now(); window.__board = { board, UNITS, feetOf, quad }; requestAnimationFrame(tick); })
