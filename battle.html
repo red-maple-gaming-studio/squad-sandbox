@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Battle board · Squad Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="battle.css?v=8">
+</head>
+<body class="battle">
+  <div id="rotate" role="alert">
+    <div class="rotate-box">
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 44a26 26 0 0 0 24 16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 55l6 5-6 4" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <h2>Turn your phone sideways</h2>
+      <p>The board needs the wide screen.</p>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <h1 class="logo">BATTLE BOARD</h1>
+    <a class="page-link" href="index.html">← Squad Sandbox</a>
+    <button type="button" id="btn-play" class="play-btn" disabled title="Place the New Fighter on the board first">▶ Play</button>
+    <div class="actions" id="actions">
+      <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
+      <div class="zoom-group" role="group" aria-label="Zoom">
+        <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="btn-zoom-reset" title="Reset zoom">100%</button>
+        <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
+      </div>
+      <button type="button" id="btn-sample">Load sample</button>
+      <button type="button" id="btn-clear">Clear board</button>
+    </div>
+    <button type="button" id="btn-menu" class="menu-btn" aria-label="More actions" aria-expanded="false">⋯</button>
+  </header>
+
+  <main class="layout">
+    <aside class="side">
+      <div class="units-panel" id="units-panel">
+        <div class="panel-title">Units</div>
+        <ul id="unit-list" class="unit-list"></ul>
+        <div class="remove-label" aria-hidden="true">Drop to remove</div>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="arena-wrap">
+        <svg id="arena" viewBox="0 0 2048 1152" role="img" aria-label="Meadow battle board with the Blue and Red 3x3 grids">
+          <image href="assets/tier1/background.png" x="0" y="0" width="2048" height="1152"/>
+          <g id="g-cells"></g>
+          <g id="g-counts"></g>
+          <g id="g-sprites"></g>
+          <g id="g-preview"></g>
+        </svg>
+        <div id="hint" class="hint" hidden></div>
+      </div>
+      <p class="battle-note">Drag a unit onto a tile of either side. Drag a placed unit to another tile to move it (onto a filled tile to swap), or off the board to remove it. Without dragging: tap a unit, then tap a tile. Place the New Fighter and press Play to watch it walk to the enemy in front of it, attack and walk back. When zoomed in, drag an empty spot to pan; the mouse wheel and pinch zoom too.</p>
+    </section>
+  </main>
+
+  <script src="battle.js?v=9"></script>
+</body>
+</html>

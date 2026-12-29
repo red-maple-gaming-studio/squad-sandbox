@@ -60,6 +60,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--muted);
 }
 .set-toggle button.active { background: var(--blue); color: #fff; }
+.page-link {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cell);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.page-link:hover { border-color: var(--muted); color: #fff; }
 .actions { margin-left: auto; display: flex; gap: 8px; }
 .actions button, .info button, .sheet button {
   background: var(--cell);
@@ -320,6 +331,7 @@ body:not(.has-half-spots) .half-only { display: none; }
   .topbar { height: 40px; gap: 10px; padding: 0 10px; position: relative; }
   .logo { font-size: 18px; }
   .set-toggle button { padding: 3px 10px; font-size: 12px; }
+  .page-link { padding: 3px 10px; font-size: 12px; }
   .menu-btn {
     display: block;
     margin-left: auto;

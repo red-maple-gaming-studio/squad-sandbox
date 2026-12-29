@@ -1,0 +1,51 @@
+/* Battle board page. Builds on style.css (the Squad Sandbox look). */
+.battle .arena-wrap { background: #e8dbb2; }
+.battle .unit-list { grid-template-columns: 1fr 1fr; }
+/* The figure fills only the middle of each 512x576 sprite, so zoom it in the card. */
+.battle .unit-card { overflow: hidden; }
+.battle .unit-card img { width: 72px; height: 81px; transform: scale(1.7); transform-origin: 50% 62%; }
+/* Bigger drag ghost for the same reason; battle.js keeps its feet just under the pointer. */
+.battle .ghost { width: 170px; height: 191px; }
+.battle .units-panel.remove-zone .remove-label { margin-top: 10px; }
+.battle-note { color: var(--muted); font-size: 12px; margin: 8px 4px; max-width: 1120px; }
+
+/* Tile colour off: only the grid drawn in background.png shows. Drag highlights still show while dragging. */
+body.no-tint .cell.occ-blue, body.no-tint .cell.occ-red { fill: transparent; stroke: none; }
+.zoom-group { display: inline-flex; }
+.zoom-group button { border-radius: 0; margin-left: -1px; min-width: 40px; }
+.zoom-group button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.zoom-group button:last-child { border-radius: 0 8px 8px 0; }
+#btn-zoom-reset { min-width: 64px; font-variant-numeric: tabular-nums; }
+.battle .arena-wrap.zoomed #arena { cursor: grab; }
+.battle .arena-wrap.panning #arena { cursor: grabbing; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .battle .layout { grid-template-columns: minmax(0, 1fr) 200px; }
+  .battle-note { display: none; }
+  .battle .unit-card img { width: 46px; height: 52px; transform-origin: 50% 60%; }
+  .battle .ghost { width: 120px; height: 135px; }
+  .battle .unit-card { padding: 4px 4px 6px; }
+  .zoom-group { width: 100%; }
+  .zoom-group button { flex: 1; }
+}
+.battle-count { font-size: 30px; }
+.battle .unit-card .name { position: relative; z-index: 1; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+/* Units panel grouped by class line; Tier 2-3 figures fill more of their frame, so zoom them less. */
+.battle .units-panel { max-height: calc(100vh - 96px); overflow-y: auto; }
+.battle .line-title { grid-column: 1 / -1; margin: 8px 2px 0; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.battle .line-title:first-child { margin-top: 0; }
+.battle .unit-card.t23 img { transform: scale(1.4); transform-origin: 50% 58%; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .battle .units-panel { max-height: none; }
+  .battle .line-title { font-size: 9px; margin-top: 4px; }
+}
+
+/* New animated Fighter: its square frames fill more of the card, and Play locks the board while it runs. */
+.battle .unit-card.anim img { transform: scale(1.15); transform-origin: 50% 60%; }
+.play-btn { background: #16a34a; border: 1px solid #15803d; border-radius: 8px; padding: 8px 16px; color: #fff; font-weight: 700; white-space: nowrap; }
+.play-btn:hover:not(:disabled) { background: #15803d; }
+.play-btn:disabled { background: var(--cell); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+@media (max-height: 500px) and (orientation: landscape) { .play-btn { padding: 3px 12px; font-size: 12px; } }
+body.playing #unit-list, body.playing #arena { pointer-events: none; }
+body.playing #btn-sample, body.playing #btn-clear { pointer-events: none; opacity: .5; }
+#g-sprites .sprite.hit { filter: brightness(1.6) drop-shadow(0 0 6px #ef4444); }

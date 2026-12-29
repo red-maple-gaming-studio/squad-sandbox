@@ -1,0 +1,664 @@
+// Battle board: two 3x3 squads of Tier 1 units on the meadow, placed by drag and drop.
+// The drag code follows script.js (the Squad Sandbox): pointer events, so it also works on touch screens.
+
+"use strict";
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const SIDES = ["blue", "red"];
+const STORAGE_KEY = "squad-sandbox:battle:v1";
+
+// ---------- board geometry (background.png pixels, 2048x1152, measured from the image) ----------
+const ROW_Y = [423, 579, 780, 996];
+// Slanted column lines: x at the top line (y 423) and the bottom line (y 996), left to right on screen.
+const COL_LINES = {
+  blue: [[262.4, 15.7], [464.6, 268.3], [689.1, 543.6], [890.9, 800.9]],
+  red: [[1164.2, 1247.2], [1363.9, 1503.5], [1592.6, 1776.6], [1795.8, 2026.5]],
+};
+const xAt = (line, y) => line[0] + (line[1] - line[0]) * (y - ROW_Y[0]) / (ROW_Y[3] - ROW_Y[0]);
+
+// Gap between a unit's feet and its tile's bottom border, as a share of the tile's height.
+const FEET_MARGIN = 0.1;
+// Tiles are keyed "row-col": row 0-2 top to bottom, col 0-2 left to right on screen.
+const KEYS = [0, 1, 2].flatMap(r => [0, 1, 2].map(c => `${r}-${c}`));
+const GEOM = {};
+for (const side of SIDES) for (const k of KEYS) {
+  const [row, col] = k.split("-").map(Number);
+  const l = COL_LINES[side], y0 = ROW_Y[row], y1 = ROW_Y[row + 1];
+  const quad = [[xAt(l[col], y0), y0], [xAt(l[col + 1], y0), y0], [xAt(l[col + 1], y1), y1], [xAt(l[col], y1), y1]];
+  // Feet stand a small margin above the tile's bottom border, centred between the slanted lines at that height.
+  const feetY = y1 - FEET_MARGIN * (y1 - y0);
+  GEOM[`${side}:${k}`] = {
+    quad, cx: quad.reduce((s, p) => s + p[0], 0) / 4, cy: (y0 + y1) / 2,
+    feetX: (xAt(l[col], feetY) + xAt(l[col + 1], feetY)) / 2, feetY,
+  };
+}
+
+// ---------- units ----------
+// Tier 1 sprites have a blue and a red PNG each, already facing the right way (blue right, red left).
+// Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
+// Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
+const LINES = [
+  { name: "New · animated", units: [["fighter-anim", "New Fighter"]] },
+  { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
+  { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
+  { name: "Militia line", units: [["militia", "Militia"], ["skirmisher", "Skirmisher"], ["ranger", "Ranger"], ["rogue", "Rogue"], ["assassin", "Assassin"]] },
+  { name: "Bowman line", units: [["bowman", "Bowman"], ["archer", "Archer"], ["warbow", "Warbow"], ["crossbowman", "Crossbowman"], ["arbalest", "Arbalest"]] },
+  { name: "Novice line", units: [["novice", "Novice"], ["apprentice", "Apprentice"], ["fire-mage", "Fire Mage"], ["ice-mage", "Ice Mage"]] },
+  { name: "Medic line", units: [["medic", "Medic"], ["priestess", "Priestess"], ["templar", "Templar"]] },
+  { name: "Rider line", units: [["rider", "Rider"], ["cavalier", "Cavalier"], ["scout", "Scout"], ["knight", "Knight"], ["hussar", "Hussar"]] },
+];
+const TIER1 = new Set(["fighter", "pikeman", "militia", "bowman", "novice", "medic", "rider"]);
+const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar"]);
+const UNITS = LINES.flatMap(l => l.units.map(([id, name]) => ({ id, name, line: l.name, tier1: TIER1.has(id) })));
+const unitDef = id => UNITS.find(u => u.id === id);
+
+// ---------- animated blue Fighter ----------
+// Frames from sprites-idle-walk.zip, saved at half size in assets/tier1/anim/blue-fighter/.
+// All clips share one feet point (ax, ay); the attack frames are wider and taller for the overhead slash.
+const ANIM_ID = "fighter-anim";
+const ANIM_DIR = "assets/tier1/anim/blue-fighter";
+const ANIM = {
+  idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379 },
+  walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379 },
+  attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
+};
+const animUrl = (clip, i) => `${ANIM_DIR}/${clip}/${String(i).padStart(2, "0")}.png`;
+const WALK_SPEED = 160;   // board px a second
+const ATTACK_REACH = 150; // board px between the attacker's feet and the target's feet when it swings
+const HIT_FRAMES = [6, 8]; // the chop frames: the target flashes
+const unitName = id => unitDef(id).name;
+const spriteUrl = (side, id) => (id === ANIM_ID ? animUrl("idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
+// No red Tier 2-3 sprite yet: show the blue one mirrored on the red side.
+const mirrored = (side, id) => side === "red" && !TIER1.has(id);
+
+// Sprites are 512x576. Tier 1 feet are at the bottom edge; Tier 2-3 feet are 20 px higher (y 556).
+const SPRITE_W = 512, SPRITE_H = 576;
+const feetInSprite = id => (id === ANIM_ID ? ANIM.idle.ay : TIER1.has(id) ? 576 : 556);
+const frameSize = id => (id === ANIM_ID ? [ANIM.idle.w, ANIM.idle.h] : [SPRITE_W, SPRITE_H]);
+// Size table: one scale per unit, for the whole 512x576 image (never stretched). Feet stay on the feet position.
+// Foot units: the visible body (feet to skull or helmet top, plumes, hats' feathers and weapon tips left out)
+// is 197.5 board px tall, the height of a Tier 1 foot unit at half size. The figures are drawn at different
+// sizes inside their frames, so each one was measured and checked side by side.
+// Mounted units: the horse is the same size on every mounted unit (ear height and rump-to-muzzle length
+// matched), at the size the Rider rule set (shoulder at about 90% of a foot unit's height). Riders on top
+// come out larger than foot units; that is accepted.
+const UNIT_SCALE = {
+  // New animated Fighter: 359 px feet to helmet top in its half-size frames, so it matches the Fighter (200 px)
+  "fighter-anim": 0.557,
+  // Tier 1 foot
+  fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
+  // Fighter line
+  soldier: 0.42, sentinel: 0.42, champion: 0.4,
+  // Pikeman line
+  spearman: 0.5, centurion: 0.49,
+  // Militia line
+  skirmisher: 0.422, ranger: 0.453, rogue: 0.422, assassin: 0.422,
+  // Bowman line
+  archer: 0.44, warbow: 0.402, crossbowman: 0.419, arbalest: 0.419,
+  // Novice line
+  apprentice: 0.396, "fire-mage": 0.435, "ice-mage": 0.489,
+  // Medic line
+  priestess: 0.403, templar: 0.42,
+  // Mounted (the two Tier 1 Rider images have different horses)
+  "rider:blue": 0.707, "rider:red": 0.684, cavalier: 0.746, scout: 0.675, knight: 0.782, hussar: 0.673,
+};
+function scaleOf(side, unit) {
+  return UNIT_SCALE[`${unit}:${side}`] ?? UNIT_SCALE[unit] ?? 0.5;
+}
+
+// Sample: top row to bottom row, each row left to right on screen.
+const SAMPLE = {
+  blue: [["bowman", "rider", "pikeman"], ["medic", "militia", "fighter"], ["novice", "rider", "pikeman"]],
+  red: [["pikeman", "rider", "bowman"], ["fighter", "militia", "medic"], ["pikeman", "rider", "novice"]],
+};
+
+// ---------- state ----------
+// board.blue["row-col"] = unit id
+let board = loadBoard();
+let armed = null; // unit id armed for tap-to-place
+let drag = null;
+
+function loadBoard() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && saved.blue && saved.red) {
+      for (const side of SIDES) for (const k of Object.keys(saved[side])) {
+        if (!KEYS.includes(k) || !UNITS.some(u => u.id === saved[side][k])) delete saved[side][k];
+      }
+      return saved;
+    }
+  } catch (_) { /* ignore */ }
+  return { blue: {}, red: {} };
+}
+function saveBoard() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(board)); } catch (_) { /* storage may be off */ }
+}
+
+// ---------- svg helpers ----------
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function pill(parent, x, y, text, fill, stroke) {
+  const h = 46, w = text.length * 17 + 40;
+  const g = el("g", {}, parent);
+  el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: h / 2, fill, stroke, "stroke-width": 3 }, g);
+  const t = el("text", { x, y: y + 9, "text-anchor": "middle", class: "count-text battle-count" }, g);
+  t.textContent = text;
+}
+function spriteImage(parent, side, unit, cx, feetY, extra = {}) {
+  const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k;
+  const img = el("image", {
+    href: spriteUrl(side, unit), x: cx - w / 2, y: feetY - feetInSprite(unit) * k, width: w, height: h, class: "sprite", ...extra,
+  }, parent);
+  if (mirrored(side, unit)) img.setAttribute("transform", `translate(${2 * cx} 0) scale(-1 1)`);
+  el("title", {}, img).textContent = `${side === "blue" ? "Blue" : "Red"} ${unitName(unit)}`;
+  return img;
+}
+const $ = id => document.getElementById(id);
+
+// ---------- static parts ----------
+function buildBoard() {
+  const cells = $("g-cells");
+  for (const side of SIDES) for (const k of KEYS) {
+    el("polygon", { points: GEOM[`${side}:${k}`].quad.map(p => p.join(",")).join(" "), class: "cell", "data-side": side, "data-key": k }, cells);
+  }
+}
+
+// ---------- rendering ----------
+function render() {
+  renderList();
+  renderBoard();
+}
+
+function renderList() {
+  const list = $("unit-list");
+  list.innerHTML = "";
+  let line = null;
+  for (const u of UNITS) {
+    if (u.line !== line) {
+      line = u.line;
+      const head = document.createElement("li");
+      head.className = "line-title";
+      head.textContent = u.line;
+      list.appendChild(head);
+    }
+    const li = document.createElement("li");
+    const card = document.createElement("div");
+    card.className = "unit-card" + (u.id === ANIM_ID ? " anim" : u.tier1 ? " t1" : " t23") + (armed === u.id ? " armed" : "");
+    card.dataset.unit = u.id;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `${u.name}: drag onto a tile, or tap then tap a tile`);
+    card.innerHTML = `<img src="${spriteUrl("blue", u.id)}" alt=""><span class="name">${u.name}</span>`;
+    li.appendChild(card);
+    list.appendChild(li);
+  }
+}
+
+function renderBoard() {
+  document.querySelectorAll("#g-cells .cell").forEach(p => {
+    const side = p.dataset.side, occ = board[side][p.dataset.key];
+    p.setAttribute("class", "cell" + (occ ? ` occ-${side}` : armed ? " armed-target" : ""));
+  });
+
+  // sprites, top row first so the rows in front overlap the ones behind
+  const gs = $("g-sprites");
+  gs.innerHTML = "";
+  for (const key of Object.keys(spriteEls)) delete spriteEls[key];
+  for (const k of KEYS) for (const side of SIDES) {
+    const id = board[side][k];
+    if (!id) continue;
+    const g = GEOM[`${side}:${k}`];
+    const lifted = drag && drag.from && drag.from.side === side && drag.from.key === k;
+    const img = spriteImage(gs, side, id, g.feetX, g.feetY, {
+      class: "sprite" + (lifted ? " lifted" : "") + (id === ANIM_ID ? " anim-sprite" : ""), "data-row": k[0],
+    });
+    spriteEls[`${side}:${k}`] = img;
+    if (id === ANIM_ID) setFrame(img, side, "idle", idleFrame(performance.now()), g.feetX, g.feetY, side === "red");
+  }
+  updatePlayButton();
+
+  // team counts above each grid
+  const gc = $("g-counts");
+  gc.innerHTML = "";
+  for (const side of SIDES) {
+    const l = COL_LINES[side];
+    const x = (l[0][0] + l[3][0]) / 2;
+    pill(gc, x, 56, `${side.toUpperCase()} · ${Object.keys(board[side]).length} / 9`, "rgba(18,20,26,.85)", side === "blue" ? "#3b82f6" : "#ef4444");
+  }
+}
+
+// ---------- animation: idle on the board, and Play (idle, walk, attack, walk back, idle) ----------
+const spriteEls = {}; // "side:key" -> the <image> drawn for that tile
+let play = null;      // the Play run in progress
+const idleFrame = now => Math.floor(now / 1000 * ANIM.idle.fps) % ANIM.idle.frames;
+
+// Show one frame of the animated Fighter with its feet at (x, feetY); flip mirrors it around its feet.
+function setFrame(img, side, clip, i, x, feetY, flip) {
+  const c = ANIM[clip], k = scaleOf(side, ANIM_ID);
+  const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}`;
+  if (img.dataset.frame === tag) return;
+  img.dataset.frame = tag;
+  img.setAttribute("href", animUrl(clip, i));
+  img.setAttribute("x", x - c.ax * k);
+  img.setAttribute("y", feetY - c.ay * k);
+  img.setAttribute("width", c.w * k);
+  img.setAttribute("height", c.h * k);
+  if (flip) img.setAttribute("transform", `translate(${2 * x} 0) scale(-1 1)`);
+  else img.removeAttribute("transform");
+}
+
+// The enemy right in front: the nearest enemy in the same row (Red's front column is on its left).
+function enemyInFront(side, row) {
+  const foe = side === "blue" ? "red" : "blue";
+  for (const c of foe === "red" ? [0, 1, 2] : [2, 1, 0]) {
+    if (board[foe][`${row}-${c}`]) return { side: foe, key: `${row}-${c}` };
+  }
+  return null;
+}
+
+function updatePlayButton() {
+  const btn = $("btn-play");
+  if (!btn) return;
+  const onBoard = SIDES.some(side => Object.values(board[side]).includes(ANIM_ID));
+  btn.disabled = !onBoard || !!play;
+  btn.title = onBoard ? "Play the New Fighter's attack" : "Place the New Fighter on the board first";
+}
+
+let hintTimer = 0;
+function flashHint(text) {
+  const hint = $("hint");
+  hint.textContent = text;
+  hint.hidden = false;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { if (!armed) hint.hidden = true; }, 3000);
+}
+
+function startPlay() {
+  if (play) return;
+  if (armed) setArmed(armed);
+  const actors = [];
+  let missing = 0;
+  for (const side of SIDES) for (const k of KEYS) {
+    if (board[side][k] !== ANIM_ID) continue;
+    const img = spriteEls[`${side}:${k}`];
+    const target = enemyInFront(side, Number(k[0]));
+    if (!img || !target) { missing++; continue; }
+    const g = GEOM[`${side}:${k}`], tg = GEOM[`${target.side}:${target.key}`];
+    const dir = side === "blue" ? 1 : -1;  // blue faces right, red faces left (mirrored)
+    const home = g.feetX, stop = tg.feetX - dir * ATTACK_REACH;
+    const walk = Math.abs(stop - home) / WALK_SPEED;
+    const face = side === "red";           // flip when facing left
+    actors.push({
+      img, side, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`],
+      steps: [
+        { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
+        { clip: "walk", dur: walk, x0: home, x1: stop, flip: face },
+        { clip: "attack", dur: ANIM.attack.frames / ANIM.attack.fps, x0: stop, x1: stop, flip: face },
+        { clip: "walk", dur: walk, x0: stop, x1: home, flip: !face },  // walk back facing home
+        { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
+      ],
+    });
+    // draw the attacker over the other units of its row, under the rows in front of it
+    const gs = $("g-sprites"), row = Number(k[0]);
+    const after = [...gs.children].find(n => Number(n.dataset.row) > row);
+    gs.insertBefore(img, after || null);
+  }
+  if (!actors.length) { flashHint("No enemy in the New Fighter's row to attack"); return; }
+  if (missing) flashHint("A New Fighter with no enemy in its row stays put");
+  play = { actors, t0: performance.now() };
+  document.body.classList.add("playing");
+  updatePlayButton();
+}
+
+function playFrame(a, t) {
+  let s = 0;
+  while (s < a.steps.length - 1 && t >= a.steps[s].dur) { t -= a.steps[s].dur; s++; }
+  const st = a.steps[s], c = ANIM[st.clip];
+  const u = st.dur > 0 ? Math.min(1, t / st.dur) : 1;
+  let i = Math.floor(t * c.fps);
+  i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
+  setFrame(a.img, a.side, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
+  if (a.target) a.target.classList.toggle("hit", st.clip === "attack" && i >= HIT_FRAMES[0] && i <= HIT_FRAMES[1]);
+}
+
+function tick(now) {
+  if (play) {
+    const t = (now - play.t0) / 1000;
+    let done = true;
+    for (const a of play.actors) {
+      playFrame(a, t);
+      if (t < a.steps.reduce((sum, st) => sum + st.dur, 0)) done = false;
+    }
+    if (done) {
+      play = null;
+      document.body.classList.remove("playing");
+      renderBoard();
+    }
+  } else {
+    const i = idleFrame(now);
+    for (const [where, img] of Object.entries(spriteEls)) {
+      if (!img.classList.contains("anim-sprite")) continue;
+      const [side, k] = where.split(":"), g = GEOM[`${side}:${k}`];
+      setFrame(img, side, "idle", i, g.feetX, g.feetY, side === "red");
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+// Load every frame up front so the clips don't flicker the first time they play.
+function preloadFrames() {
+  for (const clip of Object.keys(ANIM)) for (let i = 0; i < ANIM[clip].frames; i++) {
+    const im = new Image();
+    im.src = animUrl(clip, i);
+  }
+}
+
+// ---------- actions ----------
+function commit() { saveBoard(); render(); }
+
+function moveOrSwap(from, to) {
+  if (from.side === to.side && from.key === to.key) return;
+  const a = board[from.side][from.key];
+  const b = board[to.side][to.key];
+  board[to.side][to.key] = a;
+  if (b) board[from.side][from.key] = b; else delete board[from.side][from.key];
+}
+function setArmed(id) {
+  armed = armed === id ? null : id;
+  const hint = $("hint");
+  if (armed) {
+    const n = unitName(armed);
+    hint.textContent = `Tap a tile to place ${n} · tap ${n} again to cancel`;
+    hint.hidden = false;
+  } else hint.hidden = true;
+  render();
+}
+function onCellTap(side, k) {
+  if (!armed) return;
+  board[side][k] = armed;
+  setArmed(armed); // turns it off and renders
+  saveBoard();
+}
+
+// ---------- drag and drop ----------
+function cellAt(x, y) {
+  const hit = document.elementFromPoint(x, y);
+  if (hit && hit.classList && hit.classList.contains("cell")) return { side: hit.dataset.side, key: hit.dataset.key };
+  return null;
+}
+
+function startPointer(e, source) {
+  if (e.button !== undefined && e.button !== 0) return;
+  drag = { source, startX: e.clientX, startY: e.clientY, active: false, pointerId: e.pointerId };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+}
+
+function beginDrag() {
+  drag.active = true;
+  const s = drag.source;
+  drag.unit = s.unit || board[s.side][s.key];
+  drag.from = s.unit ? null : { side: s.side, key: s.key };
+  const ghost = document.createElement("img");
+  ghost.className = "ghost";
+  const ghostSide = drag.from ? drag.from.side : "blue";
+  ghost.src = spriteUrl(ghostSide, drag.unit);
+  drag.ghostFlip = mirrored(ghostSide, drag.unit) ? " scaleX(-1)" : "";
+  ghost.alt = "";
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  if (s.cardEl) s.cardEl.classList.add("dragging");
+  document.body.classList.add("is-dragging");
+  if (armed) setArmed(armed);
+  renderBoard();
+  paintDrag(drag.startX, drag.startY);
+}
+
+function paintDrag(x, y) {
+  const over = cellAt(x, y);
+  // A placed unit dropped anywhere off the tiles is removed.
+  const removing = !!drag.from && !over;
+  drag.over = over;
+  // feet of the ghost a little below the pointer, so the tile under the pointer stays visible
+  const gw = drag.ghost.offsetWidth || 170, gh = drag.ghost.offsetHeight || 191;
+  drag.ghost.style.transform = `translate(${x - gw / 2}px, ${y - gh * 0.9}px)${drag.ghostFlip}`;
+  document.querySelectorAll("#g-cells .cell").forEach(p => {
+    const side = p.dataset.side, k = p.dataset.key;
+    const isFrom = drag.from && drag.from.side === side && drag.from.key === k;
+    const occ = board[side][k];
+    let cls = "cell";
+    if (isFrom) cls += removing ? " removing" : ` occ-${side}`;
+    else if (over && over.side === side && over.key === k) cls += occ ? " swap-over" : " over";
+    else cls += occ ? " swap" : " drop";
+    p.setAttribute("class", cls);
+  });
+  const panel = $("units-panel");
+  panel.classList.toggle("remove-zone", !!drag.from);
+  panel.classList.toggle("remove-over", removing);
+  const gp = $("g-preview");
+  gp.innerHTML = "";
+  if (over && !(drag.from && drag.from.side === over.side && drag.from.key === over.key)) {
+    const g = GEOM[`${over.side}:${over.key}`];
+    spriteImage(gp, over.side, drag.unit, g.feetX, g.feetY, { opacity: 0.5 });
+  }
+}
+
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+    beginDrag();
+  }
+  e.preventDefault();
+  paintDrag(e.clientX, e.clientY);
+}
+
+function endDrag() {
+  window.removeEventListener("pointermove", onMove);
+  window.removeEventListener("pointerup", onUp);
+  window.removeEventListener("pointercancel", onCancel);
+  document.body.classList.remove("is-dragging");
+  $("units-panel").classList.remove("remove-zone", "remove-over");
+  document.querySelectorAll(".unit-card.dragging").forEach(c => c.classList.remove("dragging"));
+  $("g-preview").innerHTML = "";
+}
+
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const d = drag;
+  endDrag();
+  drag = null;
+  if (!d.active) {
+    // a tap, not a drag
+    if (d.source.unit) setArmed(d.source.unit);
+    return;
+  }
+  const ghost = d.ghost;
+  if (d.over) {
+    if (d.from) moveOrSwap(d.from, d.over);
+    else board[d.over.side][d.over.key] = d.unit;
+    ghost.remove();
+    commit();
+  } else if (d.from) {
+    delete board[d.from.side][d.from.key];
+    ghost.remove();
+    commit();
+  } else {
+    // a new unit dropped off the board: slide back, nothing changes
+    ghost.classList.add("back");
+    setTimeout(() => ghost.remove(), 220);
+    render();
+  }
+}
+function onCancel(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const d = drag;
+  endDrag();
+  drag = null;
+  if (d.ghost) d.ghost.remove();
+  render();
+}
+
+// ---------- tile colour and zoom (remembered between visits) ----------
+const VIEW_KEY = "squad-sandbox:battle:view:v1";
+const IMG_W = 2048, IMG_H = 1152, ZOOM_MIN = 1, ZOOM_MAX = 4, ZOOM_STEP = 1.25;
+// z = zoom, (cx, cy) = the board point at the middle of the view
+let view = loadView();
+let pan = null;              // a pan in progress
+const touches = new Map();  // pointers down on the empty board, for pinch
+
+function loadView() {
+  const v = { tint: true, z: 1, cx: IMG_W / 2, cy: IMG_H / 2 };
+  try { Object.assign(v, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}); } catch (_) { /* ignore */ }
+  return v;
+}
+function saveView() {
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* storage may be off */ }
+}
+function applyView() {
+  view.z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.z));
+  const w = IMG_W / view.z, h = IMG_H / view.z;
+  view.cx = Math.min(IMG_W - w / 2, Math.max(w / 2, view.cx));
+  view.cy = Math.min(IMG_H - h / 2, Math.max(h / 2, view.cy));
+  $("arena").setAttribute("viewBox", `${view.cx - w / 2} ${view.cy - h / 2} ${w} ${h}`);
+  $("btn-zoom-reset").textContent = `${Math.round(view.z * 100)}%`;
+  $("btn-zoom-out").disabled = view.z <= ZOOM_MIN;
+  $("btn-zoom-in").disabled = view.z >= ZOOM_MAX;
+  document.querySelector(".arena-wrap").classList.toggle("zoomed", view.z > 1);
+  document.body.classList.toggle("no-tint", !view.tint);
+  $("btn-tint").textContent = `Tile colour: ${view.tint ? "On" : "Off"}`;
+  $("btn-tint").setAttribute("aria-pressed", String(view.tint));
+  saveView();
+}
+// Board point under a screen point.
+function boardPoint(x, y) {
+  return new DOMPoint(x, y).matrixTransform($("arena").getScreenCTM().inverse());
+}
+// Zoom by a factor, keeping the board point under (x, y) where it is on screen.
+function zoomAt(factor, x, y) {
+  const before = boardPoint(x, y);
+  view.z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.z * factor));
+  applyView();
+  const after = boardPoint(x, y);
+  view.cx += before.x - after.x;
+  view.cy += before.y - after.y;
+  applyView();
+}
+function zoomCentre(factor) {
+  const r = $("arena").getBoundingClientRect();
+  zoomAt(factor, r.left + r.width / 2, r.top + r.height / 2);
+}
+
+// Pointer down on the board without starting a unit drag: pan with one pointer, pinch with two.
+function startPan(e) {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    pan = { pinch: true, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+  } else if (touches.size === 1) {
+    pan = { pinch: false, x: e.clientX, y: e.clientY, moved: false };
+  }
+  if (touches.size === 1) {
+    window.addEventListener("pointermove", onPanMove);
+    window.addEventListener("pointerup", onPanUp);
+    window.addEventListener("pointercancel", onPanUp);
+  }
+}
+function onPanMove(e) {
+  if (!pan || !touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pan.pinch && touches.size >= 2) {
+    const [a, b] = [...touches.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pan.dist > 0) zoomAt(dist / pan.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    pan.dist = dist;
+    return;
+  }
+  if (pan.pinch) return;
+  if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 6) return;
+  pan.moved = true;
+  document.querySelector(".arena-wrap").classList.add("panning");
+  const p0 = boardPoint(pan.x, pan.y), p1 = boardPoint(e.clientX, e.clientY);
+  view.cx -= p1.x - p0.x;
+  view.cy -= p1.y - p0.y;
+  pan.x = e.clientX; pan.y = e.clientY;
+  applyView();
+}
+function onPanUp(e) {
+  touches.delete(e.pointerId);
+  if (touches.size === 1 && pan && pan.pinch) {
+    // one finger left after a pinch: carry on panning from it
+    const [t] = [...touches.values()];
+    pan = { pinch: false, x: t.x, y: t.y, moved: true };
+    return;
+  }
+  if (touches.size) return;
+  pan = null;
+  document.querySelector(".arena-wrap").classList.remove("panning");
+  window.removeEventListener("pointermove", onPanMove);
+  window.removeEventListener("pointerup", onPanUp);
+  window.removeEventListener("pointercancel", onPanUp);
+}
+
+// ---------- wiring ----------
+function closeMenu() { $("actions").classList.remove("open"); $("btn-menu").setAttribute("aria-expanded", "false"); }
+
+function wire() {
+  $("unit-list").addEventListener("pointerdown", e => {
+    const card = e.target.closest(".unit-card");
+    if (!card) return;
+    e.preventDefault();
+    startPointer(e, { unit: card.dataset.unit, cardEl: card });
+  });
+  $("unit-list").addEventListener("keydown", e => {
+    const card = e.target.closest(".unit-card");
+    if (card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setArmed(card.dataset.unit); }
+  });
+  $("arena").addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const p = e.target.closest(".cell");
+    // a second finger on the board turns a pan into a pinch, never a unit drag
+    if (p && !pan && !drag) {
+      const side = p.dataset.side, k = p.dataset.key;
+      if (armed) { onCellTap(side, k); return; }
+      if (board[side][k]) { startPointer(e, { side, key: k }); return; }
+    }
+    if (!drag) startPan(e);
+  });
+  $("arena").addEventListener("wheel", e => {
+    e.preventDefault();
+    zoomAt(Math.pow(ZOOM_STEP, -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100 || 1)), e.clientX, e.clientY);
+  }, { passive: false });
+  $("btn-zoom-in").addEventListener("click", () => zoomCentre(ZOOM_STEP));
+  $("btn-zoom-out").addEventListener("click", () => zoomCentre(1 / ZOOM_STEP));
+  $("btn-zoom-reset").addEventListener("click", () => { view.z = 1; view.cx = IMG_W / 2; view.cy = IMG_H / 2; applyView(); });
+  $("btn-play").addEventListener("click", startPlay);
+  $("btn-tint").addEventListener("click", () => { view.tint = !view.tint; applyView(); });
+  $("btn-sample").addEventListener("click", () => {
+    board = { blue: {}, red: {} };
+    for (const side of SIDES) SAMPLE[side].forEach((row, r) => row.forEach((id, c) => { board[side][`${r}-${c}`] = id; }));
+    closeMenu(); commit();
+  });
+  $("btn-clear").addEventListener("click", () => {
+    board = { blue: {}, red: {} };
+    closeMenu(); commit();
+  });
+  $("btn-menu").addEventListener("click", () => {
+    const open = !$("actions").classList.contains("open");
+    $("actions").classList.toggle("open", open);
+    $("btn-menu").setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && armed) setArmed(armed); });
+}
+
+buildBoard();
+wire();
+applyView();
+render();
+preloadFrames();
+requestAnimationFrame(tick);
