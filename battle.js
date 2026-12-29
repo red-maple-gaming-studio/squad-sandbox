@@ -38,7 +38,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
 const LINES = [
-  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"], ["bowman-anim", "New Bowman"]] },
+  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"], ["bowman-anim", "New Bowman"], ["rider-anim", "New Rider"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
   { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
   { name: "Militia line", units: [["militia", "Militia"], ["skirmisher", "Skirmisher"], ["ranger", "Ranger"], ["rogue", "Rogue"], ["assassin", "Assassin"]] },
@@ -48,7 +48,7 @@ const LINES = [
   { name: "Rider line", units: [["rider", "Rider"], ["cavalier", "Cavalier"], ["scout", "Scout"], ["knight", "Knight"], ["hussar", "Hussar"]] },
 ];
 const TIER1 = new Set(["fighter", "pikeman", "militia", "bowman", "novice", "medic", "rider"]);
-const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar"]);
+const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar", "rider-anim"]);
 const UNITS = LINES.flatMap(l => l.units.map(([id, name]) => ({ id, name, line: l.name, tier1: TIER1.has(id) })));
 const unitDef = id => UNITS.find(u => u.id === id);
 
@@ -110,6 +110,25 @@ ANIMS["bowman-anim"] = {
     attack: { frames: 36, fps: 12, w: 393, h: 490, ax: 150, ay: 487, ground: [107, 486, 218, 471], dir: "assets/tier1/anim/bowman/shoot", ext: "webp" },
   },
 };
+// New Rider: three videos keyed and cut onto one canvas and one anchor (lowest hoof, middle of the horse's trunk).
+//   gallop: Knight_on_horse_galloping_action frames 63-81 (1-based), a 19-frame loop at 24 fps. The board runs at
+//     12 fps, so it shows every second frame: 0, 2, ... 18, 1, 3, ... (all 19 frames come round every 19 steps).
+//   level: Knight_on_horse_thrusting_spear, a level thrust, used on a mounted target; scaled x1.03 to the gallop.
+//   down: Rider_thrusting_spear_on_horseback, a downward thrust, used on a target on foot; scaled x0.89.
+//     Its video has black bars, which cut the lowest hooves and the spear's top.
+//   The thrust folders hold every second frame (36, 12 fps); the -24fps folders keep all 72.
+// from: the gallop frame the thrust's first frame matches, so the gallop runs until that frame and then switches.
+// to: the gallop frame to carry on from after the thrust. hit: the step where the spear reaches furthest, and
+// tip: how far in front of the anchor its point is then (frame px). Idle is gallop frame 0, held.
+ANIMS["rider-anim"] = {
+  name: "New Rider", rider: true, gallopSpeed: 420,
+  clips: {
+    idle: { frames: 1, fps: 1, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], url: "assets/tier1/anim/rider/gallop/00.webp" },
+    gallop: { frames: 19, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/gallop", ext: "webp" },
+    level: { frames: 36, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-level", ext: "webp", from: 13, to: 0, hit: 19, tip: 240 },
+    down: { frames: 36, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-down", ext: "webp", from: 3, to: 8, hit: 16, tip: 197 },
+  },
+};
 // How high an arrow rises above the straight line to its target, in board px: more for a far target, a little more
 // again when the target stands higher on the board than the archer (it has to be lobbed up to it).
 function arrowArc(from, to) {
@@ -147,7 +166,7 @@ const UNIT_SCALE = {
   // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
   "fighter-anim2": 0.5,
   // New Crossbowman: helmet to feet 354 px in its video frames, so 197.5 on the board like the other foot units
-  "crossbow-anim": 0.419, "bowman-anim": 0.49,
+  "crossbow-anim": 0.419, "bowman-anim": 0.49, "rider-anim": 0.74,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
   // Fighter line
@@ -405,6 +424,34 @@ function startPlay() {
       a.steps = [{ clip: "attack", seq: c.seq || [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
       a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc: A.arrow ? arrowArc(from, to) : 0 };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
+    } else if (A.rider) {
+      // Gallop to the target, thrust, gallop back flipped. The thrust starts while still riding in, on the gallop
+      // frame it matches, and the horse arrives as the spear reaches furthest; the rest of the thrust plays there.
+      const g = A.clips.gallop, atk = MOUNTED.has(board[target.side][target.key]) ? "level" : "down", c = A.clips[atk];
+      const kk = scaleOf(side, id), N = g.frames, step = 24 / g.fps;          // the board shows every 2nd frame
+      const stop = tg.feetX - dir * (c.tip * kk + 40);                          // the spear point ends just short of the target's middle
+      const D = Math.abs(stop - home), want = D / A.gallopSpeed * g.fps;       // steps the ride should take
+      // steps n with gallop frame (first + step * n) % N === frame; the one nearest the wanted count
+      const stepsTo = (first, frame, target, least) => {
+        let n = 0; while ((first + step * n) % N !== frame) n++;
+        while (n < least || Math.abs(n + N - target) < Math.abs(n - target)) n += N;
+        return n;
+      };
+      const nOut = stepsTo(0, c.from, want - c.hit, 2), tOut = (nOut + c.hit) / g.fps, v = D / tOut;
+      const xSwitch = home + dir * v * nOut / g.fps;
+      const rest = c.frames - 1 - c.hit;
+      const nBack = stepsTo(c.to, 0, D / v * g.fps, 4);                         // ends on the frame before gallop frame 0
+      const seq = (first, n) => Array.from({ length: n }, (_, j) => (first + step * j) % N);
+      a.steps = [
+        { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
+        { clip: "gallop", seq: seq(0, nOut), fps: g.fps, x0: home, x1: xSwitch, flip: face },
+        { clip: atk, seq: seq(0, c.hit).map((_, j) => j), fps: c.fps, x0: xSwitch, x1: stop, flip: face },
+        { clip: atk, seq: Array.from({ length: rest + 1 }, (_, j) => c.hit + j), fps: c.fps, x0: stop, x1: stop, flip: face },
+        { clip: "gallop", seq: seq(c.to, nBack), fps: g.fps, x0: stop, x1: home, flip: !face },
+        { clip: "idle", dur: 0.3, x0: home, x1: home, flip: face },
+      ];
+      const tHit = 0.4 + tOut;
+      a.hitWindow = [tHit, tHit + 0.3];
     } else {
       const stop = tg.feetX - dir * A.reach;
       const walk = Math.abs(stop - home) / (A.walkSpeed || WALK_SPEED);
