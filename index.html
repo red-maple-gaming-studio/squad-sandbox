@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <div id="rotate" role="alert">
@@ -26,6 +26,7 @@
       <button type="button" data-set="ideas">Our ideas</button>
     </div>
     <div class="actions" id="actions">
+      <button type="button" id="btn-play" class="play" disabled title="Put a Fighter on the board to play">▶ Play</button>
       <button type="button" id="btn-sample">Load sample</button>
       <button type="button" id="btn-guard-sample" class="half-only">Guarding spot sample</button>
       <button type="button" id="btn-swap">Swap sides</button>
@@ -57,6 +58,7 @@
           <g id="g-counts"></g>
           <g id="g-cells"></g>
           <g id="g-sprites"></g>
+          <g id="g-anim"></g>
           <g id="g-dots"></g>
           <g id="g-lines"></g>
           <g id="g-badges"></g>
@@ -78,6 +80,6 @@
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="script.js?v=10"></script>
+  <script src="script.js?v=11"></script>
 </body>
 </html>

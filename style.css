@@ -70,6 +70,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .actions button:hover, .info button:hover, .sheet button:hover { border-color: var(--muted); }
 .actions button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.actions button.play { background: var(--green); border-color: var(--green); color: #fff; }
+.actions button:disabled { opacity: .4; cursor: not-allowed; }
+.actions button.play:disabled { background: var(--cell); border-color: var(--line); color: var(--muted); }
+/* While Play runs, the board and the list don't take taps or drags. */
+body.is-playing .stage, body.is-playing .side, body.is-playing .actions button, body.is-playing .set-toggle { pointer-events: none; }
 .menu-btn { display: none; }
 
 /* ---------- layout ---------- */
