@@ -71,12 +71,13 @@ const ANIMS = {
   // slash, hold, back to guard), background, slash streak, sparks and dust keyed out, every second frame at 12 fps.
   // attack-24fps/ keeps all 119 frames (WebP). hit: the frames where the blade lands.
   // Walk: Medieval_soldier_walking_with_sword video frames 77-115 (2 steps, loops cleanly), pink keyed out,
-  // every second frame at 12 fps; walk-24fps/ keeps all 39 frames. walkSpeed matches his steps, so the feet don't slide.
+  // every second frame, played at 24 fps (twice the filmed pace); walk-24fps/ keeps all 39 frames. walkSpeed matches
+  // his steps at that rate, so the feet don't slide.
   "fighter-anim2": {
-    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 85,
+    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 170,
     clips: {
       idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402, ground: [64, 400, 180, 373] },
-      walk: { frames: 20, fps: 12, w: 311, h: 392, ax: 112, ay: 387, ground: [40, 386, 200, 386] },
+      walk: { frames: 20, fps: 24, w: 311, h: 392, ax: 112, ay: 387, ground: [40, 386, 200, 386] },
       attack: { frames: 48, fps: 12, w: 575, h: 452, ax: 172, ay: 449, ground: [40, 448, 300, 448] },
     },
   },
