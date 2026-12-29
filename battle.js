@@ -80,20 +80,30 @@ const ANIMS = {
     },
   },
 };
-// Ranged: no walk. Plant the pavise, kneel, aim, shoot a bolt at the enemy in front, hold, stand up again.
+// New Crossbowman: the still Tier 2-3 Crossbowman sprite everywhere (board, card, drag ghost), and the plants-shield
+// video only while it attacks on Play (frames 58-120: crouch behind the pavise, rise, aim, shoot, hold; then back
+// down into the crouch), played once. The video's own bolt leaves the frame after 3 frames and a drawn bolt carries
+// on from there (shotAt, bolt) to the enemy in front. The attack clip has its own scale (k) and anchor so the man
+// stands as tall as the still, on the same feet. The files still sit in the "arbalest" folder.
 ANIMS["crossbow-anim"] = {
-  // From the Character_planting_shield sheet 784dd654 (magenta and the painted dirt under the feet keyed out),
-  // mapped onto crossbowman.png's 512x576 frame: that still is the sheet's first frame at 1.41x.
-  dir: "assets/tier1/anim/blue-crossbowman", name: "New Crossbowman", ranged: true,
-  muzzle: [403, 243], // the bolt's tip in the aim frame (shoot 4), frame px
+  name: "New Crossbowman", ranged: true,
+  card: "assets/tier2-3/crossbowman.png?v=2",
+  shotAt: 48, bolt: [478, 87],                   // attack step where the video bolt leaves the frame, and where (frame px)
   clips: {
-    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556 },
-    shoot: { frames: 6, fps: 6, w: 512, h: 576, ax: 256, ay: 556 },
+    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556, url: "assets/tier2-3/crossbowman.png?v=2" },
+    attack: {
+      frames: 63, fps: 24, w: 481, h: 359, ax: 137, ay: 359, k: 0.56, dir: "assets/tier2-3/anim/arbalest", ext: "webp",
+      seq: [...Array(63).keys(), ...Array.from({ length: 37 }, (_, j) => 36 - j)],
+    },
   },
 };
 const BOLT_SPEED = 1400; // board px a second
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
-const animUrl = (id, clip, i) => `${ANIMS[id].dir}/${clip}/${String(i).padStart(2, "0")}.png`;
+const animUrl = (id, clip, i) => {
+  const c = ANIMS[id].clips[clip], nn = String(i).padStart(2, "0");
+  return c.url || (c.dir ? `${c.dir}/${nn}.${c.ext}` : `${ANIMS[id].dir}/${clip}/${nn}.png`);
+};
+const canPlay = isAnim;
 const WALK_SPEED = 160; // board px a second
 const unitName = id => unitDef(id).name;
 const spriteUrl = (side, id) => (isAnim(id) ? animUrl(id, "idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
@@ -116,7 +126,7 @@ const UNIT_SCALE = {
   "fighter-anim": 0.557,
   // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
   "fighter-anim2": 0.5,
-  // New Crossbowman: drawn in crossbowman.png's frame, so the Crossbowman's scale
+  // New Crossbowman: helmet to feet 354 px in its video frames, so 197.5 on the board like the other foot units
   "crossbow-anim": 0.419,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
@@ -184,9 +194,10 @@ function pill(parent, x, y, text, fill, stroke) {
 function spriteImage(parent, side, unit, cx, feetY, extra = {}) {
   const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k;
   const img = el("image", {
-    href: spriteUrl(side, unit), x: cx - w / 2, y: feetY - feetInSprite(unit) * k, width: w, height: h, class: "sprite", ...extra,
+    href: spriteUrl(side, unit), x: cx - (isAnim(unit) ? ANIMS[unit].clips.idle.ax * k : w / 2), y: feetY - feetInSprite(unit) * k, width: w, height: h, class: "sprite", ...extra,
   }, parent);
   if (mirrored(side, unit)) img.setAttribute("transform", `translate(${2 * cx} 0) scale(-1 1)`);
+  img.dataset.fx = cx; img.dataset.fy = feetY;
   el("title", {}, img).textContent = `${side === "blue" ? "Blue" : "Red"} ${unitName(unit)}`;
   return img;
 }
@@ -220,12 +231,12 @@ function renderList() {
     }
     const li = document.createElement("li");
     const card = document.createElement("div");
-    card.className = "unit-card" + (isAnim(u.id) ? " anim" : u.tier1 ? " t1" : " t23") + (armed === u.id ? " armed" : "");
+    card.className = "unit-card" + (isAnim(u.id) && !ANIMS[u.id].card ? " anim" : u.tier1 ? " t1" : " t23") + (armed === u.id ? " armed" : "");
     card.dataset.unit = u.id;
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", `${u.name}: drag onto a tile, or tap then tap a tile`);
-    card.innerHTML = `<img src="${spriteUrl("blue", u.id)}" alt=""><span class="name">${u.name}</span>`;
+    card.innerHTML = `<img src="${(isAnim(u.id) && ANIMS[u.id].card) || spriteUrl("blue", u.id)}" alt=""><span class="name">${u.name}</span>`;
     li.appendChild(card);
     list.appendChild(li);
   }
@@ -267,14 +278,19 @@ function renderBoard() {
 // ---------- animation: idle on the board, and Play (idle, walk, attack, walk back, idle) ----------
 const spriteEls = {}; // "side:key" -> the <image> drawn for that tile
 let play = null;      // the Play run in progress
-const idleFrame = (id, now) => { const c = ANIMS[id].clips.idle; return Math.floor(now / 1000 * c.fps) % c.frames; };
+let idleT0 = 0; // loops restart from their first frame when a Play run ends, so they carry on without a jump
+const idleFrame = (id, now) => {
+  const c = ANIMS[id].clips.idle, n = Math.floor(Math.max(0, now - idleT0) / 1000 * c.fps);
+  return c.seq ? c.seq[n % c.seq.length] : n % c.frames;
+};
 
 // Show one frame of an animated unit with its feet at (x, feetY); flip mirrors it around its feet.
 function setFrame(img, side, id, clip, i, x, feetY, flip) {
-  const c = ANIMS[id].clips[clip], k = scaleOf(side, id);
+  const c = ANIMS[id].clips[clip], k = c.k || scaleOf(side, id);
   const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}`;
   if (img.dataset.frame === tag) return;
   img.dataset.frame = tag;
+  img.dataset.fx = x; img.dataset.fy = feetY;
   img.setAttribute("href", animUrl(id, clip, i));
   img.setAttribute("x", x - c.ax * k);
   img.setAttribute("y", feetY - c.ay * k);
@@ -296,7 +312,7 @@ function enemyInFront(side, row) {
 function updatePlayButton() {
   const btn = $("btn-play");
   if (!btn) return;
-  const onBoard = SIDES.some(side => Object.values(board[side]).some(isAnim));
+  const onBoard = SIDES.some(side => Object.values(board[side]).some(canPlay));
   btn.disabled = !onBoard || !!play;
   btn.title = onBoard ? "Play the animated units' attack" : "Place a New Fighter on the board first";
 }
@@ -317,7 +333,7 @@ function startPlay() {
   let missing = 0;
   for (const side of SIDES) for (const k of KEYS) {
     const id = board[side][k];
-    if (!isAnim(id)) continue;
+    if (!canPlay(id)) continue;
     const A = ANIMS[id];
     const img = spriteEls[`${side}:${k}`];
     const target = enemyInFront(side, Number(k[0]));
@@ -328,19 +344,12 @@ function startPlay() {
     const home = g.feetX;
     const a = { img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`] };
     if (A.ranged) {
-      const sh = A.clips.shoot, k2 = scaleOf(side, id);
-      const from = [home + dir * (A.muzzle[0] - sh.ax) * k2, g.feetY + (A.muzzle[1] - sh.ay) * k2];
+      const c = A.clips.attack, k2 = c.k || scaleOf(side, id);
+      const from = [home + dir * (A.bolt[0] - c.ax) * k2, g.feetY + (A.bolt[1] - c.ay) * k2];
       const to = [tg.feetX - dir * 18, tg.feetY - 105];   // the target's chest
       const flight = Math.max(0.15, Math.hypot(to[0] - from[0], to[1] - from[1]) / BOLT_SPEED);
-      const tShot = 0.5 + 5 / sh.fps + 0.2;               // idle, plant to aim, a short aim
-      a.steps = [
-        { clip: "idle", dur: 0.5, x0: home, x1: home, flip: face },
-        { clip: "shoot", seq: [0, 1, 2, 3, 4], fps: sh.fps, x0: home, x1: home, flip: face },
-        { clip: "shoot", seq: [4], dur: 0.2, x0: home, x1: home, flip: face },
-        { clip: "shoot", seq: [5], dur: flight + 0.6, x0: home, x1: home, flip: face },  // shoot and hold
-        { clip: "shoot", seq: [2, 1, 0], fps: sh.fps, x0: home, x1: home, flip: face },  // stand up
-        { clip: "idle", dur: 0.3, x0: home, x1: home, flip: face },
-      ];
+      const tShot = A.shotAt / c.fps;
+      a.steps = [{ clip: "attack", seq: c.seq, fps: c.fps, x0: home, x1: home, flip: face }];  // once, then the still again
       a.bolt = { t0: tShot, t1: tShot + flight, from, to };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else {
@@ -403,6 +412,33 @@ function drawBolt(a, t) {
   b.el.setAttribute("transform", `translate(${x} ${y}) rotate(${ang})`);
 }
 
+// ---------- ground shadows ----------
+// The sun is on the left, so every unit throws a shadow to the right of its feet. A shadow is a second copy of the
+// sprite's current picture, turned black, blurred and faded by the #unit-shadow filter, then laid flat on the ground:
+// flattened to SHADOW_FLAT of its height and leaned right by SHADOW_LEAN, pivoting on the feet. syncShadows runs
+// every frame and copies each sprite (board units, Play actors, the drop preview), so a shadow always matches the
+// frame on show. Nothing is baked into the images.
+const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24;
+const shadowOf = new Map();
+function syncShadows() {
+  const gsh = $("g-shadows");
+  for (const [img, sh] of shadowOf) if (!img.isConnected) { sh.remove(); shadowOf.delete(img); }
+  for (const img of document.querySelectorAll("#g-sprites image, #g-preview image")) {
+    let sh = shadowOf.get(img);
+    if (!sh) { sh = el("image", { filter: "url(#unit-shadow)" }, gsh); shadowOf.set(img, sh); }
+    const flip = img.getAttribute("transform") || "";
+    const fade = img.classList.contains("lifted") ? 0.35 : Number(img.getAttribute("opacity") || 1);
+    const sig = [img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("y"), img.getAttribute("width"), img.dataset.fx, img.dataset.fy, flip, fade].join("|");
+    if (sh.dataset.sig === sig) continue;
+    sh.dataset.sig = sig;
+    for (const a of ["href", "x", "y", "width", "height"]) sh.setAttribute(a, img.getAttribute(a));
+    const fy = Number(img.dataset.fy);
+    // lean and flatten around the feet line, after the red side's mirror, so red shadows fall right too
+    sh.setAttribute("transform", `matrix(1 0 ${-SHADOW_LEAN} ${SHADOW_FLAT} ${SHADOW_LEAN * fy} ${fy * (1 - SHADOW_FLAT)}) ${flip}`);
+    sh.setAttribute("opacity", fade);
+  }
+}
+
 function tick(now) {
   if (play) {
     const t = (now - play.t0) / 1000;
@@ -413,6 +449,7 @@ function tick(now) {
     }
     if (done) {
       play = null;
+      idleT0 = now;
       $("g-fx").innerHTML = "";
       document.body.classList.remove("playing");
       renderBoard();
@@ -424,6 +461,7 @@ function tick(now) {
       setFrame(img, side, id, "idle", idleFrame(id, now), g.feetX, g.feetY, side === "red");
     }
   }
+  syncShadows();
   requestAnimationFrame(tick);
 }
 
@@ -484,9 +522,16 @@ function beginDrag() {
   const ghost = document.createElement("img");
   ghost.className = "ghost";
   const ghostSide = drag.from ? drag.from.side : "blue";
-  ghost.src = spriteUrl(ghostSide, drag.unit);
+  ghost.src = (isAnim(drag.unit) && ANIMS[drag.unit].card) || spriteUrl(ghostSide, drag.unit);
   drag.ghostFlip = mirrored(ghostSide, drag.unit) ? " scaleX(-1)" : "";
   ghost.alt = "";
+  // the same shadow under the dragged picture (battle.css lays .ghost-shadow flat)
+  const shade = document.createElement("img");
+  shade.className = "ghost ghost-shadow";
+  shade.src = ghost.src;
+  shade.alt = "";
+  document.body.appendChild(shade);
+  drag.ghostShadow = shade;
   document.body.appendChild(ghost);
   drag.ghost = ghost;
   if (s.cardEl) s.cardEl.classList.add("dragging");
@@ -504,6 +549,7 @@ function paintDrag(x, y) {
   // feet of the ghost a little below the pointer, so the tile under the pointer stays visible
   const gw = drag.ghost.offsetWidth || 170, gh = drag.ghost.offsetHeight || 191;
   drag.ghost.style.transform = `translate(${x - gw / 2}px, ${y - gh * 0.9}px)${drag.ghostFlip}`;
+  drag.ghostShadow.style.transform = `translate(${x - gw / 2}px, ${y - gh * 0.9}px) matrix(1, 0, ${-SHADOW_LEAN}, ${SHADOW_FLAT}, 0, 0)${drag.ghostFlip}`;
   document.querySelectorAll("#g-cells .cell").forEach(p => {
     const side = p.dataset.side, k = p.dataset.key;
     const isFrom = drag.from && drag.from.side === side && drag.from.key === k;
@@ -556,6 +602,7 @@ function onUp(e) {
     return;
   }
   const ghost = d.ghost;
+  if (d.ghostShadow) d.ghostShadow.remove();
   if (d.over) {
     if (d.from) moveOrSwap(d.from, d.over);
     else board[d.over.side][d.over.key] = d.unit;
@@ -578,6 +625,7 @@ function onCancel(e) {
   endDrag();
   drag = null;
   if (d.ghost) d.ghost.remove();
+  if (d.ghostShadow) d.ghostShadow.remove();
   render();
 }
 

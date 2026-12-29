@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=8">
+  <link rel="stylesheet" href="battle.css?v=11">
 </head>
 <body class="battle">
   <div id="rotate" role="alert">
@@ -51,6 +51,14 @@
           <image href="assets/tier1/background.png" x="0" y="0" width="2048" height="1152"/>
           <g id="g-cells"></g>
           <g id="g-counts"></g>
+          <defs>
+            <!-- turns a sprite into its ground shadow: black, faded, a little blurred -->
+            <filter id="unit-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.04  0 0 0 0.3 0"/>
+              <feGaussianBlur stdDeviation="3"/>
+            </filter>
+          </defs>
+          <g id="g-shadows"></g>
           <g id="g-sprites"></g>
           <g id="g-fx"></g>
           <g id="g-preview"></g>
@@ -61,6 +69,6 @@
     </section>
   </main>
 
-  <script src="battle.js?v=13"></script>
+  <script src="battle.js?v=17"></script>
 </body>
 </html>
