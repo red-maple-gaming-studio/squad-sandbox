@@ -119,14 +119,16 @@ ANIMS["bowman-anim"] = {
 //   The thrust folders hold every second frame (36, 12 fps); the -24fps folders keep all 72.
 // from: the gallop frame the thrust's first frame matches, so the gallop runs until that frame and then switches.
 // to: the gallop frame to carry on from after the thrust. hit: the step where the spear reaches furthest, and
-// tip: how far in front of the anchor its point is then (frame px). Idle is gallop frame 0, held.
+// tip: how far in front of the anchor its point is then (frame px). Idle, the card and the drag picture are the
+// still Tier 1 blue Rider at the regular Rider's size and feet line; the animation only shows during Play.
 ANIMS["rider-anim"] = {
   name: "New Rider", rider: true, gallopSpeed: 420,
+  card: "assets/tier1/sprites/blue-rider.png",
   clips: {
-    idle: { frames: 1, fps: 1, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], url: "assets/tier1/anim/rider/gallop/00.webp" },
-    gallop: { frames: 19, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/gallop", ext: "webp" },
-    level: { frames: 36, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-level", ext: "webp", from: 13, to: 0, hit: 19, tip: 240 },
-    down: { frames: 36, fps: 12, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-down", ext: "webp", from: 3, to: 8, hit: 16, tip: 197 },
+    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 253, ay: 554, ground: [128, 511, 274, 572], url: "assets/tier1/sprites/blue-rider.png" },
+    gallop: { frames: 19, fps: 12, k: 0.74, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/gallop", ext: "webp" },
+    level: { frames: 36, fps: 12, k: 0.74, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-level", ext: "webp", from: 13, to: 0, hit: 19, tip: 240 },
+    down: { frames: 36, fps: 12, k: 0.74, w: 433, h: 346, ax: 189, ay: 336, ground: [79, 342, 299, 342], dir: "assets/tier1/anim/rider/thrust-down", ext: "webp", from: 3, to: 8, hit: 16, tip: 197 },
   },
 };
 // How high an arrow rises above the straight line to its target, in board px: more for a far target, a little more
@@ -166,7 +168,7 @@ const UNIT_SCALE = {
   // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
   "fighter-anim2": 0.5,
   // New Crossbowman: helmet to feet 354 px in its video frames, so 197.5 on the board like the other foot units
-  "crossbow-anim": 0.419, "bowman-anim": 0.49, "rider-anim": 0.74,
+  "crossbow-anim": 0.419, "bowman-anim": 0.49, "rider-anim": 0.566,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
   // Fighter line
@@ -428,7 +430,7 @@ function startPlay() {
       // Gallop to the target, thrust, gallop back flipped. The thrust starts while still riding in, on the gallop
       // frame it matches, and the horse arrives as the spear reaches furthest; the rest of the thrust plays there.
       const g = A.clips.gallop, atk = MOUNTED.has(board[target.side][target.key]) ? "level" : "down", c = A.clips[atk];
-      const kk = scaleOf(side, id), N = g.frames, step = 24 / g.fps;          // the board shows every 2nd frame
+      const kk = g.k, N = g.frames, step = 24 / g.fps;          // the board shows every 2nd frame
       const stop = tg.feetX - dir * (c.tip * kk + 40);                          // the spear point ends just short of the target's middle
       const D = Math.abs(stop - home), want = D / A.gallopSpeed * g.fps;       // steps the ride should take
       // steps n with gallop frame (first + step * n) % N === frame; the one nearest the wanted count
