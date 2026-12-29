@@ -155,9 +155,18 @@ const UNIT_SCALE = {
   apprentice: 0.396, "fire-mage": 0.435, "ice-mage": 0.489,
   // Medic line
   priestess: 0.403, templar: 0.42,
-  // Mounted (the two Tier 1 Rider images have different horses)
-  "rider:blue": 0.707, "rider:red": 0.684, cavalier: 0.746, scout: 0.675, knight: 0.782, hussar: 0.673,
+  // Mounted (the two Tier 1 Rider images have different horses). Sized so the horse's body is about 170-185 board px
+  // wide, inside the narrowest tile (214 px, top row); the riders keep their sizes relative to each other.
+  "rider:blue": 0.566, "rider:red": 0.547, cavalier: 0.597, scout: 0.54, knight: 0.626, hussar: 0.538,
 };
+// Where a mounted unit stands, in image px: [x, y] is put on the tile's feet point. x is the middle of the horse
+// (head to tail, lance left out). y is set so the middle of the hoof line (GROUND) sits 7 board px above the feet
+// point, the same place the middle of a foot unit's two feet sits; a horse's far hooves are much higher in the
+// picture than its near ones, so standing it on its lowest hoof left it floating high in the tile.
+const MOUNT_ANCHOR = {
+  "rider:blue": [253, 554], "rider:red": [258, 574], cavalier: [252, 535], scout: [255, 534], knight: [253, 536], hussar: [253, 536],
+};
+const anchorOf = (side, unit) => MOUNT_ANCHOR[`${unit}:${side}`] || MOUNT_ANCHOR[unit] || null;
 function scaleOf(side, unit) {
   return UNIT_SCALE[`${unit}:${side}`] ?? UNIT_SCALE[unit] ?? 0.5;
 }
@@ -226,9 +235,9 @@ function groundOnBoard(line, x0, y0, k, mirrorX) {
   return [X(line[0]), y0 + line[1] * k, X(line[2]), y0 + line[3] * k].map(v => v.toFixed(2)).join(",");
 }
 function spriteImage(parent, side, unit, cx, feetY, extra = {}) {
-  const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k;
+  const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k, mount = anchorOf(side, unit);
   const img = el("image", {
-    href: spriteUrl(side, unit), x: cx - (isAnim(unit) ? ANIMS[unit].clips.idle.ax * k : w / 2), y: feetY - feetInSprite(unit) * k, width: w, height: h, class: "sprite", ...extra,
+    href: spriteUrl(side, unit), x: cx - (isAnim(unit) ? ANIMS[unit].clips.idle.ax : mount ? mount[0] : fw / 2) * k, y: feetY - (mount ? mount[1] : feetInSprite(unit)) * k, width: w, height: h, class: "sprite", ...extra,
   }, parent);
   if (mirrored(side, unit)) img.setAttribute("transform", `translate(${2 * cx} 0) scale(-1 1)`);
   img.dataset.ground = groundOnBoard(groundOf(side, unit), Number(img.getAttribute("x")), Number(img.getAttribute("y")), k, mirrored(side, unit) ? cx : null);
