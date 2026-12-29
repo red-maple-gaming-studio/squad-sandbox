@@ -38,7 +38,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
 const LINES = [
-  { name: "New · animated", units: [["fighter-anim", "New Fighter"]] },
+  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
   { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
   { name: "Militia line", units: [["militia", "Militia"], ["skirmisher", "Skirmisher"], ["ranger", "Ranger"], ["rogue", "Rogue"], ["assassin", "Assassin"]] },
@@ -52,29 +52,43 @@ const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar"]);
 const UNITS = LINES.flatMap(l => l.units.map(([id, name]) => ({ id, name, line: l.name, tier1: TIER1.has(id) })));
 const unitDef = id => UNITS.find(u => u.id === id);
 
-// ---------- animated blue Fighter ----------
-// Frames from sprites-idle-walk.zip, saved at half size in assets/tier1/anim/blue-fighter/.
-// All clips share one feet point (ax, ay); the attack frames are wider and taller for the overhead slash.
-const ANIM_ID = "fighter-anim";
-const ANIM_DIR = "assets/tier1/anim/blue-fighter";
-const ANIM = {
-  idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379 },
-  walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379 },
-  attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
+// ---------- animated units ----------
+// Each one has idle, walk and attack clips. All clips of a unit share one feet point (ax, ay) in their frames,
+// so switching clips doesn't make it jump. scale is the whole-image scale on the board.
+// reach: board px between the attacker's feet and the target's feet when it swings; hit: the frames that land.
+const ANIMS = {
+  // From sprites-idle-walk.zip, saved at half size.
+  "fighter-anim": {
+    dir: "assets/tier1/anim/blue-fighter", name: "New Fighter", reach: 150, hit: [6, 8],
+    clips: {
+      idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379 },
+      walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379 },
+      attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
+    },
+  },
+  // From the Character_walking / Character_performing_downward_slash sheets (magenta keyed out) and the still PNG.
+  // The walk loop combines both walk sheets (16 frames); the attack is sheet 5a118522 (7 frames).
+  "fighter-anim2": {
+    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 115, hit: [4, 5],
+    clips: {
+      idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402 },
+      walk: { frames: 16, fps: 16, w: 223, h: 389, ax: 103, ay: 387 },
+      attack: { frames: 7, fps: 9, w: 293, h: 480, ax: 123, ay: 478 },
+    },
+  },
 };
-const animUrl = (clip, i) => `${ANIM_DIR}/${clip}/${String(i).padStart(2, "0")}.png`;
-const WALK_SPEED = 160;   // board px a second
-const ATTACK_REACH = 150; // board px between the attacker's feet and the target's feet when it swings
-const HIT_FRAMES = [6, 8]; // the chop frames: the target flashes
+const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
+const animUrl = (id, clip, i) => `${ANIMS[id].dir}/${clip}/${String(i).padStart(2, "0")}.png`;
+const WALK_SPEED = 160; // board px a second
 const unitName = id => unitDef(id).name;
-const spriteUrl = (side, id) => (id === ANIM_ID ? animUrl("idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
+const spriteUrl = (side, id) => (isAnim(id) ? animUrl(id, "idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
 // No red Tier 2-3 sprite yet: show the blue one mirrored on the red side.
 const mirrored = (side, id) => side === "red" && !TIER1.has(id);
 
 // Sprites are 512x576. Tier 1 feet are at the bottom edge; Tier 2-3 feet are 20 px higher (y 556).
 const SPRITE_W = 512, SPRITE_H = 576;
-const feetInSprite = id => (id === ANIM_ID ? ANIM.idle.ay : TIER1.has(id) ? 576 : 556);
-const frameSize = id => (id === ANIM_ID ? [ANIM.idle.w, ANIM.idle.h] : [SPRITE_W, SPRITE_H]);
+const feetInSprite = id => (isAnim(id) ? ANIMS[id].clips.idle.ay : TIER1.has(id) ? 576 : 556);
+const frameSize = id => (isAnim(id) ? [ANIMS[id].clips.idle.w, ANIMS[id].clips.idle.h] : [SPRITE_W, SPRITE_H]);
 // Size table: one scale per unit, for the whole 512x576 image (never stretched). Feet stay on the feet position.
 // Foot units: the visible body (feet to skull or helmet top, plumes, hats' feathers and weapon tips left out)
 // is 197.5 board px tall, the height of a Tier 1 foot unit at half size. The figures are drawn at different
@@ -85,6 +99,8 @@ const frameSize = id => (id === ANIM_ID ? [ANIM.idle.w, ANIM.idle.h] : [SPRITE_W
 const UNIT_SCALE = {
   // New animated Fighter: 359 px feet to helmet top in its half-size frames, so it matches the Fighter (200 px)
   "fighter-anim": 0.557,
+  // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
+  "fighter-anim2": 0.5,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
   // Fighter line
@@ -187,7 +203,7 @@ function renderList() {
     }
     const li = document.createElement("li");
     const card = document.createElement("div");
-    card.className = "unit-card" + (u.id === ANIM_ID ? " anim" : u.tier1 ? " t1" : " t23") + (armed === u.id ? " armed" : "");
+    card.className = "unit-card" + (isAnim(u.id) ? " anim" : u.tier1 ? " t1" : " t23") + (armed === u.id ? " armed" : "");
     card.dataset.unit = u.id;
     card.tabIndex = 0;
     card.setAttribute("role", "button");
@@ -214,10 +230,10 @@ function renderBoard() {
     const g = GEOM[`${side}:${k}`];
     const lifted = drag && drag.from && drag.from.side === side && drag.from.key === k;
     const img = spriteImage(gs, side, id, g.feetX, g.feetY, {
-      class: "sprite" + (lifted ? " lifted" : "") + (id === ANIM_ID ? " anim-sprite" : ""), "data-row": k[0],
+      class: "sprite" + (lifted ? " lifted" : "") + (isAnim(id) ? " anim-sprite" : ""), "data-row": k[0],
     });
     spriteEls[`${side}:${k}`] = img;
-    if (id === ANIM_ID) setFrame(img, side, "idle", idleFrame(performance.now()), g.feetX, g.feetY, side === "red");
+    if (isAnim(id)) setFrame(img, side, id, "idle", idleFrame(id, performance.now()), g.feetX, g.feetY, side === "red");
   }
   updatePlayButton();
 
@@ -234,15 +250,15 @@ function renderBoard() {
 // ---------- animation: idle on the board, and Play (idle, walk, attack, walk back, idle) ----------
 const spriteEls = {}; // "side:key" -> the <image> drawn for that tile
 let play = null;      // the Play run in progress
-const idleFrame = now => Math.floor(now / 1000 * ANIM.idle.fps) % ANIM.idle.frames;
+const idleFrame = (id, now) => { const c = ANIMS[id].clips.idle; return Math.floor(now / 1000 * c.fps) % c.frames; };
 
-// Show one frame of the animated Fighter with its feet at (x, feetY); flip mirrors it around its feet.
-function setFrame(img, side, clip, i, x, feetY, flip) {
-  const c = ANIM[clip], k = scaleOf(side, ANIM_ID);
+// Show one frame of an animated unit with its feet at (x, feetY); flip mirrors it around its feet.
+function setFrame(img, side, id, clip, i, x, feetY, flip) {
+  const c = ANIMS[id].clips[clip], k = scaleOf(side, id);
   const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}`;
   if (img.dataset.frame === tag) return;
   img.dataset.frame = tag;
-  img.setAttribute("href", animUrl(clip, i));
+  img.setAttribute("href", animUrl(id, clip, i));
   img.setAttribute("x", x - c.ax * k);
   img.setAttribute("y", feetY - c.ay * k);
   img.setAttribute("width", c.w * k);
@@ -263,9 +279,9 @@ function enemyInFront(side, row) {
 function updatePlayButton() {
   const btn = $("btn-play");
   if (!btn) return;
-  const onBoard = SIDES.some(side => Object.values(board[side]).includes(ANIM_ID));
+  const onBoard = SIDES.some(side => Object.values(board[side]).some(isAnim));
   btn.disabled = !onBoard || !!play;
-  btn.title = onBoard ? "Play the New Fighter's attack" : "Place the New Fighter on the board first";
+  btn.title = onBoard ? "Play the animated units' attack" : "Place a New Fighter on the board first";
 }
 
 let hintTimer = 0;
@@ -283,21 +299,23 @@ function startPlay() {
   const actors = [];
   let missing = 0;
   for (const side of SIDES) for (const k of KEYS) {
-    if (board[side][k] !== ANIM_ID) continue;
+    const id = board[side][k];
+    if (!isAnim(id)) continue;
+    const A = ANIMS[id];
     const img = spriteEls[`${side}:${k}`];
     const target = enemyInFront(side, Number(k[0]));
     if (!img || !target) { missing++; continue; }
     const g = GEOM[`${side}:${k}`], tg = GEOM[`${target.side}:${target.key}`];
     const dir = side === "blue" ? 1 : -1;  // blue faces right, red faces left (mirrored)
-    const home = g.feetX, stop = tg.feetX - dir * ATTACK_REACH;
+    const home = g.feetX, stop = tg.feetX - dir * A.reach;
     const walk = Math.abs(stop - home) / WALK_SPEED;
     const face = side === "red";           // flip when facing left
     actors.push({
-      img, side, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`],
+      img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`],
       steps: [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
         { clip: "walk", dur: walk, x0: home, x1: stop, flip: face },
-        { clip: "attack", dur: ANIM.attack.frames / ANIM.attack.fps, x0: stop, x1: stop, flip: face },
+        { clip: "attack", dur: A.clips.attack.frames / A.clips.attack.fps, x0: stop, x1: stop, flip: face },
         { clip: "walk", dur: walk, x0: stop, x1: home, flip: !face },  // walk back facing home
         { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
       ],
@@ -307,8 +325,8 @@ function startPlay() {
     const after = [...gs.children].find(n => Number(n.dataset.row) > row);
     gs.insertBefore(img, after || null);
   }
-  if (!actors.length) { flashHint("No enemy in the New Fighter's row to attack"); return; }
-  if (missing) flashHint("A New Fighter with no enemy in its row stays put");
+  if (!actors.length) { flashHint("No enemy in the animated unit's row to attack"); return; }
+  if (missing) flashHint("An animated unit with no enemy in its row stays put");
   play = { actors, t0: performance.now() };
   document.body.classList.add("playing");
   updatePlayButton();
@@ -317,12 +335,12 @@ function startPlay() {
 function playFrame(a, t) {
   let s = 0;
   while (s < a.steps.length - 1 && t >= a.steps[s].dur) { t -= a.steps[s].dur; s++; }
-  const st = a.steps[s], c = ANIM[st.clip];
+  const st = a.steps[s], c = ANIMS[a.id].clips[st.clip], hit = ANIMS[a.id].hit;
   const u = st.dur > 0 ? Math.min(1, t / st.dur) : 1;
   let i = Math.floor(t * c.fps);
   i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
-  setFrame(a.img, a.side, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
-  if (a.target) a.target.classList.toggle("hit", st.clip === "attack" && i >= HIT_FRAMES[0] && i <= HIT_FRAMES[1]);
+  setFrame(a.img, a.side, a.id, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
+  if (a.target) a.target.classList.toggle("hit", st.clip === "attack" && i >= hit[0] && i <= hit[1]);
 }
 
 function tick(now) {
@@ -339,11 +357,10 @@ function tick(now) {
       renderBoard();
     }
   } else {
-    const i = idleFrame(now);
     for (const [where, img] of Object.entries(spriteEls)) {
       if (!img.classList.contains("anim-sprite")) continue;
-      const [side, k] = where.split(":"), g = GEOM[`${side}:${k}`];
-      setFrame(img, side, "idle", i, g.feetX, g.feetY, side === "red");
+      const [side, k] = where.split(":"), g = GEOM[`${side}:${k}`], id = board[side][k];
+      setFrame(img, side, id, "idle", idleFrame(id, now), g.feetX, g.feetY, side === "red");
     }
   }
   requestAnimationFrame(tick);
@@ -351,9 +368,8 @@ function tick(now) {
 
 // Load every frame up front so the clips don't flicker the first time they play.
 function preloadFrames() {
-  for (const clip of Object.keys(ANIM)) for (let i = 0; i < ANIM[clip].frames; i++) {
-    const im = new Image();
-    im.src = animUrl(clip, i);
+  for (const id of Object.keys(ANIMS)) for (const [clip, c] of Object.entries(ANIMS[id].clips)) {
+    for (let i = 0; i < c.frames; i++) { const im = new Image(); im.src = animUrl(id, clip, i); }
   }
 }
 
