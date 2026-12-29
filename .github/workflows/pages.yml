@@ -28,7 +28,10 @@ jobs:
           cp index.html style.css script.js battle.html battle.css battle.js _site/
           mkdir -p _site/assets/arena
           cp assets/arena/beach-arena.jpg assets/arena/cells.json _site/assets/arena/
-          cp -r assets/units assets/placeholders assets/tier1 assets/tier2-3 _site/assets/
+          cp -r assets/units assets/tier1 assets/tier2-3 _site/assets/
+          # kept in the repo but not loaded by any page: the 24 fps archive frames and New Crossbowman's old sheet frames
+          rm -r _site/assets/tier1/anim/blue-fighter-2/walk-24fps _site/assets/tier1/anim/blue-fighter-2/attack-24fps _site/assets/tier1/anim/blue-crossbowman
+          du -sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
