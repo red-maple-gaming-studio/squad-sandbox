@@ -66,13 +66,14 @@ const ANIMS = {
       attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
     },
   },
-  // From the Character_walking / Character_performing_downward_slash sheets (magenta keyed out) and the still PNG.
-  // The walk loop combines both walk sheets (16 frames); the attack is sheet 5a118522 (7 frames).
+  // Idle: the still PNG. Attack: the downward-slash sheet 5a118522 (7 frames, magenta keyed out).
+  // Walk: Medieval_soldier_walking_with_sword video frames 77-115 (2 steps, loops cleanly), pink keyed out,
+  // every second frame at 12 fps; walk-24fps/ keeps all 39 frames. walkSpeed matches his steps, so the feet don't slide.
   "fighter-anim2": {
-    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 115, hit: [4, 5],
+    dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 115, hit: [4, 5], walkSpeed: 85,
     clips: {
       idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402 },
-      walk: { frames: 16, fps: 16, w: 223, h: 389, ax: 103, ay: 387 },
+      walk: { frames: 20, fps: 12, w: 311, h: 392, ax: 112, ay: 387 },
       attack: { frames: 7, fps: 9, w: 293, h: 480, ax: 123, ay: 478 },
     },
   },
@@ -342,7 +343,7 @@ function startPlay() {
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else {
       const stop = tg.feetX - dir * A.reach;
-      const walk = Math.abs(stop - home) / WALK_SPEED;
+      const walk = Math.abs(stop - home) / (A.walkSpeed || WALK_SPEED);
       const at = A.clips.attack;
       a.steps = [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
