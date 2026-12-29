@@ -38,7 +38,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
 const LINES = [
-  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"]] },
+  { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
   { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
   { name: "Militia line", units: [["militia", "Militia"], ["skirmisher", "Skirmisher"], ["ranger", "Ranger"], ["rogue", "Rogue"], ["assassin", "Assassin"]] },
@@ -77,6 +77,18 @@ const ANIMS = {
     },
   },
 };
+// Ranged: no walk. Plant the pavise, kneel, aim, shoot a bolt at the enemy in front, hold, stand up again.
+ANIMS["crossbow-anim"] = {
+  // From the Character_planting_shield sheet 784dd654 (magenta and the painted dirt under the feet keyed out),
+  // mapped onto crossbowman.png's 512x576 frame: that still is the sheet's first frame at 1.41x.
+  dir: "assets/tier1/anim/blue-crossbowman", name: "New Crossbowman", ranged: true,
+  muzzle: [403, 243], // the bolt's tip in the aim frame (shoot 4), frame px
+  clips: {
+    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556 },
+    shoot: { frames: 6, fps: 6, w: 512, h: 576, ax: 256, ay: 556 },
+  },
+};
+const BOLT_SPEED = 1400; // board px a second
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
 const animUrl = (id, clip, i) => `${ANIMS[id].dir}/${clip}/${String(i).padStart(2, "0")}.png`;
 const WALK_SPEED = 160; // board px a second
@@ -101,6 +113,8 @@ const UNIT_SCALE = {
   "fighter-anim": 0.557,
   // New Fighter 2: its frames are at the size of the Tier 1 Fighter sprite (helmet to feet 398 px), so the same 0.5
   "fighter-anim2": 0.5,
+  // New Crossbowman: drawn in crossbowman.png's frame, so the Crossbowman's scale
+  "crossbow-anim": 0.419,
   // Tier 1 foot
   fighter: 0.5, pikeman: 0.5, militia: 0.5, bowman: 0.5, novice: 0.5, medic: 0.5,
   // Fighter line
@@ -307,20 +321,43 @@ function startPlay() {
     if (!img || !target) { missing++; continue; }
     const g = GEOM[`${side}:${k}`], tg = GEOM[`${target.side}:${target.key}`];
     const dir = side === "blue" ? 1 : -1;  // blue faces right, red faces left (mirrored)
-    const home = g.feetX, stop = tg.feetX - dir * A.reach;
-    const walk = Math.abs(stop - home) / WALK_SPEED;
     const face = side === "red";           // flip when facing left
-    actors.push({
-      img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`],
-      steps: [
+    const home = g.feetX;
+    const a = { img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`] };
+    if (A.ranged) {
+      const sh = A.clips.shoot, k2 = scaleOf(side, id);
+      const from = [home + dir * (A.muzzle[0] - sh.ax) * k2, g.feetY + (A.muzzle[1] - sh.ay) * k2];
+      const to = [tg.feetX - dir * 18, tg.feetY - 105];   // the target's chest
+      const flight = Math.max(0.15, Math.hypot(to[0] - from[0], to[1] - from[1]) / BOLT_SPEED);
+      const tShot = 0.5 + 5 / sh.fps + 0.2;               // idle, plant to aim, a short aim
+      a.steps = [
+        { clip: "idle", dur: 0.5, x0: home, x1: home, flip: face },
+        { clip: "shoot", seq: [0, 1, 2, 3, 4], fps: sh.fps, x0: home, x1: home, flip: face },
+        { clip: "shoot", seq: [4], dur: 0.2, x0: home, x1: home, flip: face },
+        { clip: "shoot", seq: [5], dur: flight + 0.6, x0: home, x1: home, flip: face },  // shoot and hold
+        { clip: "shoot", seq: [2, 1, 0], fps: sh.fps, x0: home, x1: home, flip: face },  // stand up
+        { clip: "idle", dur: 0.3, x0: home, x1: home, flip: face },
+      ];
+      a.bolt = { t0: tShot, t1: tShot + flight, from, to };
+      a.hitWindow = [tShot + flight, tShot + flight + 0.3];
+    } else {
+      const stop = tg.feetX - dir * A.reach;
+      const walk = Math.abs(stop - home) / WALK_SPEED;
+      const at = A.clips.attack;
+      a.steps = [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
         { clip: "walk", dur: walk, x0: home, x1: stop, flip: face },
-        { clip: "attack", dur: A.clips.attack.frames / A.clips.attack.fps, x0: stop, x1: stop, flip: face },
+        { clip: "attack", dur: at.frames / at.fps, x0: stop, x1: stop, flip: face },
         { clip: "walk", dur: walk, x0: stop, x1: home, flip: !face },  // walk back facing home
         { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
-      ],
-    });
-    // draw the attacker over the other units of its row, under the rows in front of it
+      ];
+      const tAtk = 0.6 + walk;
+      a.hitWindow = [tAtk + A.hit[0] / at.fps, tAtk + (A.hit[1] + 1) / at.fps];
+    }
+    for (const st of a.steps) if (st.seq && st.dur === undefined) st.dur = st.seq.length / st.fps;
+    a.total = a.steps.reduce((sum, st) => sum + st.dur, 0);
+    actors.push(a);
+    // draw the actor over the other units of its row, under the rows in front of it
     const gs = $("g-sprites"), row = Number(k[0]);
     const after = [...gs.children].find(n => Number(n.dataset.row) > row);
     gs.insertBefore(img, after || null);
@@ -333,14 +370,34 @@ function startPlay() {
 }
 
 function playFrame(a, t) {
+  const T = t;
   let s = 0;
   while (s < a.steps.length - 1 && t >= a.steps[s].dur) { t -= a.steps[s].dur; s++; }
-  const st = a.steps[s], c = ANIMS[a.id].clips[st.clip], hit = ANIMS[a.id].hit;
+  const st = a.steps[s], c = ANIMS[a.id].clips[st.clip];
   const u = st.dur > 0 ? Math.min(1, t / st.dur) : 1;
-  let i = Math.floor(t * c.fps);
-  i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
+  const fps = st.fps || c.fps;
+  let i = Math.floor(t * fps);
+  if (st.seq) i = st.seq[Math.min(st.seq.length - 1, i)];
+  else i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
   setFrame(a.img, a.side, a.id, st.clip, i, st.x0 + (st.x1 - st.x0) * u, a.feetY, st.flip);
-  if (a.target) a.target.classList.toggle("hit", st.clip === "attack" && i >= hit[0] && i <= hit[1]);
+  if (a.target) a.target.classList.toggle("hit", T >= a.hitWindow[0] && T < a.hitWindow[1]);
+  if (a.bolt) drawBolt(a, T);
+}
+
+// A crossbow bolt: shaft, iron head and fletching, flying in a straight line from the crossbow to the target.
+function drawBolt(a, t) {
+  const b = a.bolt, on = t >= b.t0 && t < b.t1;
+  if (!on) { if (b.el) { b.el.remove(); b.el = null; } return; }
+  if (!b.el) {
+    b.el = el("g", { class: "bolt" }, $("g-fx"));
+    el("line", { x1: -30, y1: 0, x2: 0, y2: 0, stroke: "#6b4423", "stroke-width": 3, "stroke-linecap": "round" }, b.el);
+    el("polygon", { points: "0,-4 9,0 0,4", fill: "#4b5563" }, b.el);
+    el("polygon", { points: "-30,0 -38,-5 -34,0 -38,5", fill: "#e5e7eb" }, b.el);
+  }
+  const u = (t - b.t0) / (b.t1 - b.t0);
+  const x = b.from[0] + (b.to[0] - b.from[0]) * u, y = b.from[1] + (b.to[1] - b.from[1]) * u;
+  const ang = Math.atan2(b.to[1] - b.from[1], b.to[0] - b.from[0]) * 180 / Math.PI;
+  b.el.setAttribute("transform", `translate(${x} ${y}) rotate(${ang})`);
 }
 
 function tick(now) {
@@ -349,10 +406,11 @@ function tick(now) {
     let done = true;
     for (const a of play.actors) {
       playFrame(a, t);
-      if (t < a.steps.reduce((sum, st) => sum + st.dur, 0)) done = false;
+      if (t < a.total) done = false;
     }
     if (done) {
       play = null;
+      $("g-fx").innerHTML = "";
       document.body.classList.remove("playing");
       renderBoard();
     }
