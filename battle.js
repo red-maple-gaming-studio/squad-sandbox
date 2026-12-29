@@ -3,14 +3,22 @@
 
 "use strict";
 
+// A page can load this script with its own settings in window.BOARD_PAGE, set before the script tag (sword-qi.html
+// does: another background and grid, more units, its own saved board). Without it, this is the battle board.
+//   storageKey, viewKey   where the board and the view are saved
+//   rowY, colLines        the grid on that page's background (same 2048x1152 board space)
+//   depth                 [scale at the back row's feet, scale at the front row's]: units grow towards the front
+//   lines, anims, scales, mounted   extra unit groups for the Units panel, with their clips and sizes
+//   sample                that page's Load sample
+const PAGE = window.BOARD_PAGE || {};
 const SVGNS = "http://www.w3.org/2000/svg";
 const SIDES = ["blue", "red"];
-const STORAGE_KEY = "squad-sandbox:battle:v1";
+const STORAGE_KEY = PAGE.storageKey || "squad-sandbox:battle:v1";
 
 // ---------- board geometry (background.png pixels, 2048x1152, measured from the image) ----------
-const ROW_Y = [423, 579, 780, 996];
+const ROW_Y = PAGE.rowY || [423, 579, 780, 996];
 // Slanted column lines: x at the top line (y 423) and the bottom line (y 996), left to right on screen.
-const COL_LINES = {
+const COL_LINES = PAGE.colLines || {
   blue: [[262.4, 15.7], [464.6, 268.3], [689.1, 543.6], [890.9, 800.9]],
   red: [[1164.2, 1247.2], [1363.9, 1503.5], [1592.6, 1776.6], [1795.8, 2026.5]],
 };
@@ -38,6 +46,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
 const LINES = [
+  ...(PAGE.lines || []),
   { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"], ["bowman-anim", "New Bowman"], ["rider-anim", "New Rider"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
   { name: "Pikeman line", units: [["pikeman", "Pikeman"], ["spearman", "Spearman"], ["centurion", "Centurion"]] },
@@ -48,7 +57,7 @@ const LINES = [
   { name: "Rider line", units: [["rider", "Rider"], ["cavalier", "Cavalier"], ["scout", "Scout"], ["knight", "Knight"], ["hussar", "Hussar"]] },
 ];
 const TIER1 = new Set(["fighter", "pikeman", "militia", "bowman", "novice", "medic", "rider"]);
-const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar", "rider-anim"]);
+const MOUNTED = new Set(["rider", "cavalier", "scout", "knight", "hussar", "rider-anim", ...(PAGE.mounted || [])]);
 const UNITS = LINES.flatMap(l => l.units.map(([id, name]) => ({ id, name, line: l.name, tier1: TIER1.has(id) })));
 const unitDef = id => UNITS.find(u => u.id === id);
 
@@ -145,18 +154,62 @@ function arrowArc(from, to) {
 }
 const ARROW_SPEED = 1000;
 const BOLT_SPEED = 1400; // board px a second
+Object.assign(ANIMS, PAGE.anims || {});
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
-const animUrl = (id, clip, i) => {
-  const c = ANIMS[id].clips[clip], nn = String(i).padStart(2, "0");
+const frameUrl = (id, clip, i) => {
+  const c = ANIMS[id].clips[clip], nn = String(i).padStart(c.pad || 2, "0");
   return c.url || (c.dir ? `${c.dir}/${nn}.${c.ext}${c.ver || ""}` : `${ANIMS[id].dir}/${clip}/${nn}.png`);
 };
-const canPlay = isAnim;
+// A unit marked `redden` has blue pictures only: on the red side its blue cloth is turned maroon (see redOf).
+const animUrl = (id, clip, i, side) => {
+  const url = frameUrl(id, clip, i);
+  return side === "red" && ANIMS[id].redden ? redOf(url, id, clip) : url;
+};
+// Red copies are made in the browser, a clip at a time, the first time one of its frames is wanted on the red side:
+// each picture is drawn to a canvas, its blue-dominant pixels recoloured by how blue they are (skin, leather, wood
+// and steel stay as painted), and kept as a blob. Until a frame's copy is ready the blue picture shows.
+const redUrls = new Map(), redQueue = [];
+let redBusy = 0;
+function redOf(url, id, clip) {
+  const have = redUrls.get(url);
+  if (have) return have === true ? url : have;
+  const c = ANIMS[id].clips[clip];
+  for (let i = 0; i < c.frames; i++) { const u = frameUrl(id, clip, i); if (!redUrls.has(u)) { redUrls.set(u, true); redQueue.push(u); } }
+  pumpRed();
+  return url;
+}
+function pumpRed() {
+  while (redBusy < 4 && redQueue.length) {
+    const url = redQueue.shift(), im = new Image();
+    redBusy++;
+    const done = () => { redBusy--; pumpRed(); };
+    im.onerror = done;
+    im.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+      const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0);
+      const data = cx.getImageData(0, 0, cv.width, cv.height), p = data.data;
+      for (let i = 0; i < p.length; i += 4) {
+        if (!p[i + 3]) continue;
+        const r = p[i], g = p[i + 1], b = p[i + 2], m = Math.min(1, Math.max(0, (b - Math.max(r, g * 0.92) - 4) / 20));
+        if (!m) continue;
+        p[i] = r + (Math.min(255, b * 1.12) - r) * m; p[i + 1] = g + (g * 0.5 - g) * m; p[i + 2] = b + (r * 0.6 - b) * m;
+      }
+      cx.putImageData(data, 0, 0);
+      cv.toBlob(blob => { if (blob) redUrls.set(url, URL.createObjectURL(blob)); done(); }, "image/webp", 0.9);
+    };
+    im.src = url;
+  }
+}
+// Units with an attack take part in Play; an idle-only unit just keeps idling.
+const canPlay = id => isAnim(id) && !ANIMS[id].idleOnly;
 const WALK_SPEED = 160; // board px a second
 const HIT_FLASH = 0.25, HIT_GAP = 0.1; // seconds: how long one being-hit reaction lasts, and the pause before the next
 const unitName = id => unitDef(id).name;
-const spriteUrl = (side, id) => (isAnim(id) ? animUrl(id, "idle", 0) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
+const spriteUrl = (side, id) => (isAnim(id) ? animUrl(id, "idle", 0, side) : TIER1.has(id) ? `assets/tier1/sprites/${side}-${id}.png` : `assets/tier2-3/${id}.png?v=2`);
 // No red Tier 2-3 sprite yet: show the blue one mirrored on the red side.
 const mirrored = (side, id) => side === "red" && !TIER1.has(id);
+// Units grow towards the front of the board on a page that sets `depth` (feetY = where the unit stands).
+const depth = y => (PAGE.depth ? PAGE.depth[0] + (PAGE.depth[1] - PAGE.depth[0]) * (y - GEOM["blue:0-0"].feetY) / (GEOM["blue:2-0"].feetY - GEOM["blue:0-0"].feetY) : 1);
 
 // Sprites are 512x576. Tier 1 feet are at the bottom edge; Tier 2-3 feet are 20 px higher (y 556).
 const SPRITE_W = 512, SPRITE_H = 576;
@@ -201,13 +254,14 @@ const UNIT_SCALE = {
 const MOUNT_ANCHOR = {
   "rider:blue": [253, 554], "rider:red": [258, 574], cavalier: [252, 535], scout: [255, 534], knight: [253, 536], hussar: [253, 536],
 };
+Object.assign(UNIT_SCALE, PAGE.scales || {});
 const anchorOf = (side, unit) => MOUNT_ANCHOR[`${unit}:${side}`] || MOUNT_ANCHOR[unit] || null;
 function scaleOf(side, unit) {
   return UNIT_SCALE[`${unit}:${side}`] ?? UNIT_SCALE[unit] ?? 0.5;
 }
 
 // Sample: top row to bottom row, each row left to right on screen.
-const SAMPLE = {
+const SAMPLE = PAGE.sample || {
   blue: [["bowman", "rider", "pikeman"], ["medic", "militia", "fighter"], ["novice", "rider", "pikeman"]],
   red: [["pikeman", "rider", "bowman"], ["fighter", "militia", "medic"], ["pikeman", "rider", "novice"]],
 };
@@ -270,7 +324,7 @@ function groundOnBoard(line, x0, y0, k, mirrorX) {
   return [X(line[0]), y0 + line[1] * k, X(line[2]), y0 + line[3] * k].map(v => v.toFixed(2)).join(",");
 }
 function spriteImage(parent, side, unit, cx, feetY, extra = {}) {
-  const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k, mount = anchorOf(side, unit);
+  const k = scaleOf(side, unit) * depth(feetY), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k, mount = anchorOf(side, unit);
   const img = el("image", {
     href: spriteUrl(side, unit), x: cx - (isAnim(unit) ? ANIMS[unit].clips.idle.ax : mount ? mount[0] : fw / 2) * k, y: feetY - (mount ? mount[1] : feetInSprite(unit)) * k, width: w, height: h, class: "sprite", ...extra,
   }, parent);
@@ -339,7 +393,9 @@ function renderBoard() {
       class: "sprite" + (lifted ? " lifted" : "") + (isAnim(id) ? " anim-sprite" : ""), "data-row": k[0],
     });
     spriteEls[`${side}:${k}`] = img;
-    if (isAnim(id)) setFrame(img, side, id, "idle", idleFrame(id, performance.now()), g.feetX, g.feetY, side === "red");
+    if (isAnim(id)) setFrame(img, side, id, "idle", idleFrame(id, performance.now(), `${side}:${k}`), g.feetX, g.feetY, side === "red");
+    // get the red copies of all its clips ready before Play needs them
+    if (side === "red" && isAnim(id) && ANIMS[id].redden) for (const clip of Object.keys(ANIMS[id].clips)) animUrl(id, clip, 0, side);
   }
   updatePlayButton();
 
@@ -357,19 +413,22 @@ function renderBoard() {
 const spriteEls = {}; // "side:key" -> the <image> drawn for that tile
 let play = null;      // the Play run in progress
 let idleT0 = 0; // loops restart from their first frame when a Play run ends, so they carry on without a jump
-const idleFrame = (id, now) => {
-  const c = ANIMS[id].clips.idle, n = Math.floor(Math.max(0, now - idleT0) / 1000 * c.fps);
+const idlePhase = {};   // a `randomStart` idle loop starts at its own frame on each tile, so units don't breathe in step
+const idleFrame = (id, now, where) => {
+  const c = ANIMS[id].clips.idle;
+  const n = Math.floor(Math.max(0, now - idleT0) / 1000 * c.fps) + (c.randomStart ? (idlePhase[where + id] ??= Math.floor(Math.random() * c.frames)) : 0);
   return c.seq ? c.seq[n % c.seq.length] : n % c.frames;
 };
 
 // Show one frame of an animated unit with its feet at (x, feetY); flip mirrors it around its feet.
 function setFrame(img, side, id, clip, i, x, feetY, flip) {
-  const c = ANIMS[id].clips[clip], k = c.k || scaleOf(side, id);
-  const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}`;
+  const c = ANIMS[id].clips[clip], k = (c.k || scaleOf(side, id)) * depth(feetY), url = animUrl(id, clip, i, side);
+  const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}${url.startsWith("blob:") ? "r" : ""}`;
   if (img.dataset.frame === tag) return;
   img.dataset.frame = tag;
+  if (c.mask) img.setAttribute("mask", `url(#${c.mask})`); else img.removeAttribute("mask");
   img.dataset.ground = groundOnBoard(c.ground, x - c.ax * k, feetY - c.ay * k, k, flip ? x : null);
-  img.setAttribute("href", animUrl(id, clip, i));
+  img.setAttribute("href", url);
   img.setAttribute("x", x - c.ax * k);
   img.setAttribute("y", feetY - c.ay * k);
   img.setAttribute("width", c.w * k);
@@ -422,9 +481,9 @@ function startPlay() {
     const home = g.feetX;
     const a = { img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`] };
     if (A.ranged) {
-      const c = A.clips.attack, k2 = c.k || scaleOf(side, id);
+      const c = A.clips.attack, k2 = (c.k || scaleOf(side, id)) * depth(g.feetY);
       const from = [home + dir * (A.bolt[0] - c.ax) * k2, g.feetY + (A.bolt[1] - c.ay) * k2];
-      const to = [tg.feetX - dir * 18, tg.feetY - 105];   // the target's chest
+      const to = [tg.feetX - dir * 18, tg.feetY - 105 * depth(tg.feetY)];   // the target's chest
       const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
       // an arrow is slower than a bolt and travels a longer, curved path
       const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arrowArc(from, to) / Math.max(1, dist) : 1);
@@ -437,11 +496,21 @@ function startPlay() {
       ];
       a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc: A.arrow ? arrowArc(from, to) : 0 };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
+    } else if (A.qi) {
+      // Sword qi: the clip plays in place, and its painted crescents fly off towards the enemy. They only get as far
+      // as the picture is wide, so each one is carried on from there by a drawn crescent (as the crossbow bolt is),
+      // at the same speed, to the enemy in front. Each crescent is its own hit, landing when it gets there.
+      const c = A.clips.attack, kq = (c.k || scaleOf(side, id)) * depth(g.feetY), Q = A.qi;
+      const reach = (c.w - c.ax) * kq * (1 - Q.fade), d = Math.abs(tg.feetX - home), v = Q.speed * kq;
+      a.steps = [{ clip: "attack", seq: [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
+      a.hitTimes = Q.exit.map(f => Math.max(0, f / c.fps + (d - reach) / v));
+      // a target the painted crescents reach (or nearly) needs no drawn one
+      a.qi = d <= reach + 60 ? [] : Q.exit.map(f => ({ t0: f / c.fps, t1: f / c.fps + (d - reach) / v, x0: home + dir * reach, x1: tg.feetX, y: g.feetY - Q.height * kq, size: Q.size * kq / 100, dir }));
     } else if (A.rider) {
       // Gallop to the target, thrust, gallop back flipped. The thrust starts while still riding in, on the gallop
       // frame it matches, and the horse arrives as the spear reaches furthest; the rest of the thrust plays there.
       const g = A.clips.gallop, atk = MOUNTED.has(board[target.side][target.key]) ? "level" : "down", c = A.clips[atk];
-      const kk = g.k, N = g.frames, step = 24 / g.fps;          // the board shows every 2nd frame
+      const kk = g.k * depth(a.feetY), N = g.frames, step = 24 / g.fps;          // the board shows every 2nd frame
       const stop = tg.feetX - dir * (c.tip * kk + 40);                          // the spear point ends just short of the target's middle
       const D = Math.abs(stop - home), want = D / A.gallopSpeed * g.fps;       // steps the ride should take
       // steps n with gallop frame (first + step * n) % N === frame; the one nearest the wanted count
@@ -466,8 +535,8 @@ function startPlay() {
       const tHit = 0.4 + tOut;
       a.hitWindow = [tHit, tHit + 0.3];
     } else {
-      const stop = tg.feetX - dir * A.reach;
-      const D = Math.abs(stop - home), base = A.walkSpeed || WALK_SPEED, far = A.walkFar;
+      const stop = tg.feetX - dir * A.reach * depth(g.feetY);
+      const D = Math.abs(stop - home), base = (A.walkSpeed || WALK_SPEED) * depth(g.feetY), far = A.walkFar;
       const speed = far && D > far.dist ? Math.min(far.max, base * D / far.dist) : base;
       const walk = D / speed, wfps = A.clips.walk.fps * speed / base;
       const at = A.clips.attack;
@@ -501,7 +570,7 @@ function startPlay() {
   // Every hit plays its own reaction on its target. A unit's hits queue up: one that lands while a reaction is still
   // playing (or right on top of another) waits and plays straight after it, HIT_GAP apart, so each one shows.
   const landed = new Map();
-  for (const a of actors) if (a.target) landed.set(a.target, [...(landed.get(a.target) || []), a.hitWindow[0]]);
+  for (const a of actors) if (a.target) landed.set(a.target, [...(landed.get(a.target) || []), ...(a.hitTimes || [a.hitWindow[0]])]);
   const hits = [...landed].map(([target, times]) => {
     let free = 0;
     return { target, windows: times.sort((x, y) => x - y).map(t => { const s = Math.max(t, free); free = s + HIT_FLASH + HIT_GAP; return [s, s + HIT_FLASH]; }) };
@@ -518,7 +587,7 @@ function playFrame(a, t) {
   const st = a.steps[s], c = ANIMS[a.id].clips[st.clip];
   const u = st.dur > 0 ? Math.min(1, t / st.dur) : 1;
   const fps = st.fps || c.fps;
-  let i = Math.floor(t * fps);
+  let i = Math.max(0, Math.floor(t * fps));   // the first tick can come a moment before the run's start time
   if (st.seq) i = st.seq[Math.min(st.seq.length - 1, i)];
   else i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
   const x = st.x0 + (st.x1 - st.x0) * u;
@@ -529,6 +598,24 @@ function playFrame(a, t) {
     a.ghost.setAttribute("opacity", f.toFixed(3));
   }
   if (a.bolt) drawBolt(a, T);
+  if (a.qi) drawQi(a, T);
+}
+
+// Sword qi carried on past the swordsman's picture: an ink-black crescent with a gold glow (battle.css), bulging the
+// way it flies.
+function drawQi(a, t) {
+  for (const q of a.qi) {
+    const on = t >= q.t0 && t < q.t1;
+    if (!on) { if (q.el) { q.el.remove(); q.el = null; } continue; }
+    if (!q.el) {
+      q.el = el("g", { class: "qi-crescent" }, $("g-fx"));
+      el("path", { d: "M0,-50 A50,50 0 0 1 0,50 A82,82 0 0 0 0,-50 Z", fill: "#fff6d2", stroke: "#fde68a", "stroke-width": 10, "stroke-linejoin": "round" }, q.el);
+      el("path", { d: "M0,-50 A50,50 0 0 1 0,50 A82,82 0 0 0 0,-50 Z", fill: "#1b1713" }, q.el);
+    }
+    const u = (t - q.t0) / (q.t1 - q.t0), x = q.x0 + (q.x1 - q.x0) * u;
+    q.el.setAttribute("transform", `translate(${x.toFixed(1)} ${q.y.toFixed(1)}) scale(${(q.dir * q.size).toFixed(3)} ${q.size.toFixed(3)})`);
+    q.el.setAttribute("opacity", Math.min(1, (t - q.t0) / 0.15).toFixed(2));
+  }
 }
 
 // A crossbow bolt: shaft, iron head and fletching, flying in a straight line from the crossbow to the target.
@@ -609,7 +696,7 @@ function tick(now) {
     for (const [where, img] of Object.entries(spriteEls)) {
       if (!img.classList.contains("anim-sprite")) continue;
       const [side, k] = where.split(":"), g = GEOM[`${side}:${k}`], id = board[side][k];
-      setFrame(img, side, id, "idle", idleFrame(id, now), g.feetX, g.feetY, side === "red");
+      setFrame(img, side, id, "idle", idleFrame(id, now, where), g.feetX, g.feetY, side === "red");
     }
   }
   syncShadows();
@@ -619,7 +706,7 @@ function tick(now) {
 // Load every frame up front so the clips don't flicker the first time they play.
 function preloadFrames() {
   for (const id of Object.keys(ANIMS)) for (const [clip, c] of Object.entries(ANIMS[id].clips)) {
-    for (let i = 0; i < c.frames; i++) { const im = new Image(); im.src = animUrl(id, clip, i); }
+    for (let i = 0; i < c.frames; i++) { const im = new Image(); im.src = frameUrl(id, clip, i); }
   }
 }
 
@@ -781,7 +868,7 @@ function onCancel(e) {
 }
 
 // ---------- tile colour and zoom (remembered between visits) ----------
-const VIEW_KEY = "squad-sandbox:battle:view:v1";
+const VIEW_KEY = PAGE.viewKey || "squad-sandbox:battle:view:v1";
 const IMG_W = 2048, IMG_H = 1152, ZOOM_MIN = 1, ZOOM_MAX = 4, ZOOM_STEP = 1.25;
 // z = zoom, (cx, cy) = the board point at the middle of the view
 let view = loadView();
@@ -917,7 +1004,7 @@ function wire() {
   $("btn-tint").addEventListener("click", () => { view.tint = !view.tint; applyView(); });
   $("btn-sample").addEventListener("click", () => {
     board = { blue: {}, red: {} };
-    for (const side of SIDES) SAMPLE[side].forEach((row, r) => row.forEach((id, c) => { board[side][`${r}-${c}`] = id; }));
+    for (const side of SIDES) SAMPLE[side].forEach((row, r) => row.forEach((id, c) => { if (id) board[side][`${r}-${c}`] = id; }));
     closeMenu(); commit();
   });
   $("btn-clear").addEventListener("click", () => {
