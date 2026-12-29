@@ -9,6 +9,8 @@
 //   rowY, colLines        the grid on that page's background (same 2048x1152 board space)
 //   depth                 [scale at the back row's feet, scale at the front row's]: units grow towards the front
 //   lines, anims, scales, mounted   extra unit groups for the Units panel, with their clips and sizes
+//   ownUnitsOnly          the Units panel has that page's groups only, none of the battle board's units
+//   playHint              the Play button's tooltip while nothing on the board can attack
 //   sample                that page's Load sample
 const PAGE = window.BOARD_PAGE || {};
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -45,7 +47,7 @@ for (const side of SIDES) for (const k of KEYS) {
 // Tier 1 sprites have a blue and a red PNG each, already facing the right way (blue right, red left).
 // Tier 2-3 sprites are blue only (assets/tier2-3/, all facing right): the red side shows them mirrored for now.
 // Each class line starts with its Tier 1 unit, then its Tier 2-3 units, as in _overview-by-class-line.png.
-const LINES = [
+const LINES = PAGE.ownUnitsOnly ? PAGE.lines : [
   ...(PAGE.lines || []),
   { name: "New · animated", units: [["fighter-anim", "New Fighter"], ["fighter-anim2", "New Fighter 2"], ["crossbow-anim", "New Crossbowman"], ["bowman-anim", "New Bowman"], ["rider-anim", "New Rider"]] },
   { name: "Fighter line", units: [["fighter", "Fighter"], ["soldier", "Soldier"], ["sentinel", "Sentinel"], ["champion", "Champion"]] },
@@ -451,7 +453,7 @@ function updatePlayButton() {
   if (!btn) return;
   const onBoard = SIDES.some(side => Object.values(board[side]).some(canPlay));
   btn.disabled = !onBoard || !!play;
-  btn.title = onBoard ? "Play the animated units' attack" : "Place a New Fighter on the board first";
+  btn.title = onBoard ? "Play the animated units' attack" : PAGE.playHint || "Place a New Fighter on the board first";
 }
 
 let hintTimer = 0;
@@ -705,7 +707,7 @@ function tick(now) {
 
 // Load every frame up front so the clips don't flicker the first time they play.
 function preloadFrames() {
-  for (const id of Object.keys(ANIMS)) for (const [clip, c] of Object.entries(ANIMS[id].clips)) {
+  for (const id of Object.keys(ANIMS).filter(unitDef)) for (const [clip, c] of Object.entries(ANIMS[id].clips)) {   // this page's units only
     for (let i = 0; i < c.frames; i++) { const im = new Image(); im.src = frameUrl(id, clip, i); }
   }
 }

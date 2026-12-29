@@ -23,7 +23,7 @@
     <h1 class="logo">SONG BOARD</h1>
     <a class="page-link" href="index.html">← Squad Sandbox</a>
     <a class="page-link" href="battle.html">Battle board →</a>
-    <button type="button" id="btn-play" class="play-btn" disabled title="Place the New Fighter on the board first">▶ Play</button>
+    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Swordsman on the board first">▶ Play</button>
     <div class="actions" id="actions">
       <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
       <div class="zoom-group" role="group" aria-label="Zoom">
@@ -72,13 +72,14 @@
         </svg>
         <div id="hint" class="hint" hidden></div>
       </div>
-      <p class="battle-note">Drag a unit onto a tile of either side. Drag a placed unit to another tile to move it (onto a filled tile to swap), or off the board to remove it. Without dragging: tap a unit, then tap a tile. Place a New Fighter and press Play to watch it attack the enemy in front of it (melee units go over and back, the crossbowman and bowman shoot). When zoomed in, drag an empty spot to pan; the mouse wheel and pinch zoom too.</p>
+      <p class="battle-note">Drag a unit onto a tile of either side. Drag a placed unit to another tile to move it (onto a filled tile to swap), or off the board to remove it. Without dragging: tap a unit, then tap a tile. Place the Swordsman and press Play to watch his sword qi fly at the enemy in front of him. When zoomed in, drag an empty spot to pan; the mouse wheel and pinch zoom too.</p>
     </section>
   </main>
 
   <script>
     // This page is the battle board (battle.js) with its own settings: the ink-wash courtyard and a grid drawn to fit
-    // it, the Song units and the sword-qi Swordsman added to the Units panel, and its own saved board and view.
+    // it, its own Units panel (the seven Song units and the sword-qi Swordsman, none of the battle board's units), and
+    // its own saved board and view.
     window.BOARD_PAGE = {
       storageKey: "squad-sandbox:song:v1", viewKey: "squad-sandbox:song:view:v1",
       // grid on the courtyard, in the 2048x1152 board space: row lines back to front, then each side's 4 column
@@ -86,7 +87,12 @@
       rowY: [597, 717, 860, 1030],
       colLines: { blue: [[410.7, 142.2], [598.8, 411.1], [786.9, 680], [975, 949]], red: [[1073, 1099], [1261.1, 1368], [1449.2, 1636.9], [1637.3, 1905.8]] },
       depth: [0.84, 1.14],
-      lines: [{ name: "Song · animated", units: [["song-swordsman", "Swordsman"], ["song-fighter", "Song Fighter"], ["song-pikeman", "Song Pikeman"], ["song-militia", "Song Militia"], ["song-bowman", "Song Bowman"], ["song-medic", "Song Medic"], ["song-novice", "Song Novice"], ["song-rider", "Song Rider"]] }],
+      ownUnitsOnly: true,   // none of the battle board's units here
+      playHint: "Place the Swordsman on the board first",
+      lines: [
+        { name: "Song units", units: [["song-fighter", "Fighter"], ["song-pikeman", "Pikeman"], ["song-militia", "Militia"], ["song-bowman", "Bowman"], ["song-medic", "Medic"], ["song-novice", "Novice"], ["song-rider", "Rider"]] },
+        { name: "Sword qi", units: [["song-swordsman", "Swordsman"]] },
+      ],
       mounted: ["song-rider"],
       anims: {
         // The swordsman: frame 0 of the sword-qi clip held as his still, and the whole clip (240 frames, 24 fps) as
@@ -120,6 +126,6 @@
       },
     };
   </script>
-  <script src="battle.js?v=32"></script>
+  <script src="battle.js?v=33"></script>
 </body>
 </html>
