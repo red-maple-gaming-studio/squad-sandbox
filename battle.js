@@ -55,15 +55,16 @@ const unitDef = id => UNITS.find(u => u.id === id);
 // ---------- animated units ----------
 // Each one has idle, walk and attack clips. All clips of a unit share one feet point (ax, ay) in their frames,
 // so switching clips doesn't make it jump. scale is the whole-image scale on the board.
+// ground: the line the feet stand on in that clip's frames [x1, y1, x2, y2], which the ground shadow pivots on.
 // reach: board px between the attacker's feet and the target's feet when it swings; hit: the frames that land.
 const ANIMS = {
   // From sprites-idle-walk.zip, saved at half size.
   "fighter-anim": {
     dir: "assets/tier1/anim/blue-fighter", name: "New Fighter", reach: 150, hit: [6, 8],
     clips: {
-      idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379 },
-      walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379 },
-      attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411 },
+      idle: { frames: 12, fps: 6, w: 384, h: 384, ax: 192, ay: 379, ground: [185, 376, 253, 360] },
+      walk: { frames: 12, fps: 12, w: 384, h: 384, ax: 192, ay: 379, ground: [120, 375, 260, 375] },
+      attack: { frames: 14, fps: 12, w: 576, h: 416, ax: 192, ay: 411, ground: [185, 408, 253, 392] },
     },
   },
   // Idle: the still PNG. Attack: Attacking_sprite_descending_from video frames 1-95 (0-based; guard, raise, lunge and
@@ -74,25 +75,26 @@ const ANIMS = {
   "fighter-anim2": {
     dir: "assets/tier1/anim/blue-fighter-2", name: "New Fighter 2", reach: 165, hit: [21, 23], walkSpeed: 85,
     clips: {
-      idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402 },
-      walk: { frames: 20, fps: 12, w: 311, h: 392, ax: 112, ay: 387 },
-      attack: { frames: 48, fps: 12, w: 575, h: 452, ax: 172, ay: 449 },
+      idle: { frames: 1, fps: 1, w: 216, h: 404, ax: 108, ay: 402, ground: [64, 400, 180, 373] },
+      walk: { frames: 20, fps: 12, w: 311, h: 392, ax: 112, ay: 387, ground: [40, 386, 200, 386] },
+      attack: { frames: 48, fps: 12, w: 575, h: 452, ax: 172, ay: 449, ground: [40, 448, 300, 448] },
     },
   },
 };
 // New Crossbowman: the still Tier 2-3 Crossbowman sprite everywhere (board, card, drag ghost), and the plants-shield
 // video only while it attacks on Play (frames 58-120: crouch behind the pavise, rise, aim, shoot, hold; then back
 // down into the crouch), played once. The video's own bolt leaves the frame after 3 frames and a drawn bolt carries
-// on from there (shotAt, bolt) to the enemy in front. The attack clip has its own scale (k) and anchor so the man
+// on from there (shotAt, bolt) to the enemy in front. The ground shadow painted into the video is keyed out of the
+// frames, so the board's own shadow is the only one. The attack clip has its own scale (k) and anchor so the man
 // stands as tall as the still, on the same feet. The files still sit in the "arbalest" folder.
 ANIMS["crossbow-anim"] = {
   name: "New Crossbowman", ranged: true,
   card: "assets/tier2-3/crossbowman.png?v=2",
   shotAt: 48, bolt: [478, 87],                   // attack step where the video bolt leaves the frame, and where (frame px)
   clips: {
-    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556, url: "assets/tier2-3/crossbowman.png?v=2" },
+    idle: { frames: 1, fps: 1, w: 512, h: 576, ax: 256, ay: 556, url: "assets/tier2-3/crossbowman.png?v=2", ground: [161, 553, 323, 531] },
     attack: {
-      frames: 63, fps: 24, w: 481, h: 359, ax: 137, ay: 359, k: 0.56, dir: "assets/tier2-3/anim/arbalest", ext: "webp",
+      frames: 63, fps: 24, w: 481, h: 359, ax: 137, ay: 359, k: 0.56, ground: [27, 358, 296, 358], dir: "assets/tier2-3/anim/arbalest", ext: "webp", ver: "?v=2",
       seq: [...Array(63).keys(), ...Array.from({ length: 37 }, (_, j) => 36 - j)],
     },
   },
@@ -101,7 +103,7 @@ const BOLT_SPEED = 1400; // board px a second
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
 const animUrl = (id, clip, i) => {
   const c = ANIMS[id].clips[clip], nn = String(i).padStart(2, "0");
-  return c.url || (c.dir ? `${c.dir}/${nn}.${c.ext}` : `${ANIMS[id].dir}/${clip}/${nn}.png`);
+  return c.url || (c.dir ? `${c.dir}/${nn}.${c.ext}${c.ver || ""}` : `${ANIMS[id].dir}/${clip}/${nn}.png`);
 };
 const canPlay = isAnim;
 const WALK_SPEED = 160; // board px a second
@@ -191,13 +193,34 @@ function pill(parent, x, y, text, fill, stroke) {
   const t = el("text", { x, y: y + 9, "text-anchor": "middle", class: "count-text battle-count" }, g);
   t.textContent = text;
 }
+// The line each still sprite stands on, in image px: [x1, y1, x2, y2] through its two ground contacts (both feet, or
+// a horse's two nearest hooves). Most units stand at an angle, so one foot is higher in the picture than the other;
+// the shadow pivots on this line so it starts at both feet. Spear butts and sword tips are not contacts.
+// Measured from the pictures (lower convex hull of the body, thin parts removed). Tier 1 has one picture per side.
+const GROUND = {
+  "blue-bowman": [238, 573, 337, 549], "blue-fighter": [212, 574, 328, 547], "blue-medic": [220, 573, 320, 551], "blue-militia": [211, 574, 324, 543],
+  "blue-novice": [222, 574, 294, 555], "blue-pikeman": [201, 550, 313, 517], "blue-rider": [128, 511, 274, 572], "red-bowman": [167, 549, 264, 575],
+  "red-fighter": [207, 551, 299, 575], "red-medic": [188, 556, 285, 575], "red-militia": [190, 545, 284, 575], "red-novice": [210, 555, 278, 573],
+  "red-pikeman": [203, 546, 297, 575], "red-rider": [222, 573, 400, 550], "apprentice": [216, 554, 307, 530], "arbalest": [154, 524, 270, 552],
+  "archer": [233, 553, 352, 523], "assassin": [168, 554, 345, 504], "cavalier": [133, 493, 276, 553], "centurion": [205, 531, 312, 500],
+  "champion": [97, 534, 315, 542], "crossbowman": [161, 553, 323, 531], "fire-mage": [217, 554, 297, 533], "hussar": [125, 493, 283, 553],
+  "ice-mage": [218, 554, 292, 535], "knight": [139, 496, 275, 553], "priestess": [207, 553, 330, 526], "ranger": [199, 553, 320, 521],
+  "rogue": [173, 555, 356, 502], "scout": [138, 488, 295, 553], "sentinel": [186, 553, 323, 524], "skirmisher": [188, 554, 348, 515],
+  "soldier": [200, 554, 335, 523], "spearman": [205, 530, 311, 499], "templar": [214, 555, 345, 526], "warbow": [128, 527, 302, 553],
+};
+const groundOf = (side, id, clip) => (isAnim(id) ? ANIMS[id].clips[clip || "idle"].ground : GROUND[TIER1.has(id) ? `${side}-${id}` : id]);
+// that line on the board, for a picture drawn at (x0, y0) with scale k; mirrorX is set when the picture is flipped
+function groundOnBoard(line, x0, y0, k, mirrorX) {
+  const X = px => (mirrorX === null ? x0 + px * k : 2 * mirrorX - (x0 + px * k));
+  return [X(line[0]), y0 + line[1] * k, X(line[2]), y0 + line[3] * k].map(v => v.toFixed(2)).join(",");
+}
 function spriteImage(parent, side, unit, cx, feetY, extra = {}) {
   const k = scaleOf(side, unit), [fw, fh] = frameSize(unit), w = fw * k, h = fh * k;
   const img = el("image", {
     href: spriteUrl(side, unit), x: cx - (isAnim(unit) ? ANIMS[unit].clips.idle.ax * k : w / 2), y: feetY - feetInSprite(unit) * k, width: w, height: h, class: "sprite", ...extra,
   }, parent);
   if (mirrored(side, unit)) img.setAttribute("transform", `translate(${2 * cx} 0) scale(-1 1)`);
-  img.dataset.fx = cx; img.dataset.fy = feetY;
+  img.dataset.ground = groundOnBoard(groundOf(side, unit), Number(img.getAttribute("x")), Number(img.getAttribute("y")), k, mirrored(side, unit) ? cx : null);
   el("title", {}, img).textContent = `${side === "blue" ? "Blue" : "Red"} ${unitName(unit)}`;
   return img;
 }
@@ -290,7 +313,7 @@ function setFrame(img, side, id, clip, i, x, feetY, flip) {
   const tag = `${clip}${i}${flip ? "f" : ""}${x.toFixed(1)}`;
   if (img.dataset.frame === tag) return;
   img.dataset.frame = tag;
-  img.dataset.fx = x; img.dataset.fy = feetY;
+  img.dataset.ground = groundOnBoard(c.ground, x - c.ax * k, feetY - c.ay * k, k, flip ? x : null);
   img.setAttribute("href", animUrl(id, clip, i));
   img.setAttribute("x", x - c.ax * k);
   img.setAttribute("y", feetY - c.ay * k);
@@ -349,7 +372,8 @@ function startPlay() {
       const to = [tg.feetX - dir * 18, tg.feetY - 105];   // the target's chest
       const flight = Math.max(0.15, Math.hypot(to[0] - from[0], to[1] - from[1]) / BOLT_SPEED);
       const tShot = A.shotAt / c.fps;
-      a.steps = [{ clip: "attack", seq: c.seq, fps: c.fps, x0: home, x1: home, flip: face }];  // once, then the still again
+      // once, then the still again (also while other units are still finishing their run)
+      a.steps = [{ clip: "attack", seq: c.seq, fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
       a.bolt = { t0: tShot, t1: tShot + flight, from, to };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else {
@@ -415,10 +439,11 @@ function drawBolt(a, t) {
 // ---------- ground shadows ----------
 // The sun is on the left, so every unit throws a shadow to the right of its feet. A shadow is a second copy of the
 // sprite's current picture, turned black, blurred and faded by the #unit-shadow filter, then laid flat on the ground:
-// flattened to SHADOW_FLAT of its height and leaned right by SHADOW_LEAN, pivoting on the feet. syncShadows runs
+// flattened to SHADOW_FLAT of its height and leaned right by SHADOW_LEAN, pivoting on the line its feet stand on
+// (GROUND, or a clip's "ground"), so the shadow starts at the feet with no gap. syncShadows runs
 // every frame and copies each sprite (board units, Play actors, the drop preview), so a shadow always matches the
 // frame on show. Nothing is baked into the images.
-const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24;
+const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24, SHADOW_SLOPE = 0.08;
 const shadowOf = new Map();
 function syncShadows() {
   const gsh = $("g-shadows");
@@ -428,13 +453,20 @@ function syncShadows() {
     if (!sh) { sh = el("image", { filter: "url(#unit-shadow)" }, gsh); shadowOf.set(img, sh); }
     const flip = img.getAttribute("transform") || "";
     const fade = img.classList.contains("lifted") ? 0.35 : Number(img.getAttribute("opacity") || 1);
-    const sig = [img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("y"), img.getAttribute("width"), img.dataset.fx, img.dataset.fy, flip, fade].join("|");
+    const sig = [img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("y"), img.getAttribute("width"), img.dataset.ground, flip, fade].join("|");
     if (sh.dataset.sig === sig) continue;
     sh.dataset.sig = sig;
     for (const a of ["href", "x", "y", "width", "height"]) sh.setAttribute(a, img.getAttribute(a));
-    const fy = Number(img.dataset.fy);
-    // lean and flatten around the feet line, after the red side's mirror, so red shadows fall right too
-    sh.setAttribute("transform", `matrix(1 0 ${-SHADOW_LEAN} ${SHADOW_FLAT} ${SHADOW_LEAN * fy} ${fy * (1 - SHADOW_FLAT)}) ${flip}`);
+    // A point h above the feet line moves right by LEAN * h and ends FLAT * h above the line; points on the line
+    // stay put. Applied after the red side's mirror, so red shadows fall right too.
+    const [x1, y1, x2, y2] = img.dataset.ground.split(",").map(Number);
+    // The pivot goes through the middle of the two contacts. It follows their slope only up to SHADOW_SLOPE: a
+    // steeper pivot squashes the shadow into a streak on one side and fattens it on the other (worst for horses,
+    // whose hooves are far apart in depth), so the rest of the slope is split evenly between the two contacts.
+    const true_s = Math.abs(x2 - x1) < 1 ? 0 : (y2 - y1) / (x2 - x1);
+    const s = Math.max(-SHADOW_SLOPE, Math.min(SHADOW_SLOPE, true_s));
+    const y0 = (y1 + y2) / 2 - s * (x1 + x2) / 2, L = SHADOW_LEAN, F = SHADOW_FLAT;
+    sh.setAttribute("transform", `matrix(${1 + L * s} ${(1 - F) * s} ${-L} ${F} ${L * y0} ${(1 - F) * y0}) ${flip}`);
     sh.setAttribute("opacity", fade);
   }
 }
