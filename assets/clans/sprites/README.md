@@ -12,6 +12,8 @@ The soft ground shadow under the feet is painted in (from Muse). Remove it if th
 Source sheets: ../sheets-4dir/*_4dir.png and ../{fighter,pikeman,axeman}-5clan-*.png (frontright).
 
 
-In this repo: the same 75 pictures saved as lossless WebP (pixel for pixel the PNGs). The Clan Fields board uses
-`assets/clans/{clan}-dragon-{unit}.webp`: the frontright picture at half size, cropped, with the painted ground shadow
-removed (the board draws its own). `assets/clans/board.json` holds each one's size, feet point and man height.
+In this repo: the pictures saved as lossless WebP (pixel for pixel the PNGs). The 15 `_frontright` files are the v3
+set (units-v2-lit-sprites-v3.zip): re-rendered on a key colour and keyed, with no painted ground shadow. The other 4
+directions are still v2, with the shadow painted in. The Clan Fields board uses `assets/clans/{clan}-dragon-{unit}.webp`:
+the v3 frontright picture at half size, cropped, otherwise as delivered (the board draws its own shadow).
+`assets/clans/board.json` holds each one's size, feet point and man height.

@@ -113,8 +113,8 @@
       grid: true,
       countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
       ownUnitsOnly: true,
-      // The five clans' Tier 1 units (units v2): each is its front-right picture (3/4 view, facing right) at half
-      // size, with the ground shadow painted into it removed, since the board draws its own. The red side shows it
+      // The five clans' Tier 1 units (units v2, front-right pictures v3): each is its front-right picture (3/4 view, facing
+      // right) at half size. The v3 pictures have no ground shadow painted in; the board draws its own. The red side shows it
       // mirrored, like the other boards. The other four directions are kept in assets/clans/sprites for later.
       lines: [
         { name: "Red Dragon", units: [["red-dragon-fighter", "Fighter"], ["red-dragon-pikeman", "Pikeman"], ["red-dragon-axeman", "Axeman"]] },
@@ -124,25 +124,25 @@
         { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"], ["black-dragon-axeman", "Axeman"]] },
       ],
       anims: {
-        "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 402, ax: 69, ay: 398, ground: [34, 398, 104, 398], url: "assets/clans/red-dragon-fighter.webp?v=2" } } },
-        "red-dragon-pikeman": { name: "Red Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 140, h: 510, ax: 72, ay: 506, ground: [37, 506, 107, 506], url: "assets/clans/red-dragon-pikeman.webp?v=2" } } },
-        "red-dragon-axeman": { name: "Red Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 146, h: 404, ax: 63, ay: 400, ground: [28, 400, 98, 400], url: "assets/clans/red-dragon-axeman.webp?v=2" } } },
-        "jade-dragon-fighter": { name: "Jade Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 155, h: 402, ax: 72, ay: 398, ground: [37, 398, 107, 398], url: "assets/clans/jade-dragon-fighter.webp?v=2" } } },
-        "jade-dragon-pikeman": { name: "Jade Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 156, h: 508, ax: 78, ay: 504, ground: [43, 504, 113, 504], url: "assets/clans/jade-dragon-pikeman.webp?v=2" } } },
-        "jade-dragon-axeman": { name: "Jade Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 142, h: 402, ax: 65, ay: 398, ground: [30, 398, 100, 398], url: "assets/clans/jade-dragon-axeman.webp?v=2" } } },
-        "ly-dragon-fighter": { name: "Ly Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 405, ax: 72, ay: 401, ground: [37, 401, 107, 401], url: "assets/clans/ly-dragon-fighter.webp?v=2" } } },
-        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 128, h: 506, ax: 58, ay: 502, ground: [23, 502, 93, 502], url: "assets/clans/ly-dragon-pikeman.webp?v=2" } } },
-        "ly-dragon-axeman": { name: "Ly Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 143, h: 402, ax: 66, ay: 398, ground: [31, 398, 101, 398], url: "assets/clans/ly-dragon-axeman.webp?v=2" } } },
-        "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 403, ax: 66, ay: 399, ground: [31, 399, 101, 399], url: "assets/clans/frost-dragon-fighter.webp?v=2" } } },
-        "frost-dragon-pikeman": { name: "Frost Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 149, h: 506, ax: 76, ay: 502, ground: [41, 502, 111, 502], url: "assets/clans/frost-dragon-pikeman.webp?v=2" } } },
-        "frost-dragon-axeman": { name: "Frost Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 146, h: 403, ax: 63, ay: 399, ground: [28, 399, 98, 399], url: "assets/clans/frost-dragon-axeman.webp?v=2" } } },
-        "black-dragon-fighter": { name: "Black Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 402, ax: 66, ay: 398, ground: [31, 398, 101, 398], url: "assets/clans/black-dragon-fighter.webp?v=2" } } },
-        "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 120, h: 506, ax: 73, ay: 503, ground: [38, 503, 108, 503], url: "assets/clans/black-dragon-pikeman.webp?v=2" } } },
-        "black-dragon-axeman": { name: "Black Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 400, ax: 68, ay: 396, ground: [33, 396, 103, 396], url: "assets/clans/black-dragon-axeman.webp?v=2" } } },
+        "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 401, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/red-dragon-fighter.webp?v=3" } } },
+        "red-dragon-pikeman": { name: "Red Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 128, h: 509, ax: 68, ay: 506, ground: [33, 506, 103, 506], url: "assets/clans/red-dragon-pikeman.webp?v=3" } } },
+        "red-dragon-axeman": { name: "Red Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/red-dragon-axeman.webp?v=3" } } },
+        "jade-dragon-fighter": { name: "Jade Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 154, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/jade-dragon-fighter.webp?v=3" } } },
+        "jade-dragon-pikeman": { name: "Jade Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 134, h: 506, ax: 72, ay: 503, ground: [37, 503, 107, 503], url: "assets/clans/jade-dragon-pikeman.webp?v=3" } } },
+        "jade-dragon-axeman": { name: "Jade Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 141, h: 401, ax: 54, ay: 397, ground: [19, 397, 89, 397], url: "assets/clans/jade-dragon-axeman.webp?v=3" } } },
+        "ly-dragon-fighter": { name: "Ly Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 151, h: 402, ax: 55, ay: 398, ground: [20, 398, 90, 398], url: "assets/clans/ly-dragon-fighter.webp?v=3" } } },
+        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 127, h: 505, ax: 52, ay: 501, ground: [17, 501, 87, 501], url: "assets/clans/ly-dragon-pikeman.webp?v=3" } } },
+        "ly-dragon-axeman": { name: "Ly Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 142, h: 400, ax: 56, ay: 396, ground: [21, 396, 91, 396], url: "assets/clans/ly-dragon-axeman.webp?v=3" } } },
+        "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 402, ax: 50, ay: 398, ground: [15, 398, 85, 398], url: "assets/clans/frost-dragon-fighter.webp?v=3" } } },
+        "frost-dragon-pikeman": { name: "Frost Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 122, h: 504, ax: 68, ay: 500, ground: [33, 500, 103, 500], url: "assets/clans/frost-dragon-pikeman.webp?v=3" } } },
+        "frost-dragon-axeman": { name: "Frost Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/frost-dragon-axeman.webp?v=3" } } },
+        "black-dragon-fighter": { name: "Black Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 402, ax: 54, ay: 398, ground: [19, 398, 89, 398], url: "assets/clans/black-dragon-fighter.webp?v=3" } } },
+        "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 119, h: 506, ax: 64, ay: 502, ground: [29, 502, 99, 502], url: "assets/clans/black-dragon-pikeman.webp?v=3" } } },
+        "black-dragon-axeman": { name: "Black Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 398, ax: 62, ay: 394, ground: [27, 394, 97, 394], url: "assets/clans/black-dragon-axeman.webp?v=3" } } },
       },
       // Whole-picture scales: every man stands 197.5 board px tall, like the battle board's foot units; a pikeman
       // 4% more, for his taller helmet or hat (his pictures are drawn larger than the others').
-      scales: { "red-dragon-fighter": 0.497, "red-dragon-pikeman": 0.458, "red-dragon-axeman": 0.494, "jade-dragon-fighter": 0.497, "jade-dragon-pikeman": 0.447, "jade-dragon-axeman": 0.497, "ly-dragon-fighter": 0.499, "ly-dragon-pikeman": 0.455, "ly-dragon-axeman": 0.501, "frost-dragon-fighter": 0.497, "frost-dragon-pikeman": 0.470, "frost-dragon-axeman": 0.496, "black-dragon-fighter": 0.499, "black-dragon-pikeman": 0.461, "black-dragon-axeman": 0.501 },
+      scales: { "red-dragon-fighter": 0.499, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.496, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "black-dragon-fighter": 0.501, "black-dragon-pikeman": 0.462, "black-dragon-axeman": 0.503 },
       sample: {
         blue: [["jade-dragon-pikeman", "red-dragon-pikeman", "red-dragon-fighter"], ["ly-dragon-pikeman", "jade-dragon-axeman", "ly-dragon-fighter"], ["", "red-dragon-axeman", "jade-dragon-fighter"]],
         red: [["frost-dragon-fighter", "frost-dragon-pikeman", "black-dragon-pikeman"], ["black-dragon-fighter", "frost-dragon-axeman", ""], ["black-dragon-axeman", "", ""]],

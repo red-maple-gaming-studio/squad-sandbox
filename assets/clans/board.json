@@ -1,107 +1,107 @@
 {
  "red-dragon-fighter": {
   "w": 152,
-  "h": 402,
-  "ax": 69,
+  "h": 401,
+  "ax": 52,
   "ay": 398,
-  "man": 397
- },
- "red-dragon-pikeman": {
-  "w": 140,
-  "h": 510,
-  "ax": 72,
-  "ay": 506,
-  "man": 448
- },
- "red-dragon-axeman": {
-  "w": 146,
-  "h": 404,
-  "ax": 63,
-  "ay": 400,
-  "man": 400
- },
- "jade-dragon-fighter": {
-  "w": 155,
-  "h": 402,
-  "ax": 72,
-  "ay": 398,
-  "man": 397
- },
- "jade-dragon-pikeman": {
-  "w": 156,
-  "h": 508,
-  "ax": 78,
-  "ay": 504,
-  "man": 460
- },
- "jade-dragon-axeman": {
-  "w": 142,
-  "h": 402,
-  "ax": 65,
-  "ay": 398,
-  "man": 397
- },
- "ly-dragon-fighter": {
-  "w": 152,
-  "h": 405,
-  "ax": 72,
-  "ay": 401,
   "man": 396
  },
- "ly-dragon-pikeman": {
+ "red-dragon-pikeman": {
   "w": 128,
+  "h": 509,
+  "ax": 68,
+  "ay": 506,
+  "man": 446
+ },
+ "red-dragon-axeman": {
+  "w": 144,
+  "h": 402,
+  "ax": 52,
+  "ay": 398,
+  "man": 398
+ },
+ "jade-dragon-fighter": {
+  "w": 154,
+  "h": 402,
+  "ax": 52,
+  "ay": 398,
+  "man": 396
+ },
+ "jade-dragon-pikeman": {
+  "w": 134,
   "h": 506,
-  "ax": 58,
-  "ay": 502,
-  "man": 451
+  "ax": 72,
+  "ay": 503,
+  "man": 458
+ },
+ "jade-dragon-axeman": {
+  "w": 141,
+  "h": 401,
+  "ax": 54,
+  "ay": 397,
+  "man": 396
+ },
+ "ly-dragon-fighter": {
+  "w": 151,
+  "h": 402,
+  "ax": 55,
+  "ay": 398,
+  "man": 395
+ },
+ "ly-dragon-pikeman": {
+  "w": 127,
+  "h": 505,
+  "ax": 52,
+  "ay": 501,
+  "man": 438
  },
  "ly-dragon-axeman": {
-  "w": 143,
-  "h": 402,
-  "ax": 66,
-  "ay": 398,
+  "w": 142,
+  "h": 400,
+  "ax": 56,
+  "ay": 396,
   "man": 394
  },
  "frost-dragon-fighter": {
   "w": 150,
-  "h": 403,
-  "ax": 66,
-  "ay": 399,
-  "man": 397
+  "h": 402,
+  "ax": 50,
+  "ay": 398,
+  "man": 396
  },
  "frost-dragon-pikeman": {
-  "w": 149,
-  "h": 506,
-  "ax": 76,
-  "ay": 502,
-  "man": 437
+  "w": 122,
+  "h": 504,
+  "ax": 68,
+  "ay": 500,
+  "man": 436
  },
  "frost-dragon-axeman": {
-  "w": 146,
-  "h": 403,
-  "ax": 63,
-  "ay": 399,
-  "man": 398
+  "w": 144,
+  "h": 402,
+  "ax": 52,
+  "ay": 398,
+  "man": 396
  },
  "black-dragon-fighter": {
   "w": 152,
   "h": 402,
-  "ax": 66,
+  "ax": 54,
   "ay": 398,
-  "man": 396
+  "man": 394
  },
  "black-dragon-pikeman": {
-  "w": 120,
+  "w": 119,
   "h": 506,
-  "ax": 73,
-  "ay": 503,
-  "man": 446
+  "ax": 64,
+  "ay": 502,
+  "man": 445
  },
  "black-dragon-axeman": {
-  "w": 152,
-  "h": 400,
-  "ax": 68,
-  "ay": 396,
-  "man": 394
+  "w": 150,
+  "h": 398,
+  "ax": 62,
+  "ay": 394,
+  "man": 393
  }
 }
