@@ -252,7 +252,7 @@ const UNIT_SCALE = {
   priestess: 0.403, templar: 0.42,
   // Mounted (the two Tier 1 Rider images have different horses). Sized so the horse's body is about 170-185 board px
   // wide, inside the narrowest tile (214 px, top row); the riders keep their sizes relative to each other.
-  "rider:blue": 0.566, "rider:red": 0.547, cavalier: 0.597, scout: 0.54, knight: 0.626, hussar: 0.538,
+  "rider:blue": 0.566, "rider:red": 0.547, cavalier: 0.597, scout: 0.54, knight: 0.595, hussar: 0.538,
 };
 // Where a mounted unit stands, in image px: [x, y] is put on the tile's feet point. x is the middle of the horse
 // (head to tail, lance left out). y is set so the middle of the hoof line (GROUND) sits 7 board px above the feet
