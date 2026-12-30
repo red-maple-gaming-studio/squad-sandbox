@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="style.css?v=10">
   <link rel="stylesheet" href="battle.css?v=15">
   <style>
-    /* The field fills the whole window (the 16:9 picture covers it, cropped at the sides or top and bottom, never
-       stretched); the top bar and the two panels float over it. No page scrolling. */
-    body.cf { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+    /* The field takes about 90% of the window under the top bar, centred, with a small margin round it (the 16:9
+       picture covers it, cropped at the sides or top and bottom, never stretched); the two panels float over its
+       edges. No page scrolling. --bar = the top bar's height. */
+    body.cf { --bar: 64px; margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
     .cf .topbar { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter: blur(6px); }
     .cf .layout { display: block; padding: 0; margin: 0; max-width: none; height: 100%; }
-    .cf .stage { position: fixed; inset: 0; display: block; }
-    .cf .arena-wrap { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; }
+    .cf .stage { position: fixed; left: 5vw; right: 5vw; top: calc(var(--bar) + (100dvh - var(--bar)) * .05); bottom: calc((100dvh - var(--bar)) * .05); display: block; }
+    .cf .arena-wrap { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
     .cf #arena { width: 100%; height: 100%; max-height: none; }
     .cf .battle-note { display: none; }
     .cf .side, .cf-panel { position: fixed; top: 76px; z-index: 20; }
@@ -35,6 +36,7 @@
     .cf .page-link { white-space: nowrap; }
     @media (max-width: 1420px) and (min-height: 501px) { .cf .topbar { overflow-x: auto; } }
     @media (max-height: 500px) and (orientation: landscape) {
+      body.cf { --bar: 40px; }
       .cf .side, .cf-panel { top: 46px; }
       .cf .side { left: 6px; width: 150px; bottom: 6px; }
       .cf-panel { right: 6px; width: 116px; max-height: calc(100% - 52px); padding: 6px; }
@@ -84,7 +86,7 @@
 
     <section class="stage">
       <div class="arena-wrap">
-        <svg id="arena" viewBox="0 0 2048 1152" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Combat field with the Blue and Red 3x3 grids">
+        <svg id="arena" viewBox="0 0 2048 1152" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Combat field with the Blue and Red 3x3 grids">
           <image id="field" href="" x="0" y="0" width="2048" height="1152"/>
           <g id="g-grid"></g>
           <g id="g-cells"></g>
