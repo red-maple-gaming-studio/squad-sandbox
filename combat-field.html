@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Combat field · Squad Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=10">
+  <style>
+    /* Top bar, then the chosen background on the left (16:9, as large as fits) and the list of backgrounds on the right. */
+    body.cf { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    .cf .topbar { flex: none; overflow-x: auto; }
+    .cf-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; padding: 12px; }
+    .cf-view { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
+    .cf-stage { aspect-ratio: 16 / 9; width: min(100cqw, 100cqh * 16 / 9); border-radius: 10px; overflow: hidden; background: #a59a5a; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
+    .cf-stage img { display: block; width: 100%; height: 100%; }
+    .cf-panel { min-height: 0; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 14px Inter, sans-serif; text-align: left; cursor: pointer; }
+    .cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
+    .cf-item:hover { border-color: var(--muted); color: #fff; }
+    .cf-item[aria-pressed="true"] { border-color: #3b82f6; color: #fff; background: rgba(59, 130, 246, .14); }
+    @media (max-height: 500px) {
+      .cf-main { grid-template-columns: minmax(0, 1fr) 170px; gap: 6px; padding: 6px; }
+      .cf-panel { padding: 8px; } .cf-item { font-size: 12px; padding: 4px 4px 5px; } .cf .logo { font-size: 18px; }
+    }
+  </style>
+</head>
+<body class="cf">
+  <header class="topbar">
+    <h1 class="logo">COMBAT FIELD</h1>
+    <a class="page-link" href="index.html">← Squad Sandbox</a>
+    <a class="page-link" href="battle.html">Battle board →</a>
+    <a class="page-link" href="sword-qi.html">Song board →</a>
+  </header>
+  <main class="cf-main">
+    <div class="cf-view">
+      <div class="cf-stage"><img id="field" alt="" width="2048" height="1152"></div>
+    </div>
+    <aside class="cf-panel">
+      <div class="panel-title">Background</div>
+      <ul class="cf-list" id="list"></ul>
+    </aside>
+  </main>
+  <script>
+    "use strict";
+    // The combat field backgrounds (assets/combat-field/, 2048x1152). Add one here and it appears in the list.
+    const FIELDS = [
+      { id: "ruined-tower", name: "Ruined tower" },
+      { id: "forest-edge", name: "Forest edge" },
+      { id: "riverbank", name: "Riverbank" },
+      { id: "wheat-farm", name: "Wheat farm" },
+    ];
+    const KEY = "squad-sandbox:combat-field:v1";   // the last one picked is remembered
+    const field = document.getElementById("field"), list = document.getElementById("list");
+    let current = null;
+    try { current = localStorage.getItem(KEY); } catch (_) { /* storage may be off */ }
+    if (!FIELDS.some(f => f.id === current)) current = FIELDS[0].id;
+    function show(id) {
+      current = id;
+      const f = FIELDS.find(x => x.id === id);
+      field.src = `assets/combat-field/${id}.webp`;
+      field.alt = `Combat field: ${f.name}`;
+      for (const b of list.querySelectorAll(".cf-item")) b.setAttribute("aria-pressed", String(b.dataset.id === id));
+      try { localStorage.setItem(KEY, id); } catch (_) { /* storage may be off */ }
+    }
+    for (const f of FIELDS) {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.className = "cf-item"; b.dataset.id = f.id;
+      b.innerHTML = `<img src="assets/combat-field/${f.id}-thumb.webp" alt="" width="480" height="270">${f.name}`;
+      b.addEventListener("click", () => show(f.id));
+      li.appendChild(b); list.appendChild(li);
+    }
+    show(current);
+  </script>
+</body>
+</html>
