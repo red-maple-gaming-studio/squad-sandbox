@@ -124,11 +124,11 @@
         // His skill, Giant Palm (monk-boss-skill-v2.zip): `cast` plays once (60 frames, 12 fps; he is drawn smaller in
         // these frames, so they are shown 1.22 times larger than his idle), then he idles again. `fx` is the giant
         // palm (palm v5 with the handprint turned the right way, monk-boss-skill-v3.zip): to swap it for a newer one, put its frames in a folder (00, 01, ...) and change dir, frames,
-        // w, h and at (the point where the palm hits, in its pictures). fps = how fast it plays (18: its 12 made 1.5 times faster), start = the cast frame it begins on (47: his hand lands on frame 45, and the palm appears a moment after), hit =
+        // w, h and at (the point where the palm hits, in its pictures). fps = how fast it plays (18: its 12 made 1.5 times faster), start = the cast frame it begins on (28.5: his hand lands on frame 45, at 3.75 s, and the palm hits just after, at 3.82 s), hit =
         // the palm frame that hits, size = its width as a share of the board's (0.64: the delivery's 0.8 made 20% smaller).
         "song-monk-boss": {
           name: "Monk (boss)", size: 2,
-          skill: { clip: "cast", fx: { dir: "assets/song/boss/monk/palm-v5", ext: "webp", ver: "?v=2", frames: 60, fps: 18, w: 796, h: 491, at: [395, 390], start: 47, hit: 26, size: 0.64, opacity: 0.8 } },
+          skill: { clip: "cast", fx: { dir: "assets/song/boss/monk/palm-v5", ext: "webp", ver: "?v=2", frames: 60, fps: 18, w: 796, h: 491, at: [395, 390], start: 28.5, hit: 26, size: 0.64, opacity: 0.8 } },
           clips: {
             idle: { frames: 60, fps: 12, w: 281, h: 349, ax: 140, ay: 341, ground: [40, 341, 235, 330], dir: "assets/song/boss/monk/idle", ext: "webp", ver: "?v=1", randomStart: true },
             cast: { frames: 60, fps: 12, w: 656, h: 369, ax: 315, ay: 349, k: 1.476, ground: [215, 349, 415, 345], dir: "assets/song/boss/monk/cast", ext: "webp", ver: "?v=1" },
