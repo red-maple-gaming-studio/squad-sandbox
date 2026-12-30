@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=21">
+  <link rel="stylesheet" href="battle.css?v=22">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -91,6 +91,9 @@
         <button type="button" data-wx="none" aria-pressed="true">None</button>
         <button type="button" data-wx="rain" aria-pressed="false">Rain</button>
         <button type="button" data-wx="snow" aria-pressed="false">Snow</button>
+        <button type="button" data-wx="leaves" aria-pressed="false">Leaves</button>
+        <button type="button" data-wx="dust" aria-pressed="false">Dust</button>
+        <button type="button" data-wx="embers" aria-pressed="false" title="Sparks from the fires of a dark map">Embers</button>
       </div>
       <div class="panel-title cf-bg-title">Background</div>
       <ul class="cf-list" id="list"></ul>
@@ -235,6 +238,7 @@
         };
         im.src = `assets/combat-field/${id}.webp`;
       } else if (f.dark) night = { id, dark: f.dark, bg: nightBg[id] };
+      if (wxReady) wxMap();
       if (typeof render === "function") render();   // battle.js draws the units again; relightAll then follows
     }
     // the map's colour round a board point: the mean of a 17x17 block of the 1/8-size picture (about 65 px each way)
@@ -349,8 +353,39 @@
           return { x: Math.random(), y: Math.random(), rad: rad * s, falls: rad === 2.4 ? 2 : 1, carry: 0.6 + rad / 4, sway: rnd(3, 7) * s, ph: Math.random(), a: rnd(200, 250) / 255,
             turn: (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2, rot: Math.random() * 6.28, pts: [0, 1, 2].map(i => [i * 2.094 + rnd(-0.5, 0.5), rnd(0.6, 1.25)]) };   // an irregular triangle: [angle, reach] per corner
         });
+      } else if (wx === "leaves") {
+        // autumn leaves: small ovals that tumble (flatten and darken as they turn edge on), sway and spin as they fall
+        const COLOURS = [[196, 104, 38], [214, 150, 52], [168, 72, 32], [226, 182, 80], [140, 96, 44]];
+        wxParts.leaves = Array.from({ length: Math.round(110 * n) }, () => {
+          const len = rnd(3.5, 7);
+          return { x: Math.random(), y: Math.random(), len: len * s, carry: 0.7 + len / 10, falls: 1 + Math.floor(Math.random() * 2), ph: Math.random(), ph2: Math.random(),
+            spin: (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3)), flips: 2 + Math.floor(Math.random() * 3), rot: Math.random() * 6.28, colour: COLOURS[Math.floor(Math.random() * 5)] };
+        });
+      } else if (wx === "dust") {
+        // dust: a soft haze that thickens in the gust (a tile of smooth noise, scrolled by the wind) and specks that
+        // stretch into streaks with it
+        if (!wxHaze) {
+          const N = 256, G = 8, grid = Array.from({ length: G * G }, Math.random), cv = document.createElement("canvas"); cv.width = cv.height = N;
+          const cx = cv.getContext("2d"), im = cx.createImageData(N, N), ease = t => t * t * (3 - 2 * t);
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+            let v = 0, amp = 0.6;
+            for (const f of [1, 2, 4]) {   // three sizes of blob, each wrapping at the tile's edges
+              const gx = x / N * G * f, gy = y / N * G * f, x0 = Math.floor(gx), y0 = Math.floor(gy), tx = ease(gx - x0), ty = ease(gy - y0), at = (i, j) => grid[((j * 7 + Math.floor(j / G) * 3) % G) * G + (i + Math.floor(i / G) * 5) % G];
+              v += amp * ((at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty); amp /= 2;
+            }
+            const o = (y * N + x) * 4; im.data[o] = 196; im.data[o + 1] = 170; im.data[o + 2] = 122; im.data[o + 3] = Math.max(0, Math.min(255, (v - 0.25) * 420));
+          }
+          cx.putImageData(im, 0, 0); wxHaze = cv;
+        }
+        wxParts.haze = document.createElement("canvas"); wxParts.haze.width = W; wxParts.haze.height = H;
+        wxParts.specks = Array.from({ length: Math.round(160 * n) }, () => ({ x: Math.random(), y: rnd(0.15, 1), size: rnd(1, 2), carry: rnd(0.7, 1.3), bobs: 1 + Math.floor(Math.random() * 3), ph: Math.random() }));
+      } else if (wx === "embers" && night) {
+        // embers: sparks rising from the dark map's fires (its warm lights of some strength), in board px
+        wxParts.sparks = night.dark.lights.filter(l => !l[3] && l[2] > 0.6).flatMap(([fx, fy]) => Array.from({ length: 55 }, () => ({
+          fx: fx + rnd(-10, 10), fy: fy + rnd(-6, 6), rise: rnd(40, 120) * 1.6, side: rnd(-25, 40), lives: 2 + Math.floor(Math.random() * 3), ph: Math.random(), ph2: Math.random(), rad: rnd(0.8, 2) })));
       }
     }
+    let wxHaze = null;   // the dust haze's noise tile, made once
     function wxDraw(now) {
       wxFrame = wx === "none" ? 0 : requestAnimationFrame(wxDraw);
       const wrap = wxCanvas.parentElement, dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
@@ -377,6 +412,43 @@
           sp.ring.setAttribute("opacity", on ? (0.7 * (1 - q)).toFixed(3) : 0);
           if (on) { sp.ring.setAttribute("rx", rad.toFixed(2)); sp.ring.setAttribute("ry", (rad * 0.35).toFixed(2)); }
         }
+      } else if (wx === "leaves") {
+        for (const l of P.leaves) {
+          const x = wrapX(l.x * P.span + drift * 0.5 * l.carry) + 25 * s * Math.sin(6.2832 * (2 * c + l.ph)), y = ((l.y + c * l.falls) % 1) * (H + 40 * s) - 20 * s + 6 * s * Math.sin(6.2832 * (4 * c + l.ph2));
+          const flip = Math.abs(Math.cos(6.2832 * (c * l.flips / 2 + l.ph))) * 0.8 + 0.2, shade = 0.75 + 0.25 * flip;
+          wxCtx.fillStyle = `rgba(${l.colour.map(v => Math.round(v * shade)).join(",")},.92)`;
+          wxCtx.beginPath(); wxCtx.ellipse(x, y, Math.max(1, l.len * 0.9), Math.max(0.5, l.len * 0.45 * flip * 0.9), l.rot + 6.2832 * c * l.spin, 0, 6.2832); wxCtx.fill();
+        }
+      } else if (wx === "dust") {
+        const gust = gustAt(c % 1), hz = P.haze.getContext("2d"), tile = 256 * 2.6 * s;
+        // the haze, on its own canvas: the noise tile scrolled with the wind, then faded out towards the top 15%
+        hz.globalCompositeOperation = "source-over"; hz.clearRect(0, 0, W, H);
+        const off = -((driftAt(c) * tile * 2) % tile);
+        for (let x = off - tile; x < W; x += tile) for (let y = H * 0.1; y < H; y += tile) hz.drawImage(wxHaze, x, y, tile + 1, tile + 1);
+        hz.globalCompositeOperation = "destination-in";
+        const fade = hz.createLinearGradient(0, H * 0.15, 0, H * 0.45); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "rgba(0,0,0,1)");
+        hz.fillStyle = fade; hz.fillRect(0, 0, W, H);
+        wxCtx.globalAlpha = Math.min(1, 0.06 + 0.42 * gust) * 1.6; wxCtx.drawImage(P.haze, 0, 0); wxCtx.globalAlpha = 1;
+        wxCtx.lineCap = "round"; wxCtx.strokeStyle = `rgba(205,182,138,${((60 + 150 * gust) / 255).toFixed(3)})`;
+        for (const d of P.specks) {
+          const x = wrapX(d.x * P.span + drift * d.carry), y = d.y * H + 8 * s * Math.sin(6.2832 * (c * d.bobs + d.ph)), len = (1 + 22 * gust) * d.size * s;
+          wxCtx.lineWidth = Math.max(1, d.size * s); wxCtx.beginPath(); wxCtx.moveTo(x, y); wxCtx.lineTo(x - len, y); wxCtx.stroke();
+        }
+      } else if (wx === "embers") {
+        if (!P.sparks) return;
+        // board px to canvas px (the board may be zoomed or panned), and the 1280-wide sizes in canvas px
+        const m = document.getElementById("arena").getScreenCTM(), box = wxCanvas.getBoundingClientRect(), k = m.a * dpr * 1.6, gust = gustAt(c % 1);
+        wxCtx.globalCompositeOperation = "lighter";
+        for (const e of P.sparks) {
+          const q = (c * e.lives + e.ph) % 1, a = Math.min(1, q / 0.08) * (1 - q) ** 1.3 * (0.75 + 0.25 * Math.sin(now * 0.02 + e.ph2 * 60));
+          if (a < 0.02) continue;
+          const x = (e.fx * m.a + m.e - box.left) * dpr + (e.side * q + 9 * Math.sin(6.2832 * (3 * q + e.ph2)) + 30 * gust * q) * k, y = (e.fy * m.d + m.f - box.top) * dpr - e.rise * q * k, rad = e.rad * k;
+          const glow = wxCtx.createRadialGradient(x, y, 0, x, y, rad * 2.5 + 3 * k);
+          glow.addColorStop(0, `rgba(255,150,50,${(a * 0.85).toFixed(3)})`); glow.addColorStop(1, "rgba(255,150,50,0)");
+          wxCtx.fillStyle = glow; wxCtx.beginPath(); wxCtx.arc(x, y, rad * 2.5 + 3 * k, 0, 6.2832); wxCtx.fill();
+          wxCtx.fillStyle = `rgba(255,220,140,${a.toFixed(3)})`; wxCtx.beginPath(); wxCtx.arc(x, y, Math.max(0.6, rad * 0.6), 0, 6.2832); wxCtx.fill();
+        }
+        wxCtx.globalCompositeOperation = "source-over";
       } else {
         for (const f of P.flakes) {
           const x = wrapX(f.x * P.span + drift * 0.5 * f.carry) + f.sway * Math.sin(6.2832 * (2 * c + f.ph)), y = ((f.y + c * f.falls) % 1) * (H + 20 * s) - 10 * s, rot = f.rot + c * f.turn;
@@ -387,18 +459,25 @@
         }
       }
     }
+    // Embers need a dark map with fires: on any other map the button is disabled, and embers showing are put out
+    const emberMap = () => !!(FIELDS.find(f => f.id === current) || {}).dark;
+    function wxMap() {
+      document.querySelector('.wx button[data-wx="embers"]').disabled = !emberMap();
+      if (wx === "embers") setWeather(emberMap() ? "embers" : "none");
+    }
     function setWeather(kind) {
-      wx = ["rain", "snow"].includes(kind) ? kind : "none"; wxParts = null;
+      wx = ["rain", "snow", "leaves", "dust", "embers"].includes(kind) && !(kind === "embers" && !emberMap()) ? kind : "none"; wxParts = null;
       for (const b of document.querySelectorAll(".wx button")) b.setAttribute("aria-pressed", String(b.dataset.wx === wx));
       try { localStorage.setItem(WXKEY, wx); } catch (_) { /* storage may be off */ }
       cancelAnimationFrame(wxFrame);
       wxSplash.innerHTML = "";
-      wxDraw(performance.now());   // draws one frame; carries on only while it rains or snows
+      wxDraw(performance.now());   // draws one frame; carries on only while there is weather
     }
     for (const b of document.querySelectorAll(".wx button")) b.addEventListener("click", () => setWeather(b.dataset.wx));
     let wxSaved = "none"; try { wxSaved = localStorage.getItem(WXKEY); } catch (_) { /* ignore */ }
     setWeather(wxSaved);
-    window.__wx = { get state() { return { wx, running: !!wxFrame, parts: wxParts && { drops: wxParts.drops?.length, splashes: wxParts.splashes?.length, flakes: wxParts.flakes?.length } }; } };
+    var wxReady = true; wxMap();
+    window.__wx = { get state() { return { wx, running: !!wxFrame, parts: wxParts && { drops: wxParts.drops?.length, splashes: wxParts.splashes?.length, flakes: wxParts.flakes?.length, leaves: wxParts.leaves?.length, specks: wxParts.specks?.length, sparks: wxParts.sparks?.length } }; } };
 
     // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
