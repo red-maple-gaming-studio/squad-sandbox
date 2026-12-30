@@ -12,6 +12,7 @@
 //   ownUnitsOnly          the Units panel has that page's groups only, none of the battle board's units
 //   playHint              the Play button's tooltip while nothing on the board can attack
 //   sample                that page's Load sample
+//   countY                where the two count pills sit (board y), when the top of the picture is covered
 //   grid                  draw the grid's lines on the board (a background with no grid painted in it); the page's
 //                         #btn-grid shows and hides them
 const PAGE = window.BOARD_PAGE || {};
@@ -412,7 +413,7 @@ function renderBoard() {
   for (const side of SIDES) {
     const l = COL_LINES[side];
     const x = (l[0][0] + l[3][0]) / 2;
-    pill(gc, x, 56, `${side.toUpperCase()} · ${Object.keys(board[side]).length} / 9`, "rgba(18,20,26,.85)", side === "blue" ? "#3b82f6" : "#ef4444");
+    pill(gc, x, PAGE.countY || 56, `${side.toUpperCase()} · ${Object.keys(board[side]).length} / 9`, "rgba(18,20,26,.85)", side === "blue" ? "#3b82f6" : "#ef4444");
   }
 }
 

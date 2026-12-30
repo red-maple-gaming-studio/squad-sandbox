@@ -10,24 +10,36 @@
   <link rel="stylesheet" href="style.css?v=10">
   <link rel="stylesheet" href="battle.css?v=15">
   <style>
-    /* The battle board's layout with one more column: the list of backgrounds on the right. */
-    .cf .layout { grid-template-columns: 272px minmax(0, 1fr) 240px; }
-    body.no-units .layout { grid-template-columns: minmax(0, 1fr) 240px; }
-    body.no-units .side { display: none; }
-    .cf .arena-wrap { margin: 0 auto; }
-    .cf-panel { align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    /* The field fills the whole window (the 16:9 picture covers it, cropped at the sides or top and bottom, never
+       stretched); the top bar and the two panels float over it. No page scrolling. */
+    body.cf { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+    .cf .topbar { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter: blur(6px); }
+    .cf .layout { display: block; padding: 0; margin: 0; max-width: none; height: 100%; }
+    .cf .stage { position: fixed; inset: 0; display: block; }
+    .cf .arena-wrap { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; }
+    .cf #arena { width: 100%; height: 100%; max-height: none; }
+    .cf .battle-note { display: none; }
+    .cf .side, .cf-panel { position: fixed; top: 76px; z-index: 20; }
+    .cf .side { left: 12px; width: 232px; bottom: 12px; pointer-events: none; }
+    .cf .units-panel { pointer-events: auto; max-height: 100%; height: auto; overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); }
+    .cf-panel { right: 12px; width: 200px; max-height: calc(100% - 88px); overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    body.no-units .side, body.no-fields .cf-panel { display: none; }
     .cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-    .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 14px Inter, sans-serif; text-align: left; cursor: pointer; }
+    .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 13px Inter, sans-serif; text-align: left; cursor: pointer; }
     .cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
     .cf-item:hover { border-color: var(--muted); color: #fff; }
     .cf-item[aria-pressed="true"] { border-color: #3b82f6; color: #fff; background: rgba(59, 130, 246, .14); }
     .cf .actions button[aria-pressed="false"] { color: var(--muted); }
+    .cf .topbar { gap: 10px; } .cf .actions { gap: 6px; } .cf .actions button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
+    .cf .zoom-group button { min-width: 32px; } .cf #btn-zoom-reset { min-width: 54px; }
+    .cf .page-link { white-space: nowrap; }
+    @media (max-width: 1420px) and (min-height: 501px) { .cf .topbar { overflow-x: auto; } }
     @media (max-height: 500px) and (orientation: landscape) {
-      .cf .layout { grid-template-columns: 170px minmax(0, 1fr) 130px; }
-      body.no-units .layout { grid-template-columns: minmax(0, 1fr) 130px; }
-      .cf .side, .cf .stage { order: 0; }
-      .cf-panel { align-self: stretch; max-height: none; min-height: 0; padding: 8px; }
-      .cf-item { font-size: 11px; padding: 4px 4px 5px; }
+      .cf .side, .cf-panel { top: 46px; }
+      .cf .side { left: 6px; width: 150px; bottom: 6px; }
+      .cf-panel { right: 6px; width: 116px; max-height: calc(100% - 52px); padding: 6px; }
+      .cf .unit-list { grid-template-columns: 1fr 1fr; gap: 4px; }
+      .cf-item { font-size: 10px; padding: 3px 3px 4px; }
     }
   </style>
 </head>
@@ -47,6 +59,7 @@
     <a class="page-link" href="sword-qi.html">Song board →</a>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
+      <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
       <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines and the blue and red tiles">Grid: On</button>
       <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
       <div class="zoom-group" role="group" aria-label="Zoom">
@@ -71,7 +84,7 @@
 
     <section class="stage">
       <div class="arena-wrap">
-        <svg id="arena" viewBox="0 0 2048 1152" role="img" aria-label="Combat field with the Blue and Red 3x3 grids">
+        <svg id="arena" viewBox="0 0 2048 1152" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Combat field with the Blue and Red 3x3 grids">
           <image id="field" href="" x="0" y="0" width="2048" height="1152"/>
           <g id="g-grid"></g>
           <g id="g-cells"></g>
@@ -100,15 +113,17 @@
   </main>
 
   <script>
-    // This page is the battle board (battle.js) with its own settings: a choice of backgrounds, a grid drawn over
+    // This page is the battle board (battle.js) filling the window, with its own settings: a choice of backgrounds, a grid drawn over
     // them (they have none painted in), and the five clans' Fighter and Pikeman as its units.
     window.BOARD_PAGE = {
       storageKey: "squad-sandbox:combat-field:board:v1", viewKey: "squad-sandbox:combat-field:view:v1",
-      // one grid for every background, on the open ground they share (2048x1152 board space): row lines back to
-      // front, then each side's 4 column lines as [x at the back line, x at the front line], left to right
-      rowY: [520, 660, 822, 1005],
-      colLines: { blue: [[410, 200], [597, 450], [784, 700], [971, 950]], red: [[1077, 1098], [1264, 1348], [1451, 1598], [1638, 1848]] },
+      // one grid for every background, in the empty centre they all keep for the two squads (2048x1152 board
+      // space): row lines back to front, then each side's 4 column lines as [x at the back line, x at the front
+      // line], left to right
+      rowY: [545, 685, 840, 1010],
+      colLines: { blue: [[520, 440], [668, 623], [816, 806], [964, 990]], red: [[1096, 1070], [1244, 1253], [1392, 1437], [1540, 1620]] },
       grid: true,
+      countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
       ownUnitsOnly: true,
       // Each unit is one still facing right on a canvas shared with its red-side picture (redUrl): the unit's own
       // left-facing still, saved mirrored, so that the board's usual flip for the red side shows it as painted.
@@ -140,23 +155,25 @@
       },
     };
   </script>
-  <script src="battle.js?v=34"></script>
+  <script src="battle.js?v=35"></script>
   <script>
     // ---------- backgrounds ----------
+    // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked
     const FIELDS = [
-      { id: "ruined-tower", name: "Ruined tower" },
-      { id: "forest-edge", name: "Forest edge" },
-      { id: "riverbank", name: "Riverbank" },
-      { id: "wheat-farm", name: "Wheat farm" },
-      // the same fenced farm field: four seasons, night and rain
-      { id: "farm-spring", name: "Farm field · spring" },
-      { id: "farm-summer", name: "Farm field · summer" },
-      { id: "farm-autumn", name: "Farm field · autumn" },
-      { id: "farm-winter", name: "Farm field · winter" },
-      { id: "farm-night", name: "Farm field · night" },
-      { id: "farm-rain", name: "Farm field · rain" },
+      { id: "F01-village-green", name: "F01 · Village green" },
+      { id: "F02-tavern-hall", name: "F02 · Tavern hall" },
+      { id: "F03-market-square", name: "F03 · Market square" },
+      { id: "F04-manor-hall-night", name: "F04 · Manor hall · night" },
+      { id: "F05-barracks-hall-night", name: "F05 · Barracks hall · night" },
+      { id: "F06-castle-courtyard-night", name: "F06 · Castle courtyard · night" },
+      { id: "F07-desert-ruins", name: "F07 · Desert ruins" },
+      { id: "F08-lake-meadow-night", name: "F08 · Lake meadow · night" },
+      { id: "F09-festival-square-night", name: "F09 · Festival square · night" },
+      { id: "F10-winter-market", name: "F10 · Winter market" },
+      { id: "F11-tournament-ground", name: "F11 · Tournament ground" },
+      { id: "F12-walled-garden", name: "F12 · Walled garden" },
     ];
-    const KEY = "squad-sandbox:combat-field:v1";   // the last one picked is remembered
+    const KEY = "squad-sandbox:combat-field:theme:v2";   // the last one picked is remembered
     const field = document.getElementById("field"), list = document.getElementById("list");
     let current = null;
     try { current = localStorage.getItem(KEY); } catch (_) { /* storage may be off */ }
@@ -185,7 +202,7 @@
       e.preventDefault();
       const i = FIELDS.findIndex(f => f.id === current);
       show(FIELDS[(i + step + FIELDS.length) % FIELDS.length].id);
-      list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
+      if (!document.body.classList.contains("no-fields")) list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
     });
 
     // ---------- unit list on or off (remembered); the board takes the freed room ----------
@@ -198,6 +215,16 @@
     btnUnits.addEventListener("click", () => showList(document.body.classList.contains("no-units")));
     let listOn = true; try { listOn = localStorage.getItem(SHOWKEY) !== "0"; } catch (_) { /* ignore */ }
     showList(listOn);
+    // the same for the background list (the arrow keys still step through the backgrounds while it is hidden)
+    const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
+    function showFields(on) {
+      document.body.classList.toggle("no-fields", !on);
+      btnFields.textContent = "Backgrounds: " + (on ? "On" : "Off"); btnFields.setAttribute("aria-pressed", String(on));
+      try { localStorage.setItem(FIELDSKEY, on ? "1" : "0"); } catch (_) { /* storage may be off */ }
+    }
+    btnFields.addEventListener("click", () => showFields(document.body.classList.contains("no-fields")));
+    let fieldsOn = true; try { fieldsOn = localStorage.getItem(FIELDSKEY) !== "0"; } catch (_) { /* ignore */ }
+    showFields(fieldsOn);
   </script>
 </body>
 </html>
