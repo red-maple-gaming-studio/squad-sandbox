@@ -61,3 +61,8 @@ body.playing #btn-sample, body.playing #btn-clear { pointer-events: none; opacit
 
 /* Sword qi drawn past the swordsman's picture (battle.js drawQi): gold glow around the ink crescent. */
 .qi-crescent { filter: drop-shadow(0 0 7px #fde68a) drop-shadow(0 0 16px rgba(253, 230, 138, .7)); pointer-events: none; }
+
+/* Grid lines drawn by battle.js on a page whose background has no grid painted in it (PAGE.grid); Grid: Off hides them. */
+#g-grid { pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45)); }
+#g-grid polygon { fill: none; stroke: rgba(255, 250, 230, .7); stroke-width: 2.5; stroke-linejoin: round; }
+body.no-grid #g-grid { display: none; }

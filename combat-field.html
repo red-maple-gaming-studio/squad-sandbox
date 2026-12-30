@@ -8,82 +8,141 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="battle.css?v=14">
   <style>
-    /* Top bar, then the unit list on the left, the chosen background in the middle (16:9, as large as fits) with the
-       placed units on it, and the list of backgrounds on the right. */
-    body.cf { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-    .cf .topbar { flex: none; overflow-x: auto; }
-    .cf-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr) 260px; gap: 12px; padding: 12px; }
-    body.no-units .cf-main { grid-template-columns: minmax(0, 1fr) 260px; }
-    body.no-units #units-panel { display: none; }
-    .cf-view { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
-    .cf-stage { position: relative; touch-action: none; user-select: none; aspect-ratio: 16 / 9; width: min(100cqw, 100cqh * 16 / 9); border-radius: 10px; overflow: hidden; background: #a59a5a; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); }
-    #field { display: block; width: 100%; height: 100%; pointer-events: none; }
-    /* Placed units: each is a box whose bottom-centre sits on the unit's feet point; cf-shadow is the same picture laid
-       flat to the right as its ground shadow (sun from the left, as on the other boards). */
-    .cf-unit { position: absolute; cursor: grab; }
-    .cf-unit img { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
-    .cf-unit .cf-shadow { transform-origin: var(--feet, 50%) 100%; transform: matrix(1, 0, -0.5, 0.24, 0, 0); filter: brightness(0) blur(2px); opacity: .28; }
-    .cf-unit.lifted { opacity: .35; }
-    .cf-stage.armed { cursor: copy; outline: 3px dashed #fde047; outline-offset: -3px; }
-    .cf-ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .85; transform: translate(-50%, -96%); }
-    .cf-ghost.remove { opacity: .4; filter: grayscale(1); }
-    .cf-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(18, 20, 26, .82); color: #fff; font: 600 13px Inter, sans-serif; white-space: nowrap; pointer-events: none; }
-    .cf-hint[hidden] { display: none; }
-    /* Units panel: clan by clan, two cards a row */
-    .cf-units { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .cf-clan { grid-column: 1 / -1; margin: 8px 2px 0; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
-    .cf-clan:first-child { margin-top: 0; }
-    .cf-card { display: block; width: 100%; padding: 6px 4px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 13px Inter, sans-serif; text-align: center; cursor: grab; touch-action: none; user-select: none; }
-    .cf-card img { display: block; height: 96px; width: auto; max-width: 100%; margin: 0 auto 4px; object-fit: contain; pointer-events: none; }
-    .cf-card:hover { border-color: var(--muted); color: #fff; }
-    .cf-card.armed { border-color: #fde047; color: #fff; background: rgba(253, 224, 71, .12); }
-    .cf-note { color: var(--muted); font-size: 12px; margin: 10px 2px 0; line-height: 1.4; }
-    .cf .actions { margin-left: auto; display: flex; position: static; flex-direction: row; gap: 8px; background: none; border: 0; padding: 0; }
-    .cf .actions button[aria-pressed="false"] { color: var(--muted); }
-    .cf-panel { min-height: 0; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    /* The battle board's layout with one more column: the list of backgrounds on the right. */
+    .cf .layout { grid-template-columns: 272px minmax(0, 1fr) 240px; }
+    body.no-units .layout { grid-template-columns: minmax(0, 1fr) 240px; }
+    body.no-units .side { display: none; }
+    .cf .arena-wrap { margin: 0 auto; }
+    .cf-panel { align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
     .cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
     .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 14px Inter, sans-serif; text-align: left; cursor: pointer; }
     .cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
     .cf-item:hover { border-color: var(--muted); color: #fff; }
     .cf-item[aria-pressed="true"] { border-color: #3b82f6; color: #fff; background: rgba(59, 130, 246, .14); }
-    @media (max-height: 500px) {
-      .cf-main { grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 6px; padding: 6px; }
-      body.no-units .cf-main { grid-template-columns: minmax(0, 1fr) 150px; }
-      .cf-card { font-size: 11px; padding: 3px; } .cf-card img { height: 54px; } .cf-note { display: none; }
-      .cf .actions button { padding: 3px 8px; font-size: 12px; } .cf .page-link { padding: 3px 8px; }
-      .cf-panel { padding: 8px; } .cf-item { font-size: 12px; padding: 4px 4px 5px; } .cf .logo { font-size: 18px; }
+    .cf .actions button[aria-pressed="false"] { color: var(--muted); }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .cf .layout { grid-template-columns: 170px minmax(0, 1fr) 130px; }
+      body.no-units .layout { grid-template-columns: minmax(0, 1fr) 130px; }
+      .cf .side, .cf .stage { order: 0; }
+      .cf-panel { align-self: stretch; max-height: none; min-height: 0; padding: 8px; }
+      .cf-item { font-size: 11px; padding: 4px 4px 5px; }
     }
   </style>
 </head>
-<body class="cf">
+<body class="battle cf">
+  <div id="rotate" role="alert">
+    <div class="rotate-box">
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 44a26 26 0 0 0 24 16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 55l6 5-6 4" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <h2>Turn your phone sideways</h2>
+      <p>The board needs the wide screen.</p>
+    </div>
+  </div>
+
   <header class="topbar">
     <h1 class="logo">COMBAT FIELD</h1>
     <a class="page-link" href="index.html">← Squad Sandbox</a>
     <a class="page-link" href="battle.html">Battle board →</a>
     <a class="page-link" href="sword-qi.html">Song board →</a>
-    <div class="actions">
+    <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
-      <button type="button" id="btn-clear" title="Take every unit off the field">Clear field</button>
+      <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines">Grid: On</button>
+      <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
+      <div class="zoom-group" role="group" aria-label="Zoom">
+        <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="btn-zoom-reset" title="Reset zoom">100%</button>
+        <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
+      </div>
+      <button type="button" id="btn-sample">Load sample</button>
+      <button type="button" id="btn-clear">Clear board</button>
     </div>
+    <button type="button" id="btn-menu" class="menu-btn" aria-label="More actions" aria-expanded="false">⋯</button>
   </header>
-  <main class="cf-main">
-    <aside class="cf-panel" id="units-panel">
-      <div class="panel-title">Units</div>
-      <ul class="cf-units" id="units"></ul>
-      <p class="cf-note">Drag a unit onto the field, or tap it and then tap the field. Drag a placed unit to move it, or off the field to remove it. Tap a placed unit to turn it.</p>
+
+  <main class="layout">
+    <aside class="side">
+      <div class="units-panel" id="units-panel">
+        <div class="panel-title">Units</div>
+        <ul id="unit-list" class="unit-list"></ul>
+        <div class="remove-label" aria-hidden="true">Drop to remove</div>
+      </div>
     </aside>
-    <div class="cf-view">
-      <div class="cf-stage" id="stage"><img id="field" alt="" width="2048" height="1152"><div id="placed"></div><div class="cf-hint" id="hint" hidden></div></div>
-    </div>
+
+    <section class="stage">
+      <div class="arena-wrap">
+        <svg id="arena" viewBox="0 0 2048 1152" role="img" aria-label="Combat field with the Blue and Red 3x3 grids">
+          <image id="field" href="" x="0" y="0" width="2048" height="1152"/>
+          <g id="g-grid"></g>
+          <g id="g-cells"></g>
+          <g id="g-counts"></g>
+          <defs>
+            <!-- turns a sprite into its ground shadow: black, faded, a little blurred -->
+            <filter id="unit-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.04  0 0 0 0.3 0"/>
+              <feGaussianBlur stdDeviation="3"/>
+            </filter>
+          </defs>
+          <g id="g-shadows"></g>
+          <g id="g-sprites"></g>
+          <g id="g-fx"></g>
+          <g id="g-preview"></g>
+        </svg>
+        <div id="hint" class="hint" hidden></div>
+      </div>
+      <p class="battle-note">Drag a unit onto a tile of either side. Drag a placed unit to another tile to move it (onto a filled tile to swap), or off the board to remove it. Without dragging: tap a unit, then tap a tile. Pick a background on the right, or step through them with the arrow keys. When zoomed in, drag an empty spot to pan; the mouse wheel and pinch zoom too.</p>
+    </section>
+
     <aside class="cf-panel">
       <div class="panel-title">Background</div>
       <ul class="cf-list" id="list"></ul>
     </aside>
   </main>
+
   <script>
-    "use strict";
-    // The combat field backgrounds (assets/combat-field/, 2048x1152). Add one here and it appears in the list.
+    // This page is the battle board (battle.js) with its own settings: a choice of backgrounds, a grid drawn over
+    // them (they have none painted in), and the five clans' Fighter and Pikeman as its units.
+    window.BOARD_PAGE = {
+      storageKey: "squad-sandbox:combat-field:board:v1", viewKey: "squad-sandbox:combat-field:view:v1",
+      // one grid for every background, on the open ground they share (2048x1152 board space): row lines back to
+      // front, then each side's 4 column lines as [x at the back line, x at the front line], left to right
+      rowY: [520, 660, 822, 1005],
+      colLines: { blue: [[410, 200], [597, 450], [784, 700], [971, 950]], red: [[1077, 1098], [1264, 1348], [1451, 1598], [1638, 1848]] },
+      grid: true,
+      ownUnitsOnly: true,
+      // Each unit is one still facing right on a canvas shared with its red-side picture (redUrl): the unit's own
+      // left-facing still, saved mirrored, so that the board's usual flip for the red side shows it as painted.
+      lines: [
+        { name: "Red Dragon", units: [["red-dragon-fighter", "Fighter"], ["red-dragon-pikeman", "Pikeman"]] },
+        { name: "Jade Dragon", units: [["jade-dragon-fighter", "Fighter"], ["jade-dragon-pikeman", "Pikeman"]] },
+        { name: "Ly Dragon", units: [["ly-dragon-fighter", "Fighter"], ["ly-dragon-pikeman", "Pikeman"]] },
+        { name: "Frost Dragon", units: [["frost-dragon-fighter", "Fighter"], ["frost-dragon-pikeman", "Pikeman"]] },
+        { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"]] },
+      ],
+      anims: {
+        "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 178, h: 490, ax: 72, ay: 487, ground: [37, 487, 107, 487], url: "assets/clans/red-dragon-fighter-blue.webp?v=1", redUrl: "assets/clans/red-dragon-fighter-red.webp?v=1" } } },
+        "red-dragon-pikeman": { name: "Red Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 128, h: 500, ax: 66, ay: 497, ground: [31, 497, 101, 497], url: "assets/clans/red-dragon-pikeman-blue.webp?v=1", redUrl: "assets/clans/red-dragon-pikeman-red.webp?v=1" } } },
+        "jade-dragon-fighter": { name: "Jade Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 196, h: 486, ax: 78, ay: 483, ground: [43, 483, 113, 483], url: "assets/clans/jade-dragon-fighter-blue.webp?v=1", redUrl: "assets/clans/jade-dragon-fighter-red.webp?v=1" } } },
+        "jade-dragon-pikeman": { name: "Jade Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 182, h: 500, ax: 76, ay: 497, ground: [41, 497, 111, 497], url: "assets/clans/jade-dragon-pikeman-blue.webp?v=1", redUrl: "assets/clans/jade-dragon-pikeman-red.webp?v=1" } } },
+        "ly-dragon-fighter": { name: "Ly Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 188, h: 497, ax: 78, ay: 494, ground: [43, 494, 113, 494], url: "assets/clans/ly-dragon-fighter-blue.webp?v=1", redUrl: "assets/clans/ly-dragon-fighter-red.webp?v=1" } } },
+        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 178, h: 498, ax: 94, ay: 495, ground: [59, 495, 129, 495], url: "assets/clans/ly-dragon-pikeman-blue.webp?v=1", redUrl: "assets/clans/ly-dragon-pikeman-red.webp?v=1" } } },
+        "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 202, h: 497, ax: 89, ay: 494, ground: [54, 494, 124, 494], url: "assets/clans/frost-dragon-fighter-blue.webp?v=1", redUrl: "assets/clans/frost-dragon-fighter-red.webp?v=1" } } },
+        "frost-dragon-pikeman": { name: "Frost Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 134, h: 495, ax: 69, ay: 492, ground: [34, 492, 104, 492], url: "assets/clans/frost-dragon-pikeman-blue.webp?v=1", redUrl: "assets/clans/frost-dragon-pikeman-red.webp?v=1" } } },
+        "black-dragon-fighter": { name: "Black Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 215, h: 496, ax: 101, ay: 493, ground: [66, 493, 136, 493], url: "assets/clans/black-dragon-fighter-blue.webp?v=1", redUrl: "assets/clans/black-dragon-fighter-red.webp?v=1" } } },
+        "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 149, h: 502, ax: 75, ay: 499, ground: [40, 499, 110, 499], url: "assets/clans/black-dragon-pikeman-blue.webp?v=1", redUrl: "assets/clans/black-dragon-pikeman-red.webp?v=1" } } },
+      },
+      // Whole-picture scales: every man stands 197.5 board px tall, like the battle board's foot units (the pikeman
+      // pictures frame the man smaller, to fit his spear).
+      scales: { "red-dragon-fighter": 0.405, "red-dragon-pikeman": 0.458, "jade-dragon-fighter": 0.409, "jade-dragon-pikeman": 0.449, "ly-dragon-fighter": 0.404, "ly-dragon-pikeman": 0.448, "frost-dragon-fighter": 0.400, "frost-dragon-pikeman": 0.457, "black-dragon-fighter": 0.402, "black-dragon-pikeman": 0.446 },
+      sample: {
+        blue: [["jade-dragon-pikeman", "red-dragon-pikeman", "red-dragon-fighter"], ["ly-dragon-pikeman", "jade-dragon-fighter", "ly-dragon-fighter"], ["", "", ""]],
+        red: [["frost-dragon-fighter", "frost-dragon-pikeman", ""], ["black-dragon-fighter", "black-dragon-pikeman", ""], ["", "", ""]],
+      },
+    };
+  </script>
+  <script src="battle.js?v=34"></script>
+  <script>
+    // ---------- backgrounds ----------
     const FIELDS = [
       { id: "ruined-tower", name: "Ruined tower" },
       { id: "forest-edge", name: "Forest edge" },
@@ -104,9 +163,8 @@
     if (!FIELDS.some(f => f.id === current)) current = FIELDS[0].id;
     function show(id) {
       current = id;
-      const f = FIELDS.find(x => x.id === id);
-      field.src = `assets/combat-field/${id}.webp`;
-      field.alt = `Combat field: ${f.name}`;
+      field.setAttribute("href", `assets/combat-field/${id}.webp`);
+      document.getElementById("arena").setAttribute("aria-label", `Combat field: ${FIELDS.find(x => x.id === id).name}, with the Blue and Red 3x3 grids`);
       for (const b of list.querySelectorAll(".cf-item")) b.setAttribute("aria-pressed", String(b.dataset.id === id));
       try { localStorage.setItem(KEY, id); } catch (_) { /* storage may be off */ }
     }
@@ -123,155 +181,23 @@
     document.addEventListener("keydown", e => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!step || e.target.closest(".cf-card")) return;
+      if (!step) return;
       e.preventDefault();
       const i = FIELDS.findIndex(f => f.id === current);
       show(FIELDS[(i + step + FIELDS.length) % FIELDS.length].id);
       list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
     });
 
-    // ---------- units ----------
-    // The 5 clans' Fighter and Pikeman, each with one still per direction (assets/clans/<clan>-<unit>-<dir>.webp).
-    // Per unit: k = scale that makes every man the same height (the pictures frame a pikeman smaller, to fit his
-    // spear), then [width, height, feet x] of each direction's picture in px.
-    const CLANS = [["red-dragon", "Red Dragon"], ["jade-dragon", "Jade Dragon"], ["ly-dragon", "Ly Dragon"], ["frost-dragon", "Frost Dragon"], ["black-dragon", "Black Dragon"]];
-    const KINDS = [["fighter", "Fighter"], ["pikeman", "Pikeman"]];
-    const UNITS = {
-      "red-dragon-fighter": { k: 1.004, front: [202, 490, 97], right: [162, 490, 58], back: [205, 490, 109], left: [178, 490, 106] },
-      "jade-dragon-fighter": { k: 1.012, front: [212, 486, 98], right: [187, 486, 69], back: [234, 485, 112], left: [196, 486, 118] },
-      "ly-dragon-fighter": { k: 0.988, front: [234, 502, 119], right: [178, 497, 77], back: [220, 498, 97], left: [188, 496, 110] },
-      "frost-dragon-fighter": { k: 0.988, front: [258, 498, 135], right: [192, 497, 85], back: [236, 498, 113], left: [202, 496, 113] },
-      "black-dragon-fighter": { k: 0.992, front: [248, 499, 132], right: [206, 495, 92], back: [192, 496, 100], left: [214, 496, 113] },
-      "red-dragon-pikeman": { k: 1.132, front: [182, 500, 87], right: [122, 500, 60], back: [180, 498, 88], left: [120, 496, 54] },
-      "jade-dragon-pikeman": { k: 1.114, front: [219, 498, 107], right: [180, 498, 74], back: [212, 498, 90], left: [180, 500, 104] },
-      "ly-dragon-pikeman": { k: 1.099, front: [206, 500, 95], right: [161, 498, 77], back: [211, 494, 111], left: [176, 498, 82] },
-      "frost-dragon-pikeman": { k: 1.132, front: [164, 496, 77], right: [130, 494, 66], back: [159, 495, 76], left: [134, 495, 65] },
-      "black-dragon-pikeman": { k: 1.094, front: [199, 504, 89], right: [138, 502, 64], back: [194, 500, 102], left: [138, 501, 63] }
-    };
-    const DIRS = ["right", "front", "left", "back"];           // a tap on a placed unit turns it to the next one
-    const MAN = 0.185, MAN_PX = 488;   // a man is this share of the field's height in the middle of it (488 px in the pictures)
-    const depth = y => 0.8 + 0.4 * y;  // and grows towards the bottom of the picture, which is nearer (y = 0 top, 1 bottom)
-    const UKEY = "squad-sandbox:combat-field:units:v1", SHOWKEY = "squad-sandbox:combat-field:unit-list:v1";
-    const stage = document.getElementById("stage"), placedEl = document.getElementById("placed"), unitsEl = document.getElementById("units"), hint = document.getElementById("hint");
-    const src = (id, dir) => `assets/clans/${id}-${dir}.webp`;
-    const nameOf = id => { const c = CLANS.find(c => id.startsWith(c[0])), k = KINDS.find(k => id.endsWith(k[0])); return `${c[1]} ${k[1]}`; };
-    // placed = [{ id, x, y, dir }], x and y = the feet point as a share of the field (0-1)
-    let placed = [];
-    try { placed = (JSON.parse(localStorage.getItem(UKEY)) || []).filter(u => UNITS[u.id] && DIRS.includes(u.dir)); } catch (_) { /* ignore */ }
-    const save = () => { try { localStorage.setItem(UKEY, JSON.stringify(placed)); } catch (_) { /* storage may be off */ } };
-    let armed = null, drag = null;
-
-    function renderUnits() {
-      placedEl.innerHTML = "";
-      // units further down the picture are nearer, so they are drawn over the ones behind
-      for (const u of [...placed].sort((a, b) => a.y - b.y)) {
-        const U = UNITS[u.id], [w, h, ax] = U[u.dir], s = MAN / MAN_PX * U.k * depth(u.y);   // share of the field's height per picture px
-        const box = document.createElement("div");
-        box.className = "cf-unit" + (drag && drag.unit === u && drag.active ? " lifted" : "");
-        box.title = `${nameOf(u.id)}, facing ${u.dir}`;
-        box.style.height = `${h * s * 100}%`;
-        box.style.aspectRatio = `${w} / ${h}`;
-        box.style.left = `calc(${u.x * 100}% - ${ax * s * 100 * 9 / 16}%)`;                 // left and width are shares of the width
-        box.style.bottom = `${(1 - u.y) * 100}%`;
-        box.style.setProperty("--feet", `${ax / w * 100}%`);
-        box.innerHTML = `<img class="cf-shadow" src="${src(u.id, u.dir)}" alt=""><img src="${src(u.id, u.dir)}" alt="">`;
-        box.addEventListener("pointerdown", e => startDrag(e, { unit: u }));
-        placedEl.appendChild(box);
-      }
-    }
-    function renderList() {
-      unitsEl.innerHTML = "";
-      for (const [clan, clanName] of CLANS) {
-        const head = document.createElement("li"); head.className = "cf-clan"; head.textContent = clanName; unitsEl.appendChild(head);
-        for (const [kind, kindName] of KINDS) {
-          const id = `${clan}-${kind}`, li = document.createElement("li"), b = document.createElement("button");
-          b.type = "button"; b.className = "cf-card" + (armed === id ? " armed" : ""); b.dataset.unit = id;
-          b.setAttribute("aria-label", `${clanName} ${kindName}: drag onto the field, or tap then tap the field`);
-          b.innerHTML = `<img src="${src(id, "front")}" alt="">${kindName}`;
-          b.addEventListener("pointerdown", e => startDrag(e, { id }));
-          b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setArmed(id); } });
-          li.appendChild(b); unitsEl.appendChild(li);
-        }
-      }
-    }
-    function setArmed(id) {
-      armed = armed === id ? null : id;
-      stage.classList.toggle("armed", !!armed);
-      hint.hidden = !armed;
-      if (armed) hint.textContent = `Tap the field to place ${nameOf(armed)} · tap it again to cancel`;
-      renderList();
-    }
-    // Where on the field a pointer is, as shares of its width and height; null outside it.
-    function fieldPoint(e) {
-      const b = stage.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
-      return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
-    }
-    // As on the other boards: a unit on the left half faces right, one on the right half faces left.
-    const facingAt = x => (x < 0.5 ? "right" : "left");
-
-    // One pointer flow for both a card (source.id) and a placed unit (source.unit): a press that doesn't move is a
-    // tap (arm the card, or turn the placed unit); once it moves it is a drag with a picture following the pointer.
-    function startDrag(e, source) {
-      if (e.button !== undefined && e.button !== 0) return;
-      e.preventDefault(); e.stopPropagation();
-      drag = { ...source, x0: e.clientX, y0: e.clientY, active: false };
-      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onCancel);
-    }
-    function onMove(e) {
-      if (!drag) return;
-      if (!drag.active) {
-        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
-        drag.active = true;
-        const id = drag.id || drag.unit.id, dir = drag.unit ? drag.unit.dir : "right";
-        drag.ghost = document.createElement("img"); drag.ghost.className = "cf-ghost"; drag.ghost.src = src(id, dir); drag.ghost.alt = "";
-        document.body.appendChild(drag.ghost);
-        if (drag.unit) renderUnits();
-      }
-      const p = fieldPoint(e), id = drag.id || drag.unit.id, U = UNITS[id];
-      // the picture follows at the size it will have where it is dropped, and turns to face the middle for a new unit
-      const dir = drag.unit ? drag.unit.dir : facingAt(p ? p.x : 0), [w, h] = U[dir];
-      const H = stage.getBoundingClientRect().height * MAN / MAN_PX * U.k * depth(p ? p.y : 0.5) * h;
-      if (!drag.ghost.src.endsWith(src(id, dir))) drag.ghost.src = src(id, dir);
-      drag.ghost.style.height = `${H}px`; drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
-      drag.ghost.classList.toggle("remove", !p && !!drag.unit);
-    }
-    function endDrag() {
-      window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onCancel);
-      if (drag && drag.ghost) drag.ghost.remove();
-      drag = null;
-    }
-    function onUp(e) {
-      if (!drag) return;
-      const d = drag, p = fieldPoint(e);
-      endDrag();
-      if (!d.active) {
-        if (d.id) setArmed(d.id);                                             // tap a card: arm it for tap-to-place
-        else { d.unit.dir = DIRS[(DIRS.indexOf(d.unit.dir) + 1) % DIRS.length]; save(); }   // tap a placed unit: turn it
-      } else if (d.id) { if (p) { placed.push({ id: d.id, x: p.x, y: p.y, dir: facingAt(p.x) }); save(); } }
-      else if (p) { d.unit.x = p.x; d.unit.y = p.y; save(); }
-      else { placed = placed.filter(u => u !== d.unit); save(); }              // dropped off the field: removed
-      renderUnits();
-    }
-    function onCancel() { endDrag(); renderUnits(); }
-    stage.addEventListener("pointerdown", e => {
-      if (!armed) return;
-      const p = fieldPoint(e); if (!p) return;
-      placed.push({ id: armed, x: p.x, y: p.y, dir: facingAt(p.x) }); save(); setArmed(armed); renderUnits();
-    });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && armed) setArmed(armed); });
-    document.getElementById("btn-clear").addEventListener("click", () => { placed = []; save(); renderUnits(); });
-    // show or hide the unit list (remembered); the field takes the freed room
-    const btnUnits = document.getElementById("btn-units");
+    // ---------- unit list on or off (remembered); the board takes the freed room ----------
+    const SHOWKEY = "squad-sandbox:combat-field:unit-list:v1", btnUnits = document.getElementById("btn-units");
     function showList(on) {
       document.body.classList.toggle("no-units", !on);
       btnUnits.textContent = "Unit list: " + (on ? "On" : "Off"); btnUnits.setAttribute("aria-pressed", String(on));
-      if (!on && armed) setArmed(armed);
       try { localStorage.setItem(SHOWKEY, on ? "1" : "0"); } catch (_) { /* storage may be off */ }
     }
     btnUnits.addEventListener("click", () => showList(document.body.classList.contains("no-units")));
     let listOn = true; try { listOn = localStorage.getItem(SHOWKEY) !== "0"; } catch (_) { /* ignore */ }
-    renderList(); renderUnits(); showList(listOn);
-    window.__cf = { get placed() { return placed; } };
+    showList(listOn);
   </script>
 </body>
 </html>

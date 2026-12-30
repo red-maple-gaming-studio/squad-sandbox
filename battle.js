@@ -12,6 +12,8 @@
 //   ownUnitsOnly          the Units panel has that page's groups only, none of the battle board's units
 //   playHint              the Play button's tooltip while nothing on the board can attack
 //   sample                that page's Load sample
+//   grid                  draw the grid's lines on the board (a background with no grid painted in it); the page's
+//                         #btn-grid shows and hides them
 const PAGE = window.BOARD_PAGE || {};
 const SVGNS = "http://www.w3.org/2000/svg";
 const SIDES = ["blue", "red"];
@@ -164,6 +166,8 @@ const frameUrl = (id, clip, i) => {
 };
 // A unit marked `redden` has blue pictures only: on the red side its blue cloth is turned maroon (see redOf).
 const animUrl = (id, clip, i, side) => {
+  const c = ANIMS[id].clips[clip];
+  if (side === "red" && c.redUrl) return c.redUrl;   // its own picture for the red side, drawn facing right like the blue one
   const url = frameUrl(id, clip, i);
   return side === "red" && ANIMS[id].redden ? redOf(url, id, clip) : url;
 };
@@ -342,6 +346,7 @@ function buildBoard() {
   const cells = $("g-cells");
   for (const side of SIDES) for (const k of KEYS) {
     el("polygon", { points: GEOM[`${side}:${k}`].quad.map(p => p.join(",")).join(" "), class: "cell", "data-side": side, "data-key": k }, cells);
+    if (PAGE.grid) el("polygon", { points: GEOM[`${side}:${k}`].quad.map(p => p.join(",")).join(" ") }, $("g-grid"));
   }
 }
 
@@ -878,7 +883,7 @@ let pan = null;              // a pan in progress
 const touches = new Map();  // pointers down on the empty board, for pinch
 
 function loadView() {
-  const v = { tint: true, z: 1, cx: IMG_W / 2, cy: IMG_H / 2 };
+  const v = { tint: true, grid: true, z: 1, cx: IMG_W / 2, cy: IMG_H / 2 };
   try { Object.assign(v, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}); } catch (_) { /* ignore */ }
   return v;
 }
@@ -898,6 +903,11 @@ function applyView() {
   document.body.classList.toggle("no-tint", !view.tint);
   $("btn-tint").textContent = `Tile colour: ${view.tint ? "On" : "Off"}`;
   $("btn-tint").setAttribute("aria-pressed", String(view.tint));
+  if ($("btn-grid")) {
+    document.body.classList.toggle("no-grid", !view.grid);
+    $("btn-grid").textContent = `Grid: ${view.grid ? "On" : "Off"}`;
+    $("btn-grid").setAttribute("aria-pressed", String(view.grid));
+  }
   saveView();
 }
 // Board point under a screen point.
@@ -1002,7 +1012,8 @@ function wire() {
   $("btn-zoom-in").addEventListener("click", () => zoomCentre(ZOOM_STEP));
   $("btn-zoom-out").addEventListener("click", () => zoomCentre(1 / ZOOM_STEP));
   $("btn-zoom-reset").addEventListener("click", () => { view.z = 1; view.cx = IMG_W / 2; view.cy = IMG_H / 2; applyView(); });
-  $("btn-play").addEventListener("click", startPlay);
+  if ($("btn-play")) $("btn-play").addEventListener("click", startPlay);   // a page with nothing to play has no Play button
+  if ($("btn-grid")) $("btn-grid").addEventListener("click", () => { view.grid = !view.grid; applyView(); });
   $("btn-tint").addEventListener("click", () => { view.tint = !view.tint; applyView(); });
   $("btn-sample").addEventListener("click", () => {
     board = { blue: {}, red: {} };
