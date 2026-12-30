@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=22">
+  <link rel="stylesheet" href="battle.css?v=23">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -94,6 +94,11 @@
         <button type="button" data-wx="leaves" aria-pressed="false">Leaves</button>
         <button type="button" data-wx="dust" aria-pressed="false">Dust</button>
         <button type="button" data-wx="embers" aria-pressed="false" title="Sparks from the fires of a dark map">Embers</button>
+      </div>
+      <div class="panel-title">Sprites</div>
+      <div class="wx sx" role="group" aria-label="Sprites">
+        <button type="button" data-sx="current" aria-pressed="true" title="The sprites in use so far">Current</button>
+        <button type="button" data-sx="clanmatch-v2" aria-pressed="false" title="Jade, Ly and Frost Dragon (all 7 units) and the Black Dragon Rider, re-rendered to match Red Dragon">Clan-match v2</button>
       </div>
       <div class="panel-title cf-bg-title">Background</div>
       <ul class="cf-list" id="list"></ul>
@@ -536,19 +541,72 @@
     }
     function setWeather(kind) {
       wx = ["rain", "snow", "leaves", "dust", "embers"].includes(kind) && !(kind === "embers" && !emberMap()) ? kind : "none"; wxParts = null;
-      for (const b of document.querySelectorAll(".wx button")) b.setAttribute("aria-pressed", String(b.dataset.wx === wx));
+      for (const b of document.querySelectorAll(".wx button[data-wx]")) b.setAttribute("aria-pressed", String(b.dataset.wx === wx));
       try { localStorage.setItem(WXKEY, wx); } catch (_) { /* storage may be off */ }
       cancelAnimationFrame(wxFrame);
       wxSplash.innerHTML = "";
       wxDraw(performance.now());   // draws one frame; carries on only while there is weather
     }
-    for (const b of document.querySelectorAll(".wx button")) b.addEventListener("click", () => setWeather(b.dataset.wx));
+    for (const b of document.querySelectorAll(".wx button[data-wx]")) b.addEventListener("click", () => setWeather(b.dataset.wx));
     let wxSaved = "none"; try { wxSaved = localStorage.getItem(WXKEY); } catch (_) { /* ignore */ }
     setWeather(wxSaved);
     var wxReady = true; wxMap();
     window.__wx = { get state() { return { wx, running: !!wxFrame, parts: wxParts && { drops: wxParts.drops?.length, splashes: wxParts.splashes?.length, flakes: wxParts.flakes?.length, leaves: wxParts.leaves?.length, specks: wxParts.specks?.length, sparks: wxParts.sparks?.length } }; } };
 
     // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
+    // ---------- sprite sets: "Current" or "Clan-match v2" (units-clanmatch-v2.zip), to compare them on the same board ----------
+    // Clan-match v2 has 22 pictures: Jade, Ly and Frost Dragon (all 7 units) re-rendered with Red Dragon as the colour
+    // and contrast reference, and a Black Dragon Rider redrawn at the Red Rider's size. Nothing is replaced: the switch
+    // in the right panel swaps those 22 units' still picture, feet point and scale, and swaps them back. Each new picture is
+    // half size and cropped like the current ones (assets/clans/clanmatch-v2); its feet point and scale come from laying
+    // its outline over the current picture's, so a unit stands on the same spot at the same size in both sets. The Black
+    // Rider, a new drawing, stands on the middle of its hooves at the riders' scale. Red Dragon, the rest of Black Dragon
+    // and the idle animations are the same in both sets.
+    const SPRITESKEY = "squad-sandbox:combat-field:sprites:v1";
+    const SETS = {
+      "clanmatch-v2": {
+        "jade-dragon-axeman": { w: 148, h: 406, ax: 56, ay: 400, ground: [21, 400, 91, 400], url: "assets/clans/clanmatch-v2/jade-dragon-axeman.webp?v=1", scale: 0.497 },
+        "jade-dragon-bowman": { w: 202, h: 407, ax: 59, ay: 405, ground: [24, 405, 94, 405], url: "assets/clans/clanmatch-v2/jade-dragon-bowman.webp?v=1", scale: 0.497 },
+        "jade-dragon-fighter": { w: 161, h: 407, ax: 55, ay: 404, ground: [20, 404, 90, 404], url: "assets/clans/clanmatch-v2/jade-dragon-fighter.webp?v=1", scale: 0.494 },
+        "jade-dragon-medic": { w: 201, h: 405, ax: 80, ay: 404, ground: [45, 404, 115, 404], url: "assets/clans/clanmatch-v2/jade-dragon-medic.webp?v=1", scale: 0.497 },
+        "jade-dragon-novice": { w: 158, h: 407, ax: 60, ay: 404, ground: [25, 404, 95, 404], url: "assets/clans/clanmatch-v2/jade-dragon-novice.webp?v=1", scale: 0.523 },
+        "jade-dragon-pikeman": { w: 139, h: 511, ax: 75, ay: 507, ground: [40, 507, 110, 507], url: "assets/clans/clanmatch-v2/jade-dragon-pikeman.webp?v=1", scale: 0.446 },
+        "jade-dragon-rider": { w: 365, h: 502, ax: 152, ay: 502, ground: [42, 502, 262, 502], url: "assets/clans/clanmatch-v2/jade-dragon-rider.webp?v=1", scale: 0.497 },
+        "ly-dragon-axeman": { w: 150, h: 404, ax: 60, ay: 399, ground: [25, 399, 95, 399], url: "assets/clans/clanmatch-v2/ly-dragon-axeman.webp?v=1", scale: 0.498 },
+        "ly-dragon-bowman": { w: 184, h: 405, ax: 57, ay: 402, ground: [22, 402, 92, 402], url: "assets/clans/clanmatch-v2/ly-dragon-bowman.webp?v=1", scale: 0.505 },
+        "ly-dragon-fighter": { w: 157, h: 405, ax: 58, ay: 399, ground: [23, 399, 93, 399], url: "assets/clans/clanmatch-v2/ly-dragon-fighter.webp?v=1", scale: 0.501 },
+        "ly-dragon-medic": { w: 184, h: 405, ax: 82, ay: 402, ground: [47, 402, 117, 402], url: "assets/clans/clanmatch-v2/ly-dragon-medic.webp?v=1", scale: 0.521 },
+        "ly-dragon-novice": { w: 168, h: 411, ax: 65, ay: 406, ground: [30, 406, 100, 406], url: "assets/clans/clanmatch-v2/ly-dragon-novice.webp?v=1", scale: 0.516 },
+        "ly-dragon-pikeman": { w: 132, h: 508, ax: 54, ay: 501, ground: [19, 501, 89, 501], url: "assets/clans/clanmatch-v2/ly-dragon-pikeman.webp?v=1", scale: 0.469 },
+        "ly-dragon-rider": { w: 347, h: 500, ax: 140, ay: 497, ground: [30, 497, 250, 497], url: "assets/clans/clanmatch-v2/ly-dragon-rider.webp?v=1", scale: 0.5 },
+        "frost-dragon-axeman": { w: 150, h: 406, ax: 55, ay: 400, ground: [20, 400, 90, 400], url: "assets/clans/clanmatch-v2/frost-dragon-axeman.webp?v=1", scale: 0.497 },
+        "frost-dragon-bowman": { w: 201, h: 406, ax: 70, ay: 403, ground: [35, 403, 105, 403], url: "assets/clans/clanmatch-v2/frost-dragon-bowman.webp?v=1", scale: 0.495 },
+        "frost-dragon-fighter": { w: 155, h: 406, ax: 52, ay: 400, ground: [17, 400, 87, 400], url: "assets/clans/clanmatch-v2/frost-dragon-fighter.webp?v=1", scale: 0.5 },
+        "frost-dragon-medic": { w: 176, h: 398, ax: 48, ay: 395, ground: [13, 395, 83, 395], url: "assets/clans/clanmatch-v2/frost-dragon-medic.webp?v=1", scale: 0.503 },
+        "frost-dragon-novice": { w: 157, h: 406, ax: 61, ay: 402, ground: [26, 402, 96, 402], url: "assets/clans/clanmatch-v2/frost-dragon-novice.webp?v=1", scale: 0.503 },
+        "frost-dragon-pikeman": { w: 128, h: 508, ax: 70, ay: 502, ground: [35, 502, 105, 502], url: "assets/clans/clanmatch-v2/frost-dragon-pikeman.webp?v=1", scale: 0.469 },
+        "frost-dragon-rider": { w: 364, h: 496, ax: 144, ay: 494, ground: [34, 494, 254, 494], url: "assets/clans/clanmatch-v2/frost-dragon-rider.webp?v=1", scale: 0.497 },
+        "black-dragon-rider": { w: 374, h: 475, ax: 166, ay: 471, ground: [56, 471, 276, 471], url: "assets/clans/clanmatch-v2/black-dragon-rider.webp?v=1", scale: 0.503 },
+      },
+    };
+    const stock = {};   // the current set, as the page started with it
+    for (const id of Object.keys(SETS["clanmatch-v2"])) stock[id] = { clip: ANIMS[id].clips.idle, scale: UNIT_SCALE[id] };
+    function setSprites(name) {
+      const set = SETS[name];
+      if (!set) name = "current";
+      for (const [id, was] of Object.entries(stock)) {
+        const alt = set && set[id];
+        ANIMS[id].clips.idle = alt ? { frames: 1, fps: 1, w: alt.w, h: alt.h, ax: alt.ax, ay: alt.ay, ground: alt.ground, url: alt.url } : was.clip;
+        UNIT_SCALE[id] = alt ? alt.scale : was.scale;
+      }
+      for (const b of document.querySelectorAll(".sx button")) b.setAttribute("aria-pressed", String(b.dataset.sx === name));
+      try { localStorage.setItem(SPRITESKEY, name); } catch (_) { /* storage may be off */ }
+      render();   // the unit list and the board again, with that set's pictures (a dark map relights them as they come)
+    }
+    for (const b of document.querySelectorAll(".sx button")) b.addEventListener("click", () => setSprites(b.dataset.sx));
+    let sxSaved = "current"; try { sxSaved = localStorage.getItem(SPRITESKEY) || "current"; } catch (_) { /* ignore */ }
+    if (sxSaved !== "current") setSprites(sxSaved);
+
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
     function showFields(on) {
       document.body.classList.toggle("no-fields", !on);

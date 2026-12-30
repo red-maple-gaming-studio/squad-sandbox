@@ -24,3 +24,10 @@ Added from units-frontright-new-v1.zip (front-right only, keyed, no painted shad
   Medic). The black fighter, pikeman and axeman front-right pictures are replaced; their other 4 directions are still the
   old v2 design and no longer match.
 - Feet points are the ones in that zip's README; `assets/clans/board.json` holds them for the half-size board pictures.
+
+Added from units-clanmatch-v2.zip (front-right only, lossless WebP, kept NEXT TO the current pictures, nothing replaced):
+- 22 files `{jade,ly,frost}_{fighter,pikeman,axeman,bowman,novice,medic,rider}_frontright_clanmatch-v2` and
+  `black_rider_frontright_clanmatch-v2`: Jade, Ly and Frost re-rendered with Red Dragon as the colour and contrast
+  reference; the Black Rider redrawn at the Red Rider's size.
+- Board pictures (half size, cropped): `assets/clans/clanmatch-v2/{clan}-dragon-{unit}.webp`, with their size, feet point
+  and scale in `assets/clans/clanmatch-v2/board.json`. Clan Fields shows them with the "Sprites: Clan-match v2" switch.

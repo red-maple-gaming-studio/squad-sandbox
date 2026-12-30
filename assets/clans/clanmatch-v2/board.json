@@ -1,0 +1,156 @@
+{
+ "jade-dragon-axeman": {
+  "w": 148,
+  "h": 406,
+  "ax": 56,
+  "ay": 400,
+  "scale": 0.497
+ },
+ "jade-dragon-bowman": {
+  "w": 202,
+  "h": 407,
+  "ax": 59,
+  "ay": 405,
+  "scale": 0.497
+ },
+ "jade-dragon-fighter": {
+  "w": 161,
+  "h": 407,
+  "ax": 55,
+  "ay": 404,
+  "scale": 0.494
+ },
+ "jade-dragon-medic": {
+  "w": 201,
+  "h": 405,
+  "ax": 80,
+  "ay": 404,
+  "scale": 0.497
+ },
+ "jade-dragon-novice": {
+  "w": 158,
+  "h": 407,
+  "ax": 60,
+  "ay": 404,
+  "scale": 0.523
+ },
+ "jade-dragon-pikeman": {
+  "w": 139,
+  "h": 511,
+  "ax": 75,
+  "ay": 507,
+  "scale": 0.446
+ },
+ "jade-dragon-rider": {
+  "w": 365,
+  "h": 502,
+  "ax": 152,
+  "ay": 502,
+  "scale": 0.497
+ },
+ "ly-dragon-axeman": {
+  "w": 150,
+  "h": 404,
+  "ax": 60,
+  "ay": 399,
+  "scale": 0.498
+ },
+ "ly-dragon-bowman": {
+  "w": 184,
+  "h": 405,
+  "ax": 57,
+  "ay": 402,
+  "scale": 0.505
+ },
+ "ly-dragon-fighter": {
+  "w": 157,
+  "h": 405,
+  "ax": 58,
+  "ay": 399,
+  "scale": 0.501
+ },
+ "ly-dragon-medic": {
+  "w": 184,
+  "h": 405,
+  "ax": 82,
+  "ay": 402,
+  "scale": 0.521
+ },
+ "ly-dragon-novice": {
+  "w": 168,
+  "h": 411,
+  "ax": 65,
+  "ay": 406,
+  "scale": 0.516
+ },
+ "ly-dragon-pikeman": {
+  "w": 132,
+  "h": 508,
+  "ax": 54,
+  "ay": 501,
+  "scale": 0.469
+ },
+ "ly-dragon-rider": {
+  "w": 347,
+  "h": 500,
+  "ax": 140,
+  "ay": 497,
+  "scale": 0.5
+ },
+ "frost-dragon-axeman": {
+  "w": 150,
+  "h": 406,
+  "ax": 55,
+  "ay": 400,
+  "scale": 0.497
+ },
+ "frost-dragon-bowman": {
+  "w": 201,
+  "h": 406,
+  "ax": 70,
+  "ay": 403,
+  "scale": 0.495
+ },
+ "frost-dragon-fighter": {
+  "w": 155,
+  "h": 406,
+  "ax": 52,
+  "ay": 400,
+  "scale": 0.5
+ },
+ "frost-dragon-medic": {
+  "w": 176,
+  "h": 398,
+  "ax": 48,
+  "ay": 395,
+  "scale": 0.503
+ },
+ "frost-dragon-novice": {
+  "w": 157,
+  "h": 406,
+  "ax": 61,
+  "ay": 402,
+  "scale": 0.503
+ },
+ "frost-dragon-pikeman": {
+  "w": 128,
+  "h": 508,
+  "ax": 70,
+  "ay": 502,
+  "scale": 0.469
+ },
+ "frost-dragon-rider": {
+  "w": 364,
+  "h": 496,
+  "ax": 144,
+  "ay": 494,
+  "scale": 0.497
+ },
+ "black-dragon-rider": {
+  "w": 374,
+  "h": 475,
+  "ax": 166,
+  "ay": 471,
+  "scale": 0.503
+ }
+}

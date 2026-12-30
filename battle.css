@@ -98,7 +98,7 @@ body.field { --bar: 64px; --list: 232px; margin: 0; height: 100vh; height: 100dv
 body.no-units .side { display: none; }
 /* Backgrounds: Off hides the list but leaves the Weather control showing */
 body.no-fields .cf-list, body.no-fields .cf-bg-title { display: none; }
-body.no-fields .wx { margin-bottom: 0; }
+body.no-fields .wx.sx { margin-bottom: 0; }
 /* top bar: the three fields as one toggle group (the current one lit), then the same buttons on each */
 .seg { display: inline-flex; background: var(--cell); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .seg a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
@@ -150,6 +150,7 @@ body.dark-map #g-shadows { display: none; }
 #weather { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .wx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 14px; }
 .wx button { padding: 6px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--cell); color: var(--muted); font: 600 12px Inter, sans-serif; cursor: pointer; }
+.wx.sx { grid-template-columns: repeat(2, 1fr); }   /* Clan Fields: which sprite set shows */
 .wx button:disabled { opacity: .4; cursor: not-allowed; }
 .wx button:hover:not(:disabled) { color: #fff; }
 .wx button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; position: relative; }
