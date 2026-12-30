@@ -100,6 +100,7 @@
       lines: [
         { name: "Song units", units: [["song-fighter", "Fighter"], ["song-pikeman", "Pikeman"], ["song-militia", "Militia"], ["song-bowman", "Bowman"], ["song-medic", "Medic"], ["song-novice", "Novice"], ["song-rider", "Rider"]] },
         { name: "Sword qi", units: [["song-swordsman", "Swordsman"]] },
+        { name: "Boss", units: [["song-monk-boss", "Monk"]] },
       ],
       mounted: ["song-rider"],
       anims: {
@@ -116,6 +117,10 @@
             attack: { frames: 240, fps: 24, w: 800, h: 450, ax: 192, ay: 401, ground: [166, 400, 220, 400], dir: "assets/sword-qi/frames", ext: "webp", pad: 3, ver: "?v=3", mask: "qi-fade" },
           },
         },
+        // The boss Monk: a big unit (size 2: he fills 2x2 tiles and stands on their middle point). Idle from
+        // monk-boss-idle-flow-v1.zip: the 60 raw frames (281x349) at 12 fps, a 5 s loop, as delivered. They are small
+        // for his size on the board, so he shows softer than the other units.
+        "song-monk-boss": { name: "Monk (boss)", idleOnly: true, size: 2, clips: { idle: { frames: 60, fps: 12, w: 281, h: 349, ax: 140, ay: 341, ground: [40, 341, 235, 330], dir: "assets/song/boss/monk/idle", ext: "webp", ver: "?v=1", randomStart: true } } },
         // Idle loops cut from the idle videos (assets/song/idle/idle.json has how each was measured).
       "song-fighter": { name: "Song Fighter", idleOnly: true, redden: true, clips: { idle: { frames: 118, fps: 24, w: 175, h: 321, ax: 99, ay: 318, ground: [49, 317, 148, 317], dir: "assets/song/idle/fighter", ext: "webp", pad: 3, ver: "?v=1", randomStart: true } } },
       "song-pikeman": { name: "Song Pikeman", idleOnly: true, redden: true, clips: { idle: { frames: 118, fps: 24, w: 124, h: 323, ax: 54, ay: 319, ground: [15, 318, 93, 318], dir: "assets/song/idle/pikeman", ext: "webp", pad: 3, ver: "?v=1", randomStart: true } } },
@@ -128,13 +133,14 @@
       // Whole-picture scales. The Song units keep their lineup sizes relative to the Song Fighter (the Medic and the
       // Novice are raised to the Militia's height: the lineup's 7% and 9% shorter read as too small), who stands as
       // tall as the battle board's foot units in the middle row; the Swordsman (345 px in his frames) matches him.
-      scales: { "song-swordsman": 0.594, "song-fighter": 0.661, "song-pikeman": 0.841, "song-militia": 0.643, "song-bowman": 0.629, "song-medic": 0.638, "song-novice": 0.638, "song-rider": 0.83 },
+      scales: { "song-swordsman": 0.594, "song-fighter": 0.661, "song-pikeman": 0.841, "song-militia": 0.643, "song-bowman": 0.629, "song-medic": 0.638, "song-novice": 0.638, "song-rider": 0.83,
+        "song-monk-boss": 1.21 },   // twice a foot unit: about 395 board px from his head to his sandals (327 px in his frames, he stands crouched)
       sample: {
         blue: [["song-medic", "song-bowman", "song-pikeman"], ["song-novice", "song-fighter", "song-swordsman"], ["", "song-rider", "song-militia"]],
         red: [["song-pikeman", "song-bowman", "song-medic"], ["song-swordsman", "song-fighter", "song-novice"], ["song-militia", "song-rider", ""]],
       },
     };
   </script>
-  <script src="battle.js?v=38"></script>
+  <script src="battle.js?v=39"></script>
 </body>
 </html>

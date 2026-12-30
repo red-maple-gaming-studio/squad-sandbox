@@ -209,6 +209,45 @@ function pumpRed() {
 }
 // Units with an attack take part in Play; an idle-only unit just keeps idling.
 const canPlay = id => isAnim(id) && !ANIMS[id].idleOnly;
+// A big unit (`size: 2` in its ANIMS entry, a boss) fills a block of 2x2 tiles. The board keeps it under the block's
+// back-left tile; it stands with its feet on the block's middle point, and nothing else stands on its four tiles.
+// It never swaps: what is put on its tiles takes its place, and what stood where it is put goes.
+const isBig = id => isAnim(id) && ANIMS[id].size === 2;
+const blockOf = k => { const [r, c] = k.split("-").map(Number); return [k, `${r}-${c + 1}`, `${r + 1}-${c}`, `${r + 1}-${c + 1}`]; };
+// the block for a big unit aimed at tile k: `grab` is which of its tiles is held ([rows, cols] from the back-left
+// one), and the block is pulled back inside the grid where it would stick out
+const blockAt = (k, grab = [0, 0]) => { const [r, c] = k.split("-").map(Number), fit = v => Math.max(0, Math.min(1, v)); return `${fit(r - grab[0])}-${fit(c - grab[1])}`; };
+// the tile under which the board keeps whatever stands on tile k: k itself, or a big unit's back-left tile
+function holder(side, k) {
+  if (board[side][k]) return k;
+  return ["0-0", "0-1", "1-0", "1-1"].find(a => isBig(board[side][a]) && blockOf(a).includes(k)) || null;
+}
+// where the unit kept under tile k stands
+function geomOf(side, k) {
+  return isBig(board[side][k]) ? bigGeom(side, k) : GEOM[`${side}:${k}`];
+}
+function bigGeom(side, k) {
+  const [r, c] = k.split("-").map(Number), y = ROW_Y[r + 1];
+  return { feetX: xAt(COL_LINES[side][c + 1], y), feetY: y };
+}
+// Put a unit on a tile (a big unit: on the block that starts there). Whatever stood there goes.
+function place(side, k, id) {
+  const keys = isBig(id) ? blockOf(k) : [k];
+  for (const t of keys) { const h = holder(side, t); if (h) delete board[side][h]; }
+  board[side][keys[0]] = id;
+}
+// a saved board: no big unit outside the grid, nothing under a big unit
+function tidy(b) {
+  for (const side of SIDES) {
+    const taken = new Set();
+    for (const k of KEYS) if (isBig(b[side][k])) {
+      if (!["0-0", "0-1", "1-0", "1-1"].includes(k) || blockOf(k).some(t => taken.has(t))) { delete b[side][k]; continue; }
+      blockOf(k).forEach(t => taken.add(t));
+    }
+    for (const k of KEYS) if (b[side][k] && !isBig(b[side][k]) && taken.has(k)) delete b[side][k];
+  }
+  return b;
+}
 const WALK_SPEED = 160; // board px a second
 const HIT_FLASH = 0.25, HIT_GAP = 0.1; // seconds: how long one being-hit reaction lasts, and the pause before the next
 const unitName = id => unitDef(id).name;
@@ -286,7 +325,7 @@ function loadBoard() {
       for (const side of SIDES) for (const k of Object.keys(saved[side])) {
         if (!KEYS.includes(k) || !UNITS.some(u => u.id === saved[side][k])) delete saved[side][k];
       }
-      return saved;
+      return tidy(saved);
     }
   } catch (_) { /* ignore */ }
   return { blue: {}, red: {} };
@@ -385,7 +424,7 @@ function renderList() {
 
 function renderBoard() {
   document.querySelectorAll("#g-cells .cell").forEach(p => {
-    const side = p.dataset.side, occ = board[side][p.dataset.key];
+    const side = p.dataset.side, occ = holder(side, p.dataset.key);
     p.setAttribute("class", "cell" + (occ ? ` occ-${side}` : armed ? " armed-target" : ""));
   });
 
@@ -393,13 +432,14 @@ function renderBoard() {
   const gs = $("g-sprites");
   gs.innerHTML = "";
   for (const key of Object.keys(spriteEls)) delete spriteEls[key];
-  for (const k of KEYS) for (const side of SIDES) {
+  // (a big unit stands on the line between its two rows: over the back one, under the front one)
+  const standing = KEYS.flatMap(k => SIDES.filter(side => board[side][k]).map(side => ({ side, k, y: geomOf(side, k).feetY }))).sort((a, b) => a.y - b.y);
+  for (const { side, k } of standing) {
     const id = board[side][k];
-    if (!id) continue;
-    const g = GEOM[`${side}:${k}`];
+    const g = geomOf(side, k);
     const lifted = drag && drag.from && drag.from.side === side && drag.from.key === k;
     const img = spriteImage(gs, side, id, g.feetX, g.feetY, {
-      class: "sprite" + (lifted ? " lifted" : "") + (isAnim(id) ? " anim-sprite" : ""), "data-row": k[0],
+      class: "sprite" + (lifted ? " lifted" : "") + (isAnim(id) ? " anim-sprite" : ""), "data-row": isBig(id) ? Number(k[0]) + 0.5 : k[0],
     });
     spriteEls[`${side}:${k}`] = img;
     if (isAnim(id)) setFrame(img, side, id, "idle", idleFrame(id, performance.now(), `${side}:${k}`), g.feetX, g.feetY, side === "red");
@@ -450,7 +490,8 @@ function setFrame(img, side, id, clip, i, x, feetY, flip) {
 function enemyInFront(side, row) {
   const foe = side === "blue" ? "red" : "blue";
   for (const c of foe === "red" ? [0, 1, 2] : [2, 1, 0]) {
-    if (board[foe][`${row}-${c}`]) return { side: foe, key: `${row}-${c}` };
+    const k = holder(foe, `${row}-${c}`);   // a big unit stands in both of its rows
+    if (k) return { side: foe, key: k };
   }
   return null;
 }
@@ -484,7 +525,7 @@ function startPlay() {
     const img = spriteEls[`${side}:${k}`];
     const target = enemyInFront(side, Number(k[0]));
     if (!img || !target) { missing++; continue; }
-    const g = GEOM[`${side}:${k}`], tg = GEOM[`${target.side}:${target.key}`];
+    const g = geomOf(side, k), tg = geomOf(target.side, target.key);
     const dir = side === "blue" ? 1 : -1;  // blue faces right, red faces left (mirrored)
     const face = side === "red";           // flip when facing left
     const home = g.feetX;
@@ -704,7 +745,7 @@ function tick(now) {
   } else {
     for (const [where, img] of Object.entries(spriteEls)) {
       if (!img.classList.contains("anim-sprite")) continue;
-      const [side, k] = where.split(":"), g = GEOM[`${side}:${k}`], id = board[side][k];
+      const [side, k] = where.split(":"), g = geomOf(side, k), id = board[side][k];
       setFrame(img, side, id, "idle", idleFrame(id, now, where), g.feetX, g.feetY, side === "red");
     }
   }
@@ -725,6 +766,11 @@ function commit() { saveBoard(); render(); }
 function moveOrSwap(from, to) {
   if (from.side === to.side && from.key === to.key) return;
   const a = board[from.side][from.key];
+  if (isBig(a) || isBig(board[to.side][holder(to.side, to.key)])) {   // a big unit never swaps
+    delete board[from.side][from.key];
+    place(to.side, to.key, a);
+    return;
+  }
   const b = board[to.side][to.key];
   board[to.side][to.key] = a;
   if (b) board[from.side][from.key] = b; else delete board[from.side][from.key];
@@ -741,7 +787,7 @@ function setArmed(id) {
 }
 function onCellTap(side, k) {
   if (!armed) return;
-  board[side][k] = armed;
+  place(side, isBig(armed) ? blockAt(k) : k, armed);
   setArmed(armed); // turns it off and renders
   saveBoard();
 }
@@ -792,6 +838,10 @@ function paintDrag(x, y) {
   const over = cellAt(x, y);
   // A placed unit dropped anywhere off the tiles is removed.
   const removing = !!drag.from && !over;
+  // a big unit lands on a block of tiles: `over` becomes the block's back-left tile
+  const big = isBig(drag.unit);
+  if (over && big) over.key = blockAt(over.key, drag.source.grab);
+  const fromKeys = drag.from ? (big ? blockOf(drag.from.key) : [drag.from.key]) : [], overKeys = over ? (big ? blockOf(over.key) : [over.key]) : [];
   drag.over = over;
   // feet of the ghost a little below the pointer, so the tile under the pointer stays visible
   const gw = drag.ghost.offsetWidth || 170, gh = drag.ghost.offsetHeight || 191;
@@ -799,11 +849,11 @@ function paintDrag(x, y) {
   drag.ghostShadow.style.transform = `translate(${x - gw / 2}px, ${y - gh * 0.9}px) matrix(1, 0, ${-SHADOW_LEAN}, ${SHADOW_FLAT}, 0, 0)${drag.ghostFlip}`;
   document.querySelectorAll("#g-cells .cell").forEach(p => {
     const side = p.dataset.side, k = p.dataset.key;
-    const isFrom = drag.from && drag.from.side === side && drag.from.key === k;
-    const occ = board[side][k];
+    const isFrom = drag.from && drag.from.side === side && fromKeys.includes(k);
+    const occ = holder(side, k);
     let cls = "cell";
-    if (isFrom) cls += removing ? " removing" : ` occ-${side}`;
-    else if (over && over.side === side && over.key === k) cls += occ ? " swap-over" : " over";
+    if (over && over.side === side && overKeys.includes(k) && !(isFrom && drag.from.key === over.key)) cls += occ && !isFrom ? " swap-over" : " over";
+    else if (isFrom) cls += removing ? " removing" : ` occ-${side}`;
     else cls += occ ? " swap" : " drop";
     p.setAttribute("class", cls);
   });
@@ -813,7 +863,7 @@ function paintDrag(x, y) {
   const gp = $("g-preview");
   gp.innerHTML = "";
   if (over && !(drag.from && drag.from.side === over.side && drag.from.key === over.key)) {
-    const g = GEOM[`${over.side}:${over.key}`];
+    const g = big ? bigGeom(over.side, over.key) : GEOM[`${over.side}:${over.key}`];
     spriteImage(gp, over.side, drag.unit, g.feetX, g.feetY, { opacity: 0.5 });
   }
 }
@@ -852,7 +902,7 @@ function onUp(e) {
   if (d.ghostShadow) d.ghostShadow.remove();
   if (d.over) {
     if (d.from) moveOrSwap(d.from, d.over);
-    else board[d.over.side][d.over.key] = d.unit;
+    else place(d.over.side, d.over.key, d.unit);
     ghost.remove();
     commit();
   } else if (d.from) {
@@ -1008,7 +1058,8 @@ function wire() {
     if (p && !pan && !drag) {
       const side = p.dataset.side, k = p.dataset.key;
       if (armed) { onCellTap(side, k); return; }
-      if (board[side][k]) { startPointer(e, { side, key: k }); return; }
+      const h = holder(side, k);   // a big unit is picked up by any of its tiles; `grab` is which one
+      if (h) { startPointer(e, { side, key: h, grab: [k[0] - h[0], k[2] - h[2]] }); return; }
     }
     if (!drag) startPan(e);
   });
