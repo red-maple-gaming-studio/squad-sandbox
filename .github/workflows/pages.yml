@@ -29,8 +29,9 @@ jobs:
           mkdir -p _site/assets/arena
           cp assets/arena/beach-arena.jpg assets/arena/cells.json _site/assets/arena/
           cp -r assets/units assets/tier1 assets/tier2-3 assets/song assets/sword-qi assets/combat-field assets/clans _site/assets/
-          # kept in the repo but not loaded by any page: the 24 fps archive frames and New Crossbowman's old sheet frames
-          rm -r _site/assets/tier1/anim/blue-fighter-2/walk-24fps _site/assets/tier1/anim/blue-fighter-2/attack-24fps _site/assets/tier1/anim/blue-crossbowman _site/assets/tier1/anim/bowman/shoot-24fps _site/assets/tier1/anim/rider/thrust-level-24fps _site/assets/tier1/anim/rider/thrust-down-24fps
+          # kept in the repo but not loaded by any page: the 24 fps archive frames and New Crossbowman's old sheet frames,
+          # and the clan units' five-direction source pictures
+          rm -r _site/assets/tier1/anim/blue-fighter-2/walk-24fps _site/assets/tier1/anim/blue-fighter-2/attack-24fps _site/assets/tier1/anim/blue-crossbowman _site/assets/tier1/anim/bowman/shoot-24fps _site/assets/tier1/anim/rider/thrust-level-24fps _site/assets/tier1/anim/rider/thrust-down-24fps _site/assets/clans/sprites
           du -sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

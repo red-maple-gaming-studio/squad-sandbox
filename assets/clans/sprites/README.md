@@ -1,0 +1,17 @@
+# Tier 1 units v2 (lit) — 5 clans x 3 units x 5 directions = 75 PNG
+
+Path: sprites/{clan}_{unit}/{clan}_{unit}_{direction}.png
+- clan: red, jade, ly, frost, black
+- unit: fighter, pikeman, axeman
+- direction:
+  - frontright: 3/4 view, used on the combat field. Mirror horizontally for front-left (the right-side squad).
+  - front, right, back, left: kept for animation later.
+
+Each file: RGBA, 640 x 1152, transparent background, feet centred at x = 320, ground line the same as the source sheet.
+The soft ground shadow under the feet is painted in (from Muse). Remove it if the sandbox draws its own shadows.
+Source sheets: ../sheets-4dir/*_4dir.png and ../{fighter,pikeman,axeman}-5clan-*.png (frontright).
+
+
+In this repo: the same 75 pictures saved as lossless WebP (pixel for pixel the PNGs). The Clan Fields board uses
+`assets/clans/{clan}-dragon-{unit}.webp`: the frontright picture at half size, cropped, with the painted ground shadow
+removed (the board draws its own). `assets/clans/board.json` holds each one's size, feet point and man height.
