@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=18">
+  <link rel="stylesheet" href="battle.css?v=19">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -78,12 +78,19 @@
           <g id="g-fx"></g>
           <g id="g-preview"></g>
         </svg>
+        <canvas id="weather" aria-hidden="true"></canvas>
         <div id="hint" class="hint" hidden></div>
       </div>
       <p class="battle-note">Drag a unit onto a tile of either side. Drag a placed unit to another tile to move it (onto a filled tile to swap), or off the board to remove it. Without dragging: tap a unit, then tap a tile. Pick a background on the right, or step through them with the arrow keys. When zoomed in, drag an empty spot to pan; the mouse wheel and pinch zoom too.</p>
     </section>
 
     <aside class="cf-panel">
+      <div class="panel-title">Weather</div>
+      <div class="wx" role="group" aria-label="Weather">
+        <button type="button" data-wx="none" aria-pressed="true">None</button>
+        <button type="button" data-wx="rain" aria-pressed="false">Rain</button>
+        <button type="button" data-wx="snow" aria-pressed="false">Snow</button>
+      </div>
       <div class="panel-title">Background</div>
       <ul class="cf-list" id="list"></ul>
     </aside>
@@ -305,6 +312,75 @@
     new MutationObserver(relightAll).observe(document.getElementById("g-sprites"), { childList: true });
     var nightStarted = true;
     nightFor(current);
+
+    // ---------- weather: rain or snow drawn live on a canvas over the field and its units, under the panels ----------
+    // Sizes are given for a 1280x720 field and scale with the field's height; counts scale with its area. Everything
+    // repeats every 8 s (CYCLE), wind included: a steady breeze with one gust at 58% of the cycle, which leans the
+    // rain and carries both rain and snow sideways. No loop runs while the weather is None.
+    const WXKEY = "squad-sandbox:combat-field:weather:v1", CYCLE = 8;
+    const wxCanvas = document.getElementById("weather"), wxCtx = wxCanvas.getContext("2d");
+    let wx = "none", wxParts = null, wxFrame = 0;
+    const gustAt = u => Math.exp(-((u - 0.58) ** 2) / (2 * 0.1 ** 2)) - Math.exp(-(0.58 ** 2) / (2 * 0.1 ** 2));
+    // how far the wind has carried things by each point of the cycle, as a share of a whole cycle's drift
+    const DRIFT = (() => { const a = [0]; for (let i = 1; i <= 512; i++) a.push(a[i - 1] + 0.08 + gustAt((i - 0.5) / 512)); return a.map(v => v / a[512]); })();
+    const driftAt = c => { const u = c % 1, i = u * 512, k = Math.floor(i); return Math.floor(c) + DRIFT[k] + (DRIFT[Math.min(512, k + 1)] - DRIFT[k]) * (i - k); };
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function wxBuild() {
+      const W = wxCanvas.width, H = wxCanvas.height, s = H / 720, n = W * H / (1280 * 720 * s * s);
+      wxParts = { W, H, s, span: W + 400 * s };
+      if (wx === "rain") {
+        wxParts.drops = Array.from({ length: Math.round(400 * n) }, () => ({ x: Math.random(), y: Math.random(), falls: 5 + Math.floor(Math.random() * 3), len: rnd(7, 13) * s, a: rnd(45, 90) / 255 }));
+        wxParts.splashes = Array.from({ length: Math.round(120 * n) }, () => ({ x: Math.random() * W, y: H * rnd(0.25, 1), ph: Math.random() }));
+      } else if (wx === "snow") {
+        wxParts.flakes = Array.from({ length: Math.round(260 * n) }, () => {
+          const q = Math.random(), rad = q < 0.35 ? 1 : q < 0.7 ? 1.4 : q < 0.9 ? 1.8 : 2.4;
+          return { x: Math.random(), y: Math.random(), rad: rad * s, falls: rad === 2.4 ? 2 : 1, carry: 0.6 + rad / 4, sway: rnd(3, 7) * s, ph: Math.random(), a: rnd(200, 250) / 255,
+            turn: (Math.random() < 0.5 ? -1 : 1) * Math.PI * 2, rot: Math.random() * 6.28, pts: [0, 1, 2].map(i => [i * 2.094 + rnd(-0.5, 0.5), rnd(0.6, 1.25)]) };   // an irregular triangle: [angle, reach] per corner
+        });
+      }
+    }
+    function wxDraw(now) {
+      wxFrame = wx === "none" ? 0 : requestAnimationFrame(wxDraw);
+      const wrap = wxCanvas.parentElement, dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(wrap.clientWidth * dpr), H = Math.round(wrap.clientHeight * dpr);
+      if (wxCanvas.width !== W || wxCanvas.height !== H) { wxCanvas.width = W; wxCanvas.height = H; wxParts = null; }
+      wxCtx.clearRect(0, 0, W, H);
+      if (wx === "none" || !W || !H) return;
+      if (!wxParts) wxBuild();
+      const P = wxParts, c = now / 1000 / CYCLE, s = P.s, drift = driftAt(c) * P.span, wrapX = x => ((x % P.span) + P.span) % P.span - 200 * s;
+      if (wx === "rain") {
+        wxCtx.fillStyle = "rgba(70,78,88,.12)"; wxCtx.fillRect(0, 0, W, H);
+        const lean = 0.15 + 1.1 * gustAt(c % 1);
+        wxCtx.lineWidth = Math.max(1, s); wxCtx.lineCap = "round";
+        for (const d of P.drops) {
+          const x = wrapX(d.x * P.span + drift), y = ((d.y + c * d.falls) % 1) * (H + 100 * s) - 50 * s;
+          wxCtx.strokeStyle = `rgba(215,225,235,${d.a})`; wxCtx.beginPath(); wxCtx.moveTo(x, y); wxCtx.lineTo(x - lean * d.len, y - d.len); wxCtx.stroke();
+        }
+        for (const sp of P.splashes) {
+          const q = ((now / 2700 + sp.ph) % 1) / 0.3;
+          if (q >= 1) continue;
+          const rad = (1.5 + 9 * q) * s;
+          wxCtx.strokeStyle = `rgba(215,225,235,${(100 / 255 * (1 - q)).toFixed(3)})`; wxCtx.beginPath(); wxCtx.ellipse(sp.x, sp.y, rad, rad * 0.35, 0, 0, 6.2832); wxCtx.stroke();
+        }
+      } else {
+        for (const f of P.flakes) {
+          const x = wrapX(f.x * P.span + drift * 0.5 * f.carry) + f.sway * Math.sin(6.2832 * (2 * c + f.ph)), y = ((f.y + c * f.falls) % 1) * (H + 20 * s) - 10 * s, rot = f.rot + c * f.turn;
+          wxCtx.fillStyle = `rgba(255,255,255,${f.a})`; wxCtx.beginPath();
+          f.pts.forEach(([ang, reach], i) => wxCtx[i ? "lineTo" : "moveTo"](x + Math.cos(rot + ang) * f.rad * reach * 1.3, y + Math.sin(rot + ang) * f.rad * reach * 1.3));
+          wxCtx.fill();
+        }
+      }
+    }
+    function setWeather(kind) {
+      wx = ["rain", "snow"].includes(kind) ? kind : "none"; wxParts = null;
+      for (const b of document.querySelectorAll(".wx button")) b.setAttribute("aria-pressed", String(b.dataset.wx === wx));
+      try { localStorage.setItem(WXKEY, wx); } catch (_) { /* storage may be off */ }
+      cancelAnimationFrame(wxFrame);
+      wxDraw(performance.now());   // draws one frame; carries on only while it rains or snows
+    }
+    for (const b of document.querySelectorAll(".wx button")) b.addEventListener("click", () => setWeather(b.dataset.wx));
+    let wxSaved = "none"; try { wxSaved = localStorage.getItem(WXKEY); } catch (_) { /* ignore */ }
+    setWeather(wxSaved);
+    window.__wx = { get state() { return { wx, running: !!wxFrame, parts: wxParts && { drops: wxParts.drops?.length, splashes: wxParts.splashes?.length, flakes: wxParts.flakes?.length } }; } };
 
     // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
