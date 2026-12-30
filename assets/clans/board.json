@@ -84,24 +84,158 @@
   "man": 396
  },
  "black-dragon-fighter": {
-  "w": 152,
-  "h": 402,
-  "ax": 54,
-  "ay": 398,
-  "man": 394
+  "w": 153,
+  "h": 380,
+  "ax": 52,
+  "ay": 374,
+  "man": 367
  },
  "black-dragon-pikeman": {
-  "w": 119,
-  "h": 506,
-  "ax": 64,
-  "ay": 502,
-  "man": 445
+  "w": 135,
+  "h": 495,
+  "ax": 50,
+  "ay": 490,
+  "man": 371
  },
  "black-dragon-axeman": {
-  "w": 150,
-  "h": 398,
+  "w": 188,
+  "h": 391,
+  "ax": 54,
+  "ay": 386,
+  "man": 378
+ },
+ "black-dragon-bowman": {
+  "w": 178,
+  "h": 445,
   "ax": 62,
-  "ay": 394,
+  "ay": 440,
+  "man": 418
+ },
+ "black-dragon-coffinbearer": {
+  "w": 206,
+  "h": 461,
+  "ax": 94,
+  "ay": 456
+ },
+ "black-dragon-novice": {
+  "w": 160,
+  "h": 433,
+  "ax": 82,
+  "ay": 428,
+  "man": 422
+ },
+ "black-dragon-rider": {
+  "w": 209,
+  "h": 446,
+  "ax": 86,
+  "ay": 441
+ },
+ "frost-dragon-bowman": {
+  "w": 203,
+  "h": 408,
+  "ax": 72,
+  "ay": 403,
+  "man": 398
+ },
+ "frost-dragon-medic": {
+  "w": 176,
+  "h": 401,
+  "ax": 49,
+  "ay": 396,
+  "man": 390
+ },
+ "frost-dragon-novice": {
+  "w": 158,
+  "h": 409,
+  "ax": 62,
+  "ay": 404,
   "man": 393
+ },
+ "frost-dragon-rider": {
+  "w": 358,
+  "h": 500,
+  "ax": 142,
+  "ay": 494
+ },
+ "jade-dragon-bowman": {
+  "w": 217,
+  "h": 410,
+  "ax": 76,
+  "ay": 404,
+  "man": 394
+ },
+ "jade-dragon-medic": {
+  "w": 202,
+  "h": 409,
+  "ax": 80,
+  "ay": 404,
+  "man": 394
+ },
+ "jade-dragon-novice": {
+  "w": 158,
+  "h": 408,
+  "ax": 60,
+  "ay": 402,
+  "man": 374
+ },
+ "jade-dragon-rider": {
+  "w": 359,
+  "h": 505,
+  "ax": 150,
+  "ay": 500
+ },
+ "ly-dragon-bowman": {
+  "w": 185,
+  "h": 409,
+  "ax": 58,
+  "ay": 404,
+  "man": 391
+ },
+ "ly-dragon-medic": {
+  "w": 187,
+  "h": 408,
+  "ax": 85,
+  "ay": 403,
+  "man": 392
+ },
+ "ly-dragon-novice": {
+  "w": 172,
+  "h": 414,
+  "ax": 66,
+  "ay": 409,
+  "man": 385
+ },
+ "ly-dragon-rider": {
+  "w": 350,
+  "h": 505,
+  "ax": 142,
+  "ay": 500
+ },
+ "red-dragon-bowman": {
+  "w": 185,
+  "h": 394,
+  "ax": 70,
+  "ay": 390,
+  "man": 383
+ },
+ "red-dragon-medic": {
+  "w": 184,
+  "h": 394,
+  "ax": 73,
+  "ay": 388,
+  "man": 382
+ },
+ "red-dragon-novice": {
+  "w": 170,
+  "h": 384,
+  "ax": 90,
+  "ay": 379,
+  "man": 362
+ },
+ "red-dragon-rider": {
+  "w": 324,
+  "h": 504,
+  "ax": 128,
+  "ay": 498
  }
 }

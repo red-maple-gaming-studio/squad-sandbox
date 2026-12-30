@@ -102,7 +102,7 @@
 
   <script>
     // This page is the battle board (battle.js) filling the window, with its own settings: a choice of backgrounds, a grid drawn over
-    // them (they have none painted in), and the five clans' Fighter, Pikeman and Axeman as its units.
+    // them (they have none painted in), and the five clans' units as its own.
     window.BOARD_PAGE = {
       storageKey: "squad-sandbox:combat-field:board:v1", viewKey: "squad-sandbox:combat-field:view:v1",
       // one grid for every background, in the empty centre they all keep for the two squads (2048x1152 board
@@ -118,15 +118,16 @@
       grid: true,
       countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
       ownUnitsOnly: true,
-      // The five clans' Tier 1 units (units v2, front-right pictures v3): each is its front-right picture (3/4 view, facing
+      // The five clans' units (Fighter, Pikeman, Axeman: units v2, front-right pictures v3; the rest and all of Black Dragon:
+      // units-frontright-new-v1, with the feet point its README gives): each is its front-right picture (3/4 view, facing
       // right) at half size. The v3 pictures have no ground shadow painted in; the board draws its own. The red side shows it
       // mirrored, like the other boards. The other four directions are kept in assets/clans/sprites for later.
       lines: [
-        { name: "Red Dragon", units: [["red-dragon-fighter", "Fighter"], ["red-dragon-pikeman", "Pikeman"], ["red-dragon-axeman", "Axeman"]] },
-        { name: "Jade Dragon", units: [["jade-dragon-fighter", "Fighter"], ["jade-dragon-pikeman", "Pikeman"], ["jade-dragon-axeman", "Axeman"]] },
-        { name: "Ly Dragon", units: [["ly-dragon-fighter", "Fighter"], ["ly-dragon-pikeman", "Pikeman"], ["ly-dragon-axeman", "Axeman"]] },
-        { name: "Frost Dragon", units: [["frost-dragon-fighter", "Fighter"], ["frost-dragon-pikeman", "Pikeman"], ["frost-dragon-axeman", "Axeman"]] },
-        { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"], ["black-dragon-axeman", "Axeman"]] },
+        { name: "Red Dragon", units: [["red-dragon-fighter", "Fighter"], ["red-dragon-pikeman", "Pikeman"], ["red-dragon-axeman", "Axeman"], ["red-dragon-bowman", "Bowman"], ["red-dragon-novice", "Novice"], ["red-dragon-medic", "Medic"], ["red-dragon-rider", "Rider"]] },
+        { name: "Jade Dragon", units: [["jade-dragon-fighter", "Fighter"], ["jade-dragon-pikeman", "Pikeman"], ["jade-dragon-axeman", "Axeman"], ["jade-dragon-bowman", "Bowman"], ["jade-dragon-novice", "Novice"], ["jade-dragon-medic", "Medic"], ["jade-dragon-rider", "Rider"]] },
+        { name: "Ly Dragon", units: [["ly-dragon-fighter", "Fighter"], ["ly-dragon-pikeman", "Pikeman"], ["ly-dragon-axeman", "Axeman"], ["ly-dragon-bowman", "Bowman"], ["ly-dragon-novice", "Novice"], ["ly-dragon-medic", "Medic"], ["ly-dragon-rider", "Rider"]] },
+        { name: "Frost Dragon", units: [["frost-dragon-fighter", "Fighter"], ["frost-dragon-pikeman", "Pikeman"], ["frost-dragon-axeman", "Axeman"], ["frost-dragon-bowman", "Bowman"], ["frost-dragon-novice", "Novice"], ["frost-dragon-medic", "Medic"], ["frost-dragon-rider", "Rider"]] },
+        { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"], ["black-dragon-axeman", "Axeman"], ["black-dragon-bowman", "Bowman"], ["black-dragon-novice", "Dark Mage"], ["black-dragon-coffinbearer", "Coffin Bearer"], ["black-dragon-rider", "Rider"]] },
       ],
       anims: {
         "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 401, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/red-dragon-fighter.webp?v=3" } } },
@@ -141,13 +142,34 @@
         "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 402, ax: 50, ay: 398, ground: [15, 398, 85, 398], url: "assets/clans/frost-dragon-fighter.webp?v=3" } } },
         "frost-dragon-pikeman": { name: "Frost Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 122, h: 504, ax: 68, ay: 500, ground: [33, 500, 103, 500], url: "assets/clans/frost-dragon-pikeman.webp?v=3" } } },
         "frost-dragon-axeman": { name: "Frost Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/frost-dragon-axeman.webp?v=3" } } },
-        "black-dragon-fighter": { name: "Black Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 402, ax: 54, ay: 398, ground: [19, 398, 89, 398], url: "assets/clans/black-dragon-fighter.webp?v=3" } } },
-        "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 119, h: 506, ax: 64, ay: 502, ground: [29, 502, 99, 502], url: "assets/clans/black-dragon-pikeman.webp?v=3" } } },
-        "black-dragon-axeman": { name: "Black Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 398, ax: 62, ay: 394, ground: [27, 394, 97, 394], url: "assets/clans/black-dragon-axeman.webp?v=3" } } },
+        "red-dragon-bowman": { name: "Red Dragon Bowman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 185, h: 394, ax: 70, ay: 390, ground: [35, 390, 105, 390], url: "assets/clans/red-dragon-bowman.webp?v=4" } } },
+        "red-dragon-medic": { name: "Red Dragon Medic", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 184, h: 394, ax: 73, ay: 388, ground: [38, 388, 108, 388], url: "assets/clans/red-dragon-medic.webp?v=4" } } },
+        "red-dragon-novice": { name: "Red Dragon Novice", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 170, h: 384, ax: 90, ay: 379, ground: [55, 379, 125, 379], url: "assets/clans/red-dragon-novice.webp?v=4" } } },
+        "red-dragon-rider": { name: "Red Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 324, h: 504, ax: 128, ay: 498, ground: [18, 498, 238, 498], url: "assets/clans/red-dragon-rider.webp?v=4" } } },
+        "jade-dragon-bowman": { name: "Jade Dragon Bowman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 217, h: 410, ax: 76, ay: 404, ground: [41, 404, 111, 404], url: "assets/clans/jade-dragon-bowman.webp?v=4" } } },
+        "jade-dragon-medic": { name: "Jade Dragon Medic", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 202, h: 409, ax: 80, ay: 404, ground: [45, 404, 115, 404], url: "assets/clans/jade-dragon-medic.webp?v=4" } } },
+        "jade-dragon-novice": { name: "Jade Dragon Novice", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 158, h: 408, ax: 60, ay: 402, ground: [25, 402, 95, 402], url: "assets/clans/jade-dragon-novice.webp?v=4" } } },
+        "jade-dragon-rider": { name: "Jade Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 359, h: 505, ax: 150, ay: 500, ground: [40, 500, 260, 500], url: "assets/clans/jade-dragon-rider.webp?v=4" } } },
+        "ly-dragon-bowman": { name: "Ly Dragon Bowman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 185, h: 409, ax: 58, ay: 404, ground: [23, 404, 93, 404], url: "assets/clans/ly-dragon-bowman.webp?v=4" } } },
+        "ly-dragon-medic": { name: "Ly Dragon Medic", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 187, h: 408, ax: 85, ay: 403, ground: [50, 403, 120, 403], url: "assets/clans/ly-dragon-medic.webp?v=4" } } },
+        "ly-dragon-novice": { name: "Ly Dragon Novice", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 172, h: 414, ax: 66, ay: 409, ground: [31, 409, 101, 409], url: "assets/clans/ly-dragon-novice.webp?v=4" } } },
+        "ly-dragon-rider": { name: "Ly Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 350, h: 505, ax: 142, ay: 500, ground: [32, 500, 252, 500], url: "assets/clans/ly-dragon-rider.webp?v=4" } } },
+        "frost-dragon-bowman": { name: "Frost Dragon Bowman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 203, h: 408, ax: 72, ay: 403, ground: [37, 403, 107, 403], url: "assets/clans/frost-dragon-bowman.webp?v=4" } } },
+        "frost-dragon-medic": { name: "Frost Dragon Medic", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 176, h: 401, ax: 49, ay: 396, ground: [14, 396, 84, 396], url: "assets/clans/frost-dragon-medic.webp?v=4" } } },
+        "frost-dragon-novice": { name: "Frost Dragon Novice", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 158, h: 409, ax: 62, ay: 404, ground: [27, 404, 97, 404], url: "assets/clans/frost-dragon-novice.webp?v=4" } } },
+        "frost-dragon-rider": { name: "Frost Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 358, h: 500, ax: 142, ay: 494, ground: [32, 494, 252, 494], url: "assets/clans/frost-dragon-rider.webp?v=4" } } },
+        "black-dragon-axeman": { name: "Black Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 188, h: 391, ax: 54, ay: 386, ground: [19, 386, 89, 386], url: "assets/clans/black-dragon-axeman.webp?v=4" } } },
+        "black-dragon-bowman": { name: "Black Dragon Bowman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 178, h: 445, ax: 62, ay: 440, ground: [27, 440, 97, 440], url: "assets/clans/black-dragon-bowman.webp?v=4" } } },
+        "black-dragon-coffinbearer": { name: "Black Dragon Coffin Bearer", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 206, h: 461, ax: 94, ay: 456, ground: [59, 456, 129, 456], url: "assets/clans/black-dragon-coffinbearer.webp?v=4" } } },
+        "black-dragon-fighter": { name: "Black Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 153, h: 380, ax: 52, ay: 374, ground: [17, 374, 87, 374], url: "assets/clans/black-dragon-fighter.webp?v=4" } } },
+        "black-dragon-novice": { name: "Black Dragon Dark Mage", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 160, h: 433, ax: 82, ay: 428, ground: [47, 428, 117, 428], url: "assets/clans/black-dragon-novice.webp?v=4" } } },
+        "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 135, h: 495, ax: 50, ay: 490, ground: [15, 490, 85, 490], url: "assets/clans/black-dragon-pikeman.webp?v=4" } } },
+        "black-dragon-rider": { name: "Black Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 209, h: 446, ax: 86, ay: 441, ground: [16, 441, 156, 441], url: "assets/clans/black-dragon-rider.webp?v=4" } } },
       },
-      // Whole-picture scales: every man stands 197.5 board px tall, like the battle board's foot units; a pikeman
-      // 4% more, for his taller helmet or hat (his pictures are drawn larger than the others').
-      scales: { "red-dragon-fighter": 0.499, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.496, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "black-dragon-fighter": 0.501, "black-dragon-pikeman": 0.462, "black-dragon-axeman": 0.503 },
+      // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
+      // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
+      // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
+      scales: { "red-dragon-fighter": 0.499, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.496, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.503, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503 },
       sample: {
         blue: [["jade-dragon-pikeman", "red-dragon-pikeman", "red-dragon-fighter"], ["ly-dragon-pikeman", "jade-dragon-axeman", "ly-dragon-fighter"], ["", "red-dragon-axeman", "jade-dragon-fighter"]],
         red: [["frost-dragon-fighter", "frost-dragon-pikeman", "black-dragon-pikeman"], ["black-dragon-fighter", "frost-dragon-axeman", ""], ["black-dragon-axeman", "", ""]],

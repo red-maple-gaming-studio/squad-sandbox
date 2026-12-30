@@ -17,3 +17,10 @@ set (units-v2-lit-sprites-v3.zip): re-rendered on a key colour and keyed, with n
 directions are still v2, with the shadow painted in. The Clan Fields board uses `assets/clans/{clan}-dragon-{unit}.webp`:
 the v3 frontright picture at half size, cropped, otherwise as delivered (the board draws its own shadow).
 `assets/clans/board.json` holds each one's size, feet point and man height.
+
+Added from units-frontright-new-v1.zip (front-right only, keyed, no painted shadow, lossless WebP):
+- 16 new units: `{red,jade,ly,frost}_{bowman,novice,medic,rider}_frontright`. Riders are 768 x 1152, the rest 640 x 1152.
+- Black Dragon v2: `black_{fighter,pikeman,axeman,bowman,novice,coffinbearer,rider}_frontright` (novice is the Dark Mage, there is no
+  Medic). The black fighter, pikeman and axeman front-right pictures are replaced; their other 4 directions are still the
+  old v2 design and no longer match.
+- Feet points are the ones in that zip's README; `assets/clans/board.json` holds them for the half-size board pictures.
