@@ -81,6 +81,17 @@
       li.appendChild(b); list.appendChild(li);
     }
     show(current);
+    // Arrow keys step through the list: Right/Down to the next background, Left/Up to the one before, wrapping at
+    // the ends. The highlighted item is scrolled into view.
+    document.addEventListener("keydown", e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const i = FIELDS.findIndex(f => f.id === current);
+      show(FIELDS[(i + step + FIELDS.length) % FIELDS.length].id);
+      list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
+    });
   </script>
 </body>
 </html>
