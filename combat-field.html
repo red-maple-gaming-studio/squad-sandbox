@@ -130,7 +130,9 @@
         { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"], ["black-dragon-axeman", "Axeman"], ["black-dragon-bowman", "Bowman"], ["black-dragon-novice", "Dark Mage"], ["black-dragon-coffinbearer", "Coffin Bearer"], ["black-dragon-rider", "Rider"]] },
       ],
       anims: {
-        "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 152, h: 401, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/red-dragon-fighter.webp?v=3" } } },
+        // Red Dragon Fighter: idle v2 (he turns his head), red_fighter_idle_v2_frames-transparent.zip: 24 frames at 6 fps, a 4 s
+        // loop, saved at 0.65 size. Each one on the board starts at its own frame. His still picture stays in assets/clans.
+        "red-dragon-fighter": { name: "Red Dragon Fighter", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 207, h: 413, ax: 94, ay: 405, ground: [59, 405, 129, 405], dir: "assets/clans/anim/red-dragon-fighter/idle", ext: "webp" } } },
         "red-dragon-pikeman": { name: "Red Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 128, h: 509, ax: 68, ay: 506, ground: [33, 506, 103, 506], url: "assets/clans/red-dragon-pikeman.webp?v=3" } } },
         "red-dragon-axeman": { name: "Red Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/red-dragon-axeman.webp?v=3" } } },
         "jade-dragon-fighter": { name: "Jade Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 154, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/jade-dragon-fighter.webp?v=3" } } },
@@ -169,7 +171,7 @@
       // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
       // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
       // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
-      scales: { "red-dragon-fighter": 0.499, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.496, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.503, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503 },
+      scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.496, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.503, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503 },
       sample: {
         blue: [["jade-dragon-pikeman", "red-dragon-pikeman", "red-dragon-fighter"], ["ly-dragon-pikeman", "jade-dragon-axeman", "ly-dragon-fighter"], ["", "red-dragon-axeman", "jade-dragon-fighter"]],
         red: [["frost-dragon-fighter", "frost-dragon-pikeman", "black-dragon-pikeman"], ["black-dragon-fighter", "frost-dragon-axeman", ""], ["black-dragon-axeman", "", ""]],
@@ -334,20 +336,35 @@
           if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
           el("image", { ...base, opacity: Math.min(1, share * 1.6).toFixed(2), transform: `translate(${g.feetX} ${g.feetY}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-g.feetX} ${-g.feetY})${flip ? ` translate(${2 * g.feetX} 0) scale(-1 1)` : ""}` }, gn);
         }
-        // then the unit itself, from the cache when it has stood on this tile of this map before
-        const tag = `${night.id}|${src}|${where}`, done = nightDone.get(tag);
-        if (done) { img.setAttribute("href", done); continue; }
-        const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
-        const paint = () => {
-          if (!night || tag !== `${night.id}|${src}|${where}`) return;
-          if (!nightDone.has(tag)) nightDone.set(tag, relitPicture(pic, where, g.feetX, g.feetY - H * 0.4, row, flip));
-          if (spriteEls[where] === img) img.setAttribute("href", nightDone.get(tag));
-        };
-        if (pic.complete && pic.naturalWidth) paint(); else pic.addEventListener("load", paint, { once: true });
+        relightOne(img, where, src);
       }
+    }
+    // the unit itself, from the cache when this picture has stood on this tile of this map before
+    function relightOne(img, where, src) {
+      const g = GEOM[where], H = Number(img.getAttribute("height")), row = Number(where.split(":")[1][0]), flip = where.startsWith("red");
+      const id = night.id, tag = `${id}|${src}|${where}`, done = nightDone.get(tag);
+      img.dataset.lit = src;
+      if (done) { img.setAttribute("href", done); return; }
+      const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
+      const paint = () => {
+        if (!night || night.id !== id) return;
+        if (!nightDone.has(tag)) nightDone.set(tag, relitPicture(pic, where, g.feetX, g.feetY - H * 0.4, row, flip));
+        if (spriteEls[where] === img && img.dataset.lit === src) img.setAttribute("href", nightDone.get(tag));   // not when a later frame has taken over
+      };
+      if (pic.complete && pic.naturalWidth) paint(); else pic.addEventListener("load", paint, { once: true });
     }
     // battle.js draws the units again after every change: relight them each time, before the browser paints
     new MutationObserver(relightAll).observe(document.getElementById("g-sprites"), { childList: true });
+    // a unit with a moving idle gets a new picture every frame: relight each one as battle.js puts it in
+    new MutationObserver(changes => {
+      if (!night) return;
+      for (const { target: img } of changes) {
+        const src = img.getAttribute("href");
+        if (!src || src.startsWith("data:")) continue;
+        const where = Object.keys(spriteEls).find(w => spriteEls[w] === img);
+        if (where) relightOne(img, where, src);
+      }
+    }).observe(document.getElementById("g-sprites"), { attributes: true, attributeFilter: ["href"], subtree: true });
     var nightStarted = true;
     nightFor(current);
 
