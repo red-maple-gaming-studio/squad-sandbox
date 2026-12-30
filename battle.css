@@ -155,3 +155,4 @@ body.dark-map #g-shadows { display: none; }
 .wx button:hover { color: #fff; }
 .wx button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; position: relative; }
 @media (max-height: 500px) and (orientation: landscape) { .wx { margin-bottom: 8px; } .wx button { padding: 3px 0; font-size: 10px; } }
+#g-splash { pointer-events: none; }

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=20">
+  <link rel="stylesheet" href="battle.css?v=21">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -72,6 +72,7 @@
               <feGaussianBlur stdDeviation="3"/>
             </filter>
           </defs>
+          <g id="g-splash"></g>
           <g id="g-night"></g>
           <g id="g-shadows"></g>
           <g id="g-sprites"></g>
@@ -313,7 +314,8 @@
     var nightStarted = true;
     nightFor(current);
 
-    // ---------- weather: rain or snow drawn live on a canvas over the field and its units, under the panels ----------
+    // ---------- weather: rain or snow drawn live, in two layers: what falls (streaks, flakes) on a canvas over the
+    // field and its units, under the panels; what lies on the ground (splash rings) in the board, under the units ----------
     // Sizes are given for a 1280x720 field and scale with the field's height; counts scale with its area. Everything
     // repeats every 8 s (CYCLE), wind included: a steady breeze with one gust at 58% of the cycle, which leans the
     // rain and carries both rain and snow sideways. No loop runs while the weather is None.
@@ -325,12 +327,16 @@
     const DRIFT = (() => { const a = [0]; for (let i = 1; i <= 512; i++) a.push(a[i - 1] + 0.08 + gustAt((i - 0.5) / 512)); return a.map(v => v / a[512]); })();
     const driftAt = c => { const u = c % 1, i = u * 512, k = Math.floor(i); return Math.floor(c) + DRIFT[k] + (DRIFT[Math.min(512, k + 1)] - DRIFT[k]) * (i - k); };
     const rnd = (a, b) => a + Math.random() * (b - a);
+    const wxSplash = document.getElementById("g-splash");
     function wxBuild() {
+      wxSplash.innerHTML = "";
       const W = wxCanvas.width, H = wxCanvas.height, s = H / 720, n = W * H / (1280 * 720 * s * s);
       wxParts = { W, H, s, span: W + 400 * s };
       if (wx === "rain") {
         wxParts.drops = Array.from({ length: Math.round(400 * n) }, () => ({ x: Math.random(), y: Math.random(), falls: 5 + Math.floor(Math.random() * 3), len: rnd(14, 24) * s, a: rnd(0.4, 0.75) }));
-        wxParts.splashes = Array.from({ length: Math.round(120 * n) }, () => ({ x: Math.random() * W, y: H * rnd(0.25, 1), ph: Math.random() }));
+        // the splash rings lie on the ground: they are drawn in the board itself (#g-splash, board px), over the map
+        // and the tiles and under the units and their shadows, so a unit standing in front of one hides it
+        wxParts.splashes = Array.from({ length: 120 }, () => ({ ph: Math.random(), ring: el("ellipse", { cx: (Math.random() * 2048).toFixed(1), cy: rnd(288, 1152).toFixed(1), fill: "none", stroke: "rgb(225,233,242)", "stroke-width": 1.8, opacity: 0 }, wxSplash) }));
       } else if (wx === "snow") {
         wxParts.flakes = Array.from({ length: Math.round(260 * n) }, () => {
           const q = Math.random(), rad = q < 0.35 ? 1 : q < 0.7 ? 1.4 : q < 0.9 ? 1.8 : 2.4;
@@ -358,10 +364,12 @@
           wxCtx.strokeStyle = `rgba(225,233,242,${d.a})`; wxCtx.beginPath(); wxCtx.moveTo(x, y); wxCtx.lineTo(x - lean * d.len, y - d.len); wxCtx.stroke();
         }
         for (const sp of P.splashes) {
-          const q = ((now / 2700 + sp.ph) % 1) / 0.3;
-          if (q >= 1) continue;
-          const rad = (1.5 + 9 * q) * s;
-          wxCtx.strokeStyle = `rgba(225,233,242,${(0.7 * (1 - q)).toFixed(3)})`; wxCtx.beginPath(); wxCtx.ellipse(sp.x, sp.y, rad, rad * 0.35, 0, 0, 6.2832); wxCtx.stroke();
+          const q = ((now / 2700 + sp.ph) % 1) / 0.3, on = q < 1;
+          if (!on && !sp.on) continue;
+          sp.on = on;
+          const rad = (1.5 + 9 * q) * 1.6;   // the 1280-wide sizes in board px (2048 wide)
+          sp.ring.setAttribute("opacity", on ? (0.7 * (1 - q)).toFixed(3) : 0);
+          if (on) { sp.ring.setAttribute("rx", rad.toFixed(2)); sp.ring.setAttribute("ry", (rad * 0.35).toFixed(2)); }
         }
       } else {
         for (const f of P.flakes) {
@@ -378,6 +386,7 @@
       for (const b of document.querySelectorAll(".wx button")) b.setAttribute("aria-pressed", String(b.dataset.wx === wx));
       try { localStorage.setItem(WXKEY, wx); } catch (_) { /* storage may be off */ }
       cancelAnimationFrame(wxFrame);
+      wxSplash.innerHTML = "";
       wxDraw(performance.now());   // draws one frame; carries on only while it rains or snows
     }
     for (const b of document.querySelectorAll(".wx button")) b.addEventListener("click", () => setWeather(b.dataset.wx));
