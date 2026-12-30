@@ -28,6 +28,7 @@
       <a href="combat-field.html"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
     </nav>
     <button type="button" id="btn-play" class="play-btn" disabled title="Place the Swordsman on the board first">▶ Play</button>
+    <button type="button" id="btn-skill" class="play-btn" disabled title="The Monk's Giant Palm on the enemy squad (or double-click the Monk)">✋ Boss skill</button>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
       <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines and the blue and red tiles">Grid: On</button>
@@ -96,7 +97,7 @@
       depth: [0.867, 1.108],   // units grow with the grid: its tiles are 28% wider at the front row's feet than at the back row's
       grid: true,   // the courtyard has no grid painted in it
       ownUnitsOnly: true,   // none of the battle board's units here
-      playHint: "Place the Swordsman on the board first",
+      playHint: "Place the Swordsman or the Monk on the board first",
       lines: [
         { name: "Song units", units: [["song-fighter", "Fighter"], ["song-pikeman", "Pikeman"], ["song-militia", "Militia"], ["song-bowman", "Bowman"], ["song-medic", "Medic"], ["song-novice", "Novice"], ["song-rider", "Rider"]] },
         { name: "Sword qi", units: [["song-swordsman", "Swordsman"]] },
@@ -120,7 +121,19 @@
         // The boss Monk: a big unit (size 2: he fills 2x2 tiles and stands on their middle point). Idle from
         // monk-boss-idle-flow-v1.zip: the 60 raw frames (281x349) at 12 fps, a 5 s loop, as delivered. They are small
         // for his size on the board, so he shows softer than the other units.
-        "song-monk-boss": { name: "Monk (boss)", idleOnly: true, size: 2, clips: { idle: { frames: 60, fps: 12, w: 281, h: 349, ax: 140, ay: 341, ground: [40, 341, 235, 330], dir: "assets/song/boss/monk/idle", ext: "webp", ver: "?v=1", randomStart: true } } },
+        // His skill, Giant Palm (monk-boss-skill-v2.zip): `cast` plays once (60 frames, 12 fps; he is drawn smaller in
+        // these frames, so they are shown 1.22 times larger than his idle), then he idles again. `fx` is the giant
+        // palm (palm v5): to swap it for a newer one, put its frames in a folder (00, 01, ...) and change dir, frames,
+        // w, h and at (the point where the palm hits, in its pictures). start = the cast frame it begins on, hit =
+        // the palm frame that hits, size = its width as a share of the board's.
+        "song-monk-boss": {
+          name: "Monk (boss)", size: 2,
+          skill: { clip: "cast", fx: { dir: "assets/song/boss/monk/palm-v5", ext: "webp", ver: "?v=1", frames: 60, fps: 12, w: 796, h: 491, at: [395, 390], start: 37, hit: 26, size: 0.8, opacity: 0.8 } },
+          clips: {
+            idle: { frames: 60, fps: 12, w: 281, h: 349, ax: 140, ay: 341, ground: [40, 341, 235, 330], dir: "assets/song/boss/monk/idle", ext: "webp", ver: "?v=1", randomStart: true },
+            cast: { frames: 60, fps: 12, w: 656, h: 369, ax: 315, ay: 349, k: 1.476, ground: [215, 349, 415, 345], dir: "assets/song/boss/monk/cast", ext: "webp", ver: "?v=1" },
+          },
+        },
         // Idle loops cut from the idle videos (assets/song/idle/idle.json has how each was measured).
       "song-fighter": { name: "Song Fighter", idleOnly: true, redden: true, clips: { idle: { frames: 118, fps: 24, w: 175, h: 321, ax: 99, ay: 318, ground: [49, 317, 148, 317], dir: "assets/song/idle/fighter", ext: "webp", pad: 3, ver: "?v=1", randomStart: true } } },
       "song-pikeman": { name: "Song Pikeman", idleOnly: true, redden: true, clips: { idle: { frames: 118, fps: 24, w: 124, h: 323, ax: 54, ay: 319, ground: [15, 318, 93, 318], dir: "assets/song/idle/pikeman", ext: "webp", pad: 3, ver: "?v=1", randomStart: true } } },
@@ -141,6 +154,6 @@
       },
     };
   </script>
-  <script src="battle.js?v=39"></script>
+  <script src="battle.js?v=40"></script>
 </body>
 </html>

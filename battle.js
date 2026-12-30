@@ -209,6 +209,7 @@ function pumpRed() {
 }
 // Units with an attack take part in Play; an idle-only unit just keeps idling.
 const canPlay = id => isAnim(id) && !ANIMS[id].idleOnly;
+const fxUrl = (f, i) => `${f.dir}/${String(i).padStart(2, "0")}.${f.ext}${f.ver || ""}`;
 // A big unit (`size: 2` in its ANIMS entry, a boss) fills a block of 2x2 tiles. The board keeps it under the block's
 // back-left tile; it stands with its feet on the block's middle point, and nothing else stands on its four tiles.
 // It never swaps: what is put on its tiles takes its place, and what stood where it is put goes.
@@ -501,6 +502,7 @@ function updatePlayButton() {
   if (!btn) return;
   const onBoard = SIDES.some(side => Object.values(board[side]).some(canPlay));
   btn.disabled = !onBoard || !!play;
+  if ($("btn-skill")) $("btn-skill").disabled = !!play || !SIDES.some(side => Object.values(board[side]).some(id => canPlay(id) && ANIMS[id].skill));
   btn.title = onBoard ? "Play the animated units' attack" : PAGE.playHint || "Place a New Fighter on the board first";
 }
 
@@ -513,24 +515,36 @@ function flashHint(text) {
   hintTimer = setTimeout(() => { if (!armed) hint.hidden = true; }, 3000);
 }
 
-function startPlay() {
+// `only(id, side, key)`: which units take part (all that can, when left out).
+function startPlay(only) {
   if (play) return;
   if (armed) setArmed(armed);
   const actors = [];
   let missing = 0;
   for (const side of SIDES) for (const k of KEYS) {
     const id = board[side][k];
-    if (!canPlay(id)) continue;
+    if (!canPlay(id) || (typeof only === "function" && !only(id, side, k))) continue;
     const A = ANIMS[id];
     const img = spriteEls[`${side}:${k}`];
-    const target = enemyInFront(side, Number(k[0]));
-    if (!img || !target) { missing++; continue; }
-    const g = geomOf(side, k), tg = geomOf(target.side, target.key);
+    const target = A.skill ? null : enemyInFront(side, Number(k[0]));   // a skill falls on the whole enemy squad
+    if (!img || (!target && !A.skill)) { missing++; continue; }
+    const g = geomOf(side, k), tg = target && geomOf(target.side, target.key);
     const dir = side === "blue" ? 1 : -1;  // blue faces right, red faces left (mirrored)
     const face = side === "red";           // flip when facing left
     const home = g.feetX;
-    const a = { img, side, id, feetY: g.feetY, target: spriteEls[`${target.side}:${target.key}`] };
-    if (A.ranged) {
+    const a = { img, side, id, feetY: g.feetY, target: target && spriteEls[`${target.side}:${target.key}`] };
+    if (A.skill) {
+      // A skill: its clip plays once where the unit stands, then the unit idles again. Its effect (`fx`: a folder of
+      // frames, see the page's settings) starts at clip frame `start`, drawn over the units with the point `at` of
+      // its pictures on the middle of the enemy squad, `size` (a share of the board's width) wide, mirrored for
+      // the red side like the unit. Every enemy unit is hit when effect frame `hit` shows.
+      const c = A.clips[A.skill.clip], F = A.skill.fx, foe = side === "blue" ? "red" : "blue", mid = GEOM[`${foe}:1-1`];
+      a.steps = [{ clip: A.skill.clip, seq: [...Array(c.frames).keys()], fps: c.fps, x0: home, x1: home, flip: face }, { clip: "idle", dur: 0.05, x0: home, x1: home, flip: face }];
+      const t0 = F.start / c.fps;
+      a.fx = { ...F, t0, t1: t0 + F.frames / F.fps, x: mid.cx, y: mid.cy, k: F.size * IMG_W / F.w, flip: face };
+      a.targets = KEYS.filter(t => board[foe][t]).map(t => spriteEls[`${foe}:${t}`]);
+      a.hitTimes = [t0 + F.hit / F.fps];
+    } else if (A.ranged) {
       const c = A.clips.attack, k2 = (c.k || scaleOf(side, id)) * depth(g.feetY);
       const from = [home + dir * (A.bolt[0] - c.ax) * k2, g.feetY + (A.bolt[1] - c.ay) * k2];
       const to = [tg.feetX - dir * 18, tg.feetY - 105 * depth(tg.feetY)];   // the target's chest
@@ -602,9 +616,10 @@ function startPlay() {
     }
     for (const st of a.steps) if (st.seq && st.dur === undefined) st.dur = st.seq.length / st.fps;
     a.total = a.steps.reduce((sum, st) => sum + st.dur, 0);
+    if (a.fx) a.total = Math.max(a.total, a.fx.t1);   // the unit idles until its effect is over
     actors.push(a);
     // draw the actor over the other units of its row, under the rows in front of it
-    const gs = $("g-sprites"), row = Number(k[0]);
+    const gs = $("g-sprites"), row = Number(img.dataset.row);
     const after = [...gs.children].find(n => Number(n.dataset.row) > row);
     gs.insertBefore(img, after || null);
     if (A.fade) {
@@ -620,7 +635,7 @@ function startPlay() {
   // Every hit plays its own reaction on its target. A unit's hits queue up: one that lands while a reaction is still
   // playing (or right on top of another) waits and plays straight after it, HIT_GAP apart, so each one shows.
   const landed = new Map();
-  for (const a of actors) if (a.target) landed.set(a.target, [...(landed.get(a.target) || []), ...(a.hitTimes || [a.hitWindow[0]])]);
+  for (const a of actors) for (const tg of a.targets || (a.target ? [a.target] : [])) landed.set(tg, [...(landed.get(tg) || []), ...(a.hitTimes || [a.hitWindow[0]])]);
   const hits = [...landed].map(([target, times]) => {
     let free = 0;
     return { target, windows: times.sort((x, y) => x - y).map(t => { const s = Math.max(t, free); free = s + HIT_FLASH + HIT_GAP; return [s, s + HIT_FLASH]; }) };
@@ -647,8 +662,21 @@ function playFrame(a, t) {
     if (f > 0) setFrame(a.ghost, a.side, a.id, st.from.clip, st.from.i, x, a.feetY, st.flip);
     a.ghost.setAttribute("opacity", f.toFixed(3));
   }
+  if (a.fx) drawFx(a, T);
   if (a.bolt) drawBolt(a, T);
   if (a.qi) drawQi(a, T);
+}
+
+// A skill's effect: one picture over the units, its frames shown by the clock.
+function drawFx(a, t) {
+  const f = a.fx, on = t >= f.t0 && t < f.t1;
+  if (!on) { if (f.el) { f.el.remove(); f.el = null; } return; }
+  if (!f.el) {
+    f.el = el("image", { class: "skill-fx", opacity: f.opacity ?? 1, "pointer-events": "none", x: f.x - f.at[0] * f.k, y: f.y - f.at[1] * f.k, width: f.w * f.k, height: f.h * f.k }, $("g-fx"));
+    if (f.flip) f.el.setAttribute("transform", `translate(${2 * f.x} 0) scale(-1 1)`);
+  }
+  const i = Math.min(f.frames - 1, Math.floor((t - f.t0) * f.fps)), url = fxUrl(f, i);
+  if (f.el.getAttribute("href") !== url) f.el.setAttribute("href", url);
 }
 
 // Sword qi carried on past the swordsman's picture: an ink-black crescent with a gold glow (battle.css), bulging the
@@ -757,6 +785,10 @@ function tick(now) {
 function preloadFrames() {
   for (const id of Object.keys(ANIMS).filter(unitDef)) for (const [clip, c] of Object.entries(ANIMS[id].clips)) {   // this page's units only
     for (let i = 0; i < c.frames; i++) { const im = new Image(); im.src = frameUrl(id, clip, i); }
+  }
+  for (const id of Object.keys(ANIMS).filter(unitDef)) if (ANIMS[id].skill) {
+    const f = ANIMS[id].skill.fx;
+    for (let i = 0; i < f.frames; i++) { const im = new Image(); im.src = fxUrl(f, i); }
   }
 }
 
@@ -1070,7 +1102,13 @@ function wire() {
   $("btn-zoom-in").addEventListener("click", () => zoomCentre(ZOOM_STEP));
   $("btn-zoom-out").addEventListener("click", () => zoomCentre(1 / ZOOM_STEP));
   $("btn-zoom-reset").addEventListener("click", () => { view.z = 1; view.cx = IMG_W / 2; view.cy = IMG_H / 2; applyView(); });
-  if ($("btn-play")) $("btn-play").addEventListener("click", startPlay);   // a page with nothing to play has no Play button
+  if ($("btn-play")) $("btn-play").addEventListener("click", () => startPlay());
+  // a unit with a skill: the page's Skill button plays every such unit's skill alone, and so does a double click on one
+  if ($("btn-skill")) $("btn-skill").addEventListener("click", () => startPlay(id => !!ANIMS[id].skill));
+  $("arena").addEventListener("dblclick", e => {
+    const p = e.target.closest(".cell"), h = p && holder(p.dataset.side, p.dataset.key);
+    if (h && canPlay(board[p.dataset.side][h]) && ANIMS[board[p.dataset.side][h]].skill) startPlay((id, side, k) => side === p.dataset.side && k === h);
+  });   // a page with nothing to play has no Play button
   if ($("btn-units")) $("btn-units").addEventListener("click", () => { view.units = !view.units; applyView(); });
   if ($("btn-grid")) $("btn-grid").addEventListener("click", () => { view.grid = !view.grid; applyView(); });
   $("btn-tint").addEventListener("click", () => { view.tint = !view.tint; applyView(); });
