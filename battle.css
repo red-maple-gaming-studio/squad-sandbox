@@ -95,7 +95,10 @@ body.field { --bar: 64px; --list: 232px; margin: 0; height: 100vh; height: 100dv
 .field .unit-card { padding-left: 3px; padding-right: 3px; }
 .field .unit-card .name { font-size: 12px; overflow-wrap: break-word; }
 .field .units-panel { pointer-events: auto; max-height: 100%; height: auto; overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); }
-body.no-units .side, body.no-fields .cf-panel { display: none; }
+body.no-units .side { display: none; }
+/* Backgrounds: Off hides the list but leaves the Weather control showing */
+body.no-fields .cf-list, body.no-fields .cf-bg-title { display: none; }
+body.no-fields .wx { margin-bottom: 0; }
 /* top bar: the three fields as one toggle group (the current one lit), then the same buttons on each */
 .seg { display: inline-flex; background: var(--cell); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .seg a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
