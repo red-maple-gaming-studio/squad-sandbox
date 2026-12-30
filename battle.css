@@ -70,3 +70,63 @@ body.no-grid #g-grid { display: none; }
    The highlights while dragging or placing a unit still show. */
 body.no-grid .cell.occ-blue, body.no-grid .cell.occ-red { fill: transparent; stroke: none; }
 body.no-grid #g-counts { display: none; }
+
+/* ---------- the three combat fields (Meadow Battle, Song Courtyard, Clan Fields): one layout ----------
+   body.field: the top bar is fixed, the field takes about 90% of the window under it, centred, with a small margin
+   round it, and the panels float at the window's edges. No page scrolling. --bar = the top bar's height.
+   The Clan Fields picture covers that box (cropped at the sides or the top, never stretched) and its panels lie
+   over the picture's edges; its grid is in the middle. body.fit-whole (the other two, whose grids reach the
+   picture's edges): the whole 16:9 picture is shown inside the box, and the box starts right of the unit list
+   while that is shown, so the list never covers a tile. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.field { --bar: 64px; --list: 232px; margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+.field .topbar { position: fixed; left: 0; right: 0; top: 0; z-index: 30; gap: 10px; }
+.field .layout { display: block; padding: 0; margin: 0; max-width: none; height: 100%; }
+.field .stage { position: fixed; left: 5vw; right: 5vw; top: calc(var(--bar) + (100dvh - var(--bar)) * .05); bottom: calc((100dvh - var(--bar)) * .05); display: flex; align-items: center; justify-content: center; container-type: size; }
+.field .arena-wrap { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
+.field #arena { width: 100%; height: 100%; max-height: none; }
+.field.fit-whole .stage { left: calc(var(--list) + 24px + 2.5vw); right: 2.5vw; }
+.field.fit-whole.no-units .stage { left: 5vw; right: 5vw; }
+.field.fit-whole .arena-wrap { width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; }
+.field .battle-note { display: none; }
+.field .side, .cf-panel { position: fixed; top: calc(var(--bar) + 12px); z-index: 20; }
+.field .side { left: 12px; width: var(--list); bottom: 12px; pointer-events: none; }
+.field .unit-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field .unit-card { padding-left: 3px; padding-right: 3px; }
+.field .unit-card .name { font-size: 12px; overflow-wrap: break-word; }
+.field .units-panel { pointer-events: auto; max-height: 100%; height: auto; overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); }
+body.no-units .side, body.no-fields .cf-panel { display: none; }
+/* top bar: the three fields as one toggle group (the current one lit), then the same buttons on each */
+.seg { display: inline-flex; background: var(--cell); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.seg a:hover { color: #fff; }
+.seg a[aria-current="page"] { background: var(--blue); color: #fff; }
+.seg-icon { font-size: 15px; line-height: 1; }
+.field .actions { gap: 6px; }
+.field .actions button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
+.field .actions button[aria-pressed="false"] { color: var(--muted); }
+.field .zoom-group button { min-width: 32px; }
+.field #btn-zoom-reset { min-width: 54px; }
+.field .page-link { white-space: nowrap; font-size: 13px; padding: 6px 12px; }
+@media (max-width: 1420px) and (min-height: 501px) { .field .topbar { overflow-x: auto; } }
+/* Clan Fields: the list of backgrounds, floating on the right */
+.cf-panel { right: 12px; width: 200px; max-height: calc(100% - var(--bar) - 24px); overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 13px Inter, sans-serif; text-align: left; cursor: pointer; }
+.cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
+.cf-item:hover { border-color: var(--muted); color: #fff; }
+.cf-item[aria-pressed="true"] { border-color: #3b82f6; color: #fff; background: rgba(59, 130, 246, .14); }
+@media (max-height: 500px) and (orientation: landscape) {
+  body.field { --bar: 40px; --list: 170px; }
+  .field .side, .cf-panel { top: 46px; }
+  .field .side { left: 6px; bottom: 6px; order: 0; }
+  .field .stage { order: 0; }
+  .field.fit-whole .stage { left: calc(var(--list) + 12px + 1vw); right: 1vw; }
+  .field .unit-list { gap: 4px; }
+  .field .unit-card .name { font-size: 10px; }
+  .cf-panel { right: 6px; width: 116px; max-height: calc(100% - 52px); padding: 6px; }
+  .cf-item { font-size: 10px; padding: 3px 3px 4px; }
+  .seg a { padding: 3px 8px; font-size: 11px; gap: 4px; } .seg-icon { font-size: 12px; }
+  .field .page-link { padding: 3px 8px; font-size: 11px; }
+  .field .topbar { gap: 6px; }
+}

@@ -3,49 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Combat field · Squad Sandbox</title>
+  <title>Clan Fields · Squad Sandbox</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=15">
-  <style>
-    /* The field takes about 90% of the window under the top bar, centred, with a small margin round it (the 16:9
-       picture covers it, cropped at the sides or top and bottom, never stretched); the two panels float over its
-       edges. No page scrolling. --bar = the top bar's height. */
-    body.cf { --bar: 64px; margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
-    .cf .topbar { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter: blur(6px); }
-    .cf .layout { display: block; padding: 0; margin: 0; max-width: none; height: 100%; }
-    .cf .stage { position: fixed; left: 5vw; right: 5vw; top: calc(var(--bar) + (100dvh - var(--bar)) * .05); bottom: calc((100dvh - var(--bar)) * .05); display: block; }
-    .cf .arena-wrap { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
-    .cf #arena { width: 100%; height: 100%; max-height: none; }
-    .cf .battle-note { display: none; }
-    .cf .side, .cf-panel { position: fixed; top: 76px; z-index: 20; }
-    .cf .side { left: 12px; width: 232px; bottom: 12px; pointer-events: none; }
-    .cf .units-panel { pointer-events: auto; max-height: 100%; height: auto; overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); }
-    .cf-panel { right: 12px; width: 200px; max-height: calc(100% - 88px); overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-    body.no-units .side, body.no-fields .cf-panel { display: none; }
-    .cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-    .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 13px Inter, sans-serif; text-align: left; cursor: pointer; }
-    .cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
-    .cf-item:hover { border-color: var(--muted); color: #fff; }
-    .cf-item[aria-pressed="true"] { border-color: #3b82f6; color: #fff; background: rgba(59, 130, 246, .14); }
-    .cf .actions button[aria-pressed="false"] { color: var(--muted); }
-    .cf .topbar { gap: 10px; } .cf .actions { gap: 6px; } .cf .actions button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
-    .cf .zoom-group button { min-width: 32px; } .cf #btn-zoom-reset { min-width: 54px; }
-    .cf .page-link { white-space: nowrap; }
-    @media (max-width: 1420px) and (min-height: 501px) { .cf .topbar { overflow-x: auto; } }
-    @media (max-height: 500px) and (orientation: landscape) {
-      body.cf { --bar: 40px; }
-      .cf .side, .cf-panel { top: 46px; }
-      .cf .side { left: 6px; width: 150px; bottom: 6px; }
-      .cf-panel { right: 6px; width: 116px; max-height: calc(100% - 52px); padding: 6px; }
-      .cf .unit-list { grid-template-columns: 1fr 1fr; gap: 4px; }
-      .cf-item { font-size: 10px; padding: 3px 3px 4px; }
-    }
-  </style>
+  <link rel="stylesheet" href="battle.css?v=16">
 </head>
-<body class="battle cf">
+<body class="battle field cf">
   <div id="rotate" role="alert">
     <div class="rotate-box">
       <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 44a26 26 0 0 0 24 16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 55l6 5-6 4" fill="none" stroke="currentColor" stroke-width="3"/></svg>
@@ -55,10 +20,13 @@
   </div>
 
   <header class="topbar">
-    <h1 class="logo">COMBAT FIELD</h1>
+    <h1 class="sr-only">Clan Fields</h1>
     <a class="page-link" href="index.html">← Squad Sandbox</a>
-    <a class="page-link" href="battle.html">Battle board →</a>
-    <a class="page-link" href="sword-qi.html">Song board →</a>
+    <nav class="seg" aria-label="Combat fields">
+      <a href="battle.html"><span class="seg-icon" aria-hidden="true">⚔️</span>Meadow Battle</a>
+      <a href="sword-qi.html"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
+      <a href="combat-field.html" aria-current="page"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
+    </nav>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
@@ -157,7 +125,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=35"></script>
+  <script src="battle.js?v=36"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked
@@ -207,17 +175,7 @@
       if (!document.body.classList.contains("no-fields")) list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
     });
 
-    // ---------- unit list on or off (remembered); the board takes the freed room ----------
-    const SHOWKEY = "squad-sandbox:combat-field:unit-list:v1", btnUnits = document.getElementById("btn-units");
-    function showList(on) {
-      document.body.classList.toggle("no-units", !on);
-      btnUnits.textContent = "Unit list: " + (on ? "On" : "Off"); btnUnits.setAttribute("aria-pressed", String(on));
-      try { localStorage.setItem(SHOWKEY, on ? "1" : "0"); } catch (_) { /* storage may be off */ }
-    }
-    btnUnits.addEventListener("click", () => showList(document.body.classList.contains("no-units")));
-    let listOn = true; try { listOn = localStorage.getItem(SHOWKEY) !== "0"; } catch (_) { /* ignore */ }
-    showList(listOn);
-    // the same for the background list (the arrow keys still step through the backgrounds while it is hidden)
+    // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
     function showFields(on) {
       document.body.classList.toggle("no-fields", !on);

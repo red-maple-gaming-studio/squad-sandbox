@@ -884,7 +884,7 @@ let pan = null;              // a pan in progress
 const touches = new Map();  // pointers down on the empty board, for pinch
 
 function loadView() {
-  const v = { tint: true, grid: true, z: 1, cx: IMG_W / 2, cy: IMG_H / 2 };
+  const v = { tint: true, grid: true, units: true, z: 1, cx: IMG_W / 2, cy: IMG_H / 2 };
   try { Object.assign(v, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}); } catch (_) { /* ignore */ }
   return v;
 }
@@ -904,6 +904,11 @@ function applyView() {
   document.body.classList.toggle("no-tint", !view.tint);
   $("btn-tint").textContent = `Tile colour: ${view.tint ? "On" : "Off"}`;
   $("btn-tint").setAttribute("aria-pressed", String(view.tint));
+  if ($("btn-units")) {   // the unit list on or off; the field takes the freed room
+    document.body.classList.toggle("no-units", !view.units);
+    $("btn-units").textContent = `Unit list: ${view.units ? "On" : "Off"}`;
+    $("btn-units").setAttribute("aria-pressed", String(view.units));
+  }
   if ($("btn-grid")) {
     document.body.classList.toggle("no-grid", !view.grid);
     $("btn-grid").textContent = `Grid: ${view.grid ? "On" : "Off"}`;
@@ -1014,6 +1019,7 @@ function wire() {
   $("btn-zoom-out").addEventListener("click", () => zoomCentre(1 / ZOOM_STEP));
   $("btn-zoom-reset").addEventListener("click", () => { view.z = 1; view.cx = IMG_W / 2; view.cy = IMG_H / 2; applyView(); });
   if ($("btn-play")) $("btn-play").addEventListener("click", startPlay);   // a page with nothing to play has no Play button
+  if ($("btn-units")) $("btn-units").addEventListener("click", () => { view.units = !view.units; applyView(); });
   if ($("btn-grid")) $("btn-grid").addEventListener("click", () => { view.grid = !view.grid; applyView(); });
   $("btn-tint").addEventListener("click", () => { view.tint = !view.tint; applyView(); });
   $("btn-sample").addEventListener("click", () => {

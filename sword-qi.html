@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Song board · Squad Sandbox</title>
+  <title>Song Courtyard · Squad Sandbox</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=15">
+  <link rel="stylesheet" href="battle.css?v=16">
 </head>
-<body class="battle">
+<body class="battle field fit-whole">
   <div id="rotate" role="alert">
     <div class="rotate-box">
       <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 44a26 26 0 0 0 24 16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 55l6 5-6 4" fill="none" stroke="currentColor" stroke-width="3"/></svg>
@@ -20,12 +20,17 @@
   </div>
 
   <header class="topbar">
-    <h1 class="logo">SONG BOARD</h1>
+    <h1 class="sr-only">Song Courtyard</h1>
     <a class="page-link" href="index.html">← Squad Sandbox</a>
-    <a class="page-link" href="battle.html">Battle board →</a>
-    <a class="page-link" href="combat-field.html">Combat field →</a>
+    <nav class="seg" aria-label="Combat fields">
+      <a href="battle.html"><span class="seg-icon" aria-hidden="true">⚔️</span>Meadow Battle</a>
+      <a href="sword-qi.html" aria-current="page"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
+      <a href="combat-field.html"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
+    </nav>
     <button type="button" id="btn-play" class="play-btn" disabled title="Place the Swordsman on the board first">▶ Play</button>
     <div class="actions" id="actions">
+      <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
+      <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines and the blue and red tiles">Grid: On</button>
       <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
       <div class="zoom-group" role="group" aria-label="Zoom">
         <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
@@ -51,6 +56,7 @@
       <div class="arena-wrap">
         <svg id="arena" viewBox="0 0 2048 1152" role="img" aria-label="Courtyard board with the Blue and Red 3x3 grids">
           <image href="assets/sword-qi/background.webp" x="0" y="0" width="2048" height="1152"/>
+          <g id="g-grid"></g>
           <g id="g-cells"></g>
           <g id="g-counts"></g>
           <defs>
@@ -88,6 +94,7 @@
       rowY: [597, 717, 860, 1030],
       colLines: { blue: [[410.7, 142.2], [598.8, 411.1], [786.9, 680], [975, 949]], red: [[1073, 1099], [1261.1, 1368], [1449.2, 1636.9], [1637.3, 1905.8]] },
       depth: [0.84, 1.14],
+      grid: true,   // the courtyard has no grid painted in it
       ownUnitsOnly: true,   // none of the battle board's units here
       playHint: "Place the Swordsman on the board first",
       lines: [
@@ -127,6 +134,6 @@
       },
     };
   </script>
-  <script src="battle.js?v=35"></script>
+  <script src="battle.js?v=36"></script>
 </body>
 </html>
