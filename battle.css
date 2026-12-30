@@ -130,3 +130,16 @@ body.no-units .side, body.no-fields .cf-panel { display: none; }
   .field .page-link { padding: 3px 8px; font-size: 11px; }
   .field .topbar { gap: 6px; }
 }
+/* Clan Fields, a dark map: the page draws each unit's shadows itself (one per light), so the daylight one is hidden */
+body.dark-map #g-shadows { display: none; }
+#g-night { pointer-events: none; }
+.cf-moon { vertical-align: -2px; margin-right: 5px; }
+/* Clan Fields: the Units panel is grouped by clan, each heading a labelled bar in that clan's colour */
+.cf .line-title { margin: 12px 0 0; padding: 6px 8px; border-left: 4px solid var(--clan, var(--muted)); border-radius: 6px; background: var(--cell); color: #fff; font-size: 12px; }
+.cf .line-title:first-child { margin-top: 0; }
+.cf .line-title[data-line="Red Dragon"] { --clan: #c0392b; }
+.cf .line-title[data-line="Jade Dragon"] { --clan: #2e9e6b; }
+.cf .line-title[data-line="Ly Dragon"] { --clan: #d9b44a; }
+.cf .line-title[data-line="Frost Dragon"] { --clan: #7fb6d9; }
+.cf .line-title[data-line="Black Dragon"] { --clan: #6b7280; }
+@media (max-height: 500px) and (orientation: landscape) { .cf .line-title { margin-top: 6px; padding: 3px 6px; font-size: 9px; } }

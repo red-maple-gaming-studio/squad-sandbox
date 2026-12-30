@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=16">
+  <link rel="stylesheet" href="battle.css?v=18">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -61,11 +61,18 @@
           <g id="g-counts"></g>
           <defs>
             <!-- turns a sprite into its ground shadow: black, faded, a little blurred -->
+            <!-- a dark map's shadows: one per light, darker and softer than the daylight one -->
+            <filter id="night-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values="0 0 0 0 0.02  0 0 0 0 0.02  0 0 0 0 0.05  0 0 0 0.55 0"/>
+              <feGaussianBlur stdDeviation="5"/>
+            </filter>
+            <filter id="night-contact" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
             <filter id="unit-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
               <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.04  0 0 0 0.3 0"/>
               <feGaussianBlur stdDeviation="3"/>
             </filter>
           </defs>
+          <g id="g-night"></g>
           <g id="g-shadows"></g>
           <g id="g-sprites"></g>
           <g id="g-fx"></g>
@@ -125,20 +132,29 @@
       },
     };
   </script>
-  <script src="battle.js?v=36"></script>
+  <script src="battle.js?v=37"></script>
   <script>
     // ---------- backgrounds ----------
-    // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked
+    // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
+    // dark: a dark map, whose units are relit to match it (see "units on a dark map" below). lights = its lamps and
+    // fires as [x, y, power, colour] in the picture's 2048x1152 px (colour [r, g, b]; warm firelight when left out),
+    // amb = how bright the map's own colour leaves a unit, gamma = how much its mid tones darken, fall = the distance
+    // (px) at which a light has lost half its strength.
     const FIELDS = [
       { id: "F01-village-green", name: "F01 · Village green" },
       { id: "F02-tavern-hall", name: "F02 · Tavern hall" },
       { id: "F03-market-square", name: "F03 · Market square" },
-      { id: "F04-manor-hall-night", name: "F04 · Manor hall · night" },
-      { id: "F05-barracks-hall-night", name: "F05 · Barracks hall · night" },
-      { id: "F06-castle-courtyard-night", name: "F06 · Castle courtyard · night" },
+      { id: "F04-manor-hall-night", name: "F04 · Manor hall · night",
+        dark: { lights: [[240, 180, 0.8], [410, 230, 0.7], [80, 520, 0.7], [1000, 220, 1], [1590, 220, 0.7], [1750, 400, 0.7]], amb: 1, gamma: 1.1, fall: 550 } },
+      { id: "F05-barracks-hall-night", name: "F05 · Barracks hall · night",
+        dark: { lights: [[420, 90, 1], [130, 190, 0.7], [1900, 250, 0.6, [140, 170, 230]]], amb: 1, gamma: 1.1, fall: 550 } },
+      { id: "F06-castle-courtyard-night", name: "F06 · Castle courtyard · night",
+        dark: { lights: [[500, 250, 1], [1540, 225, 1], [112, 640, 1], [1918, 640, 1], [1275, 205, 0.4]], amb: 0.85, gamma: 1.3, fall: 420 } },
       { id: "F07-desert-ruins", name: "F07 · Desert ruins" },
-      { id: "F08-lake-meadow-night", name: "F08 · Lake meadow · night" },
-      { id: "F09-festival-square-night", name: "F09 · Festival square · night" },
+      { id: "F08-lake-meadow-night", name: "F08 · Lake meadow · night",
+        dark: { lights: [[570, 180, 0.9], [1602, 212, 0.6]], amb: 0.9, gamma: 1.25, fall: 450 } },
+      { id: "F09-festival-square-night", name: "F09 · Festival square · night",
+        dark: { lights: [[330, 180, 0.8], [520, 290, 1], [830, 240, 1], [1290, 70, 0.7], [1870, 370, 1], [60, 580, 0.8], [1985, 570, 0.8], [1110, 150, 0.5]], amb: 1, gamma: 1.15, fall: 500 } },
       { id: "F10-winter-market", name: "F10 · Winter market" },
       { id: "F11-tournament-ground", name: "F11 · Tournament ground" },
       { id: "F12-walled-garden", name: "F12 · Walled garden" },
@@ -154,11 +170,14 @@
       document.getElementById("arena").setAttribute("aria-label", `Combat field: ${FIELDS.find(x => x.id === id).name}, with the Blue and Red 3x3 grids`);
       for (const b of list.querySelectorAll(".cf-item")) b.setAttribute("aria-pressed", String(b.dataset.id === id));
       try { localStorage.setItem(KEY, id); } catch (_) { /* storage may be off */ }
+      if (nightStarted) nightFor(id);   // not before the relighting code further down has set itself up
     }
+    // a dark map's mark in the list: a crescent moon with a star
+    const MOON = `<svg class="cf-moon" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="Dark map"><title>Dark map: units are relit</title><path d="M15.5 2.5a9.6 9.6 0 1 0 6 16.6A8.2 8.2 0 0 1 15.5 2.5z" fill="#f2c94c" stroke="#8a6a1c" stroke-width="1"/><path d="M19 5.2l.7 1.7 1.8.2-1.4 1.2.4 1.8-1.5-1-1.5 1 .4-1.8-1.4-1.2 1.8-.2z" fill="#f2c94c"/></svg>`;
     for (const f of FIELDS) {
       const li = document.createElement("li"), b = document.createElement("button");
       b.type = "button"; b.className = "cf-item"; b.dataset.id = f.id;
-      b.innerHTML = `<img src="assets/combat-field/${f.id}-thumb.webp" alt="" width="480" height="270">${f.name}`;
+      b.innerHTML = `<img src="assets/combat-field/${f.id}-thumb.webp" alt="" width="480" height="270">${f.dark ? MOON : ""}${f.name}`;
       b.addEventListener("click", () => show(f.id));
       li.appendChild(b); list.appendChild(li);
     }
@@ -174,6 +193,118 @@
       show(FIELDS[(i + step + FIELDS.length) % FIELDS.length].id);
       if (!document.body.classList.contains("no-fields")) list.querySelector('.cf-item[aria-pressed="true"]').scrollIntoView({ block: "nearest" });
     });
+
+    // ---------- units on a dark map ----------
+    // The unit pictures are painted for daylight. On a dark map each placed unit is redrawn on a canvas to sit in
+    // that map's light, and gets its own shadows; the pictures themselves are not changed.
+    //   1. ambient: the unit takes the colour of the ground round it (the picture, heavily blurred), after losing a
+    //      little saturation and darkening its mid tones; a touch brighter at the head than at the feet, and the back
+    //      rows a touch cooler.
+    //   2. lights: each lamp or fire puts a rim of its colour on the edge of the unit that faces it and a little
+    //      fill on that half of the body, weaker with distance.
+    //   3. shadows: one soft shadow per light, pointing away from it, longer and fainter for a far light, and a soft
+    //      dark patch under the feet. The board's daylight shadow is hidden meanwhile.
+    const WARM = [255, 150, 60], ROW_TINT = [[0.88, 0.9, 1.1], [0.94, 0.95, 1.05], [1, 1, 1]];
+    const nightBg = {}, nightPics = {}, nightDone = new Map();
+    let night = null;   // the dark map showing: { id, dark, bg } (bg = its picture at 1/8 size, for the ambient colour)
+    function nightFor(id) {
+      const f = FIELDS.find(x => x.id === id);
+      night = null;
+      document.body.classList.toggle("dark-map", !!f.dark);
+      if (f.dark && !nightBg[id]) {
+        const im = new Image();
+        im.onload = () => {
+          const cv = document.createElement("canvas"); cv.width = 256; cv.height = 144;
+          const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0, 256, 144);
+          nightBg[id] = cx.getImageData(0, 0, 256, 144).data;
+          if (current === id) nightFor(id);
+        };
+        im.src = `assets/combat-field/${id}.webp`;
+      } else if (f.dark) night = { id, dark: f.dark, bg: nightBg[id] };
+      if (typeof render === "function") render();   // battle.js draws the units again; relightAll then follows
+    }
+    // the map's colour round a board point: the mean of a 17x17 block of the 1/8-size picture (about 65 px each way)
+    function ambientAt(x, y) {
+      const cx = Math.round(x / 8), cy = Math.round(y / 8), sum = [0, 0, 0]; let n = 0;
+      for (let j = Math.max(0, cy - 8); j <= Math.min(143, cy + 8); j++) for (let i = Math.max(0, cx - 8); i <= Math.min(255, cx + 8); i++) {
+        const o = (j * 256 + i) * 4; sum[0] += night.bg[o]; sum[1] += night.bg[o + 1]; sum[2] += night.bg[o + 2]; n++;
+      }
+      const m = Math.max(sum[0], sum[1], sum[2]) || 1;
+      return sum.map(v => v / m * night.dark.amb);
+    }
+    // the lights as one unit sees them: k = strength there, (ux, uy) = the way to the light on the board
+    function lightsAt(x, y) {
+      return night.dark.lights.map(([lx, ly, power, colour]) => {
+        const d = Math.hypot(lx - x, ly - y) || 1;
+        return { k: power / (1 + (d / night.dark.fall) ** 2), ux: (lx - x) / d, uy: (ly - y) / d, dist: d, colour: colour || WARM };
+      });
+    }
+    function relitPicture(pic, where, x, y, row, flip) {
+      const w = pic.naturalWidth, h = pic.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d"); cx.drawImage(pic, 0, 0);
+      const data = cx.getImageData(0, 0, w, h), p = data.data, alpha = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) alpha[i] = p[i * 4 + 3];
+      const amb = ambientAt(x, y), tint = ROW_TINT[row], g = night.dark.gamma, shift = Math.max(2, Math.round(w * 0.03));
+      // in the picture a red unit is drawn mirrored, so its lights are mirrored too
+      const lights = lightsAt(x, y).map(l => ({ ...l, sx: Math.round((flip ? -l.ux : l.ux) * shift), sy: Math.round(l.uy * shift), fx: flip ? -l.ux : l.ux }));
+      for (let yy = 0; yy < h; yy++) {
+        const grad = 1.08 - 0.2 * yy / h;
+        for (let xx = 0; xx < w; xx++) {
+          const i = yy * w + xx, o = i * 4, a = alpha[i];
+          if (!a) continue;
+          const r0 = p[o], g0 = p[o + 1], b0 = p[o + 2], grey = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+          let add = [0, 0, 0], total = 0;
+          for (const l of lights) {
+            const nx = xx + l.sx, ny = yy + l.sy, toward = nx < 0 || ny < 0 || nx >= w || ny >= h ? 0 : alpha[nx + ny * w];
+            const rim = Math.max(0, a - toward) / 255, facing = Math.min(1, Math.max(0, 0.5 + (xx / w - 0.5) * l.fx * 2));
+            const warm = rim * 2.4 * l.k + facing * 0.15 * l.k;
+            total += warm; add[0] += l.colour[0] / 255 * warm; add[1] += l.colour[1] / 255 * warm; add[2] += l.colour[2] / 255 * warm;
+          }
+          const cap = total > 1.4 ? 1.4 / total : 1, src = [r0, g0, b0];
+          for (let c = 0; c < 3; c++) {
+            const base = 255 * ((src[c] + (grey - src[c]) * 0.15) / 255) ** g * amb[c] * grad * tint[c];
+            p[o + c] = Math.min(255, base + src[c] * add[c] * cap * 0.9);
+          }
+        }
+      }
+      cx.putImageData(data, 0, 0);
+      return cv.toDataURL("image/png");
+    }
+    function relightAll() {
+      const gn = document.getElementById("g-night");
+      gn.innerHTML = "";
+      if (!night) return;
+      for (const [where, img] of Object.entries(spriteEls)) {
+        const [side, key] = where.split(":"), g = GEOM[where], row = Number(key[0]), flip = side === "red";
+        const src = img.dataset.day || (img.dataset.day = img.getAttribute("href")), H = Number(img.getAttribute("height"));
+        // shadows first: they need only the picture's outline
+        const ls = lightsAt(g.feetX, g.feetY), sum = ls.reduce((t, l) => t + l.k, 0) || 1;
+        const base = { href: src, x: img.getAttribute("x"), y: img.getAttribute("y"), width: img.getAttribute("width"), height: H, filter: "url(#night-shadow)" };
+        el("ellipse", { cx: g.feetX, cy: g.feetY - 3, rx: H * 0.2, ry: H * 0.055, fill: "rgba(0,0,6,.5)", filter: "url(#night-contact)" }, gn);
+        for (const l of ls) {
+          const share = l.k / sum;
+          if (share < 0.08) continue;
+          const len = H * Math.min(1.1, Math.max(0.4, 0.35 + l.dist / 900));
+          let across = l.ux * len / H, down = l.uy * 0.55 * len / H;   // where the head's shadow falls, per px of height
+          if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
+          el("image", { ...base, opacity: Math.min(1, share * 1.6).toFixed(2), transform: `translate(${g.feetX} ${g.feetY}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-g.feetX} ${-g.feetY})${flip ? ` translate(${2 * g.feetX} 0) scale(-1 1)` : ""}` }, gn);
+        }
+        // then the unit itself, from the cache when it has stood on this tile of this map before
+        const tag = `${night.id}|${src}|${where}`, done = nightDone.get(tag);
+        if (done) { img.setAttribute("href", done); continue; }
+        const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
+        const paint = () => {
+          if (!night || tag !== `${night.id}|${src}|${where}`) return;
+          if (!nightDone.has(tag)) nightDone.set(tag, relitPicture(pic, where, g.feetX, g.feetY - H * 0.4, row, flip));
+          if (spriteEls[where] === img) img.setAttribute("href", nightDone.get(tag));
+        };
+        if (pic.complete && pic.naturalWidth) paint(); else pic.addEventListener("load", paint, { once: true });
+      }
+    }
+    // battle.js draws the units again after every change: relight them each time, before the browser paints
+    new MutationObserver(relightAll).observe(document.getElementById("g-sprites"), { childList: true });
+    var nightStarted = true;
+    nightFor(current);
 
     // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");

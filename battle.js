@@ -367,6 +367,7 @@ function renderList() {
       const head = document.createElement("li");
       head.className = "line-title";
       head.textContent = u.line;
+      head.dataset.line = u.line;   // a page can style a group by its name
       list.appendChild(head);
     }
     const li = document.createElement("li");
