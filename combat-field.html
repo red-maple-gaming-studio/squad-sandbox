@@ -110,11 +110,13 @@
       // line], left to right
       // The maps are painted from about 30 degrees above the ground: a square on the ground shows about half as deep as
       // it is wide (round table tops, brazier rims and baskets measure 0.35 to 0.58), and things 400 px lower in the
-      // picture are about 19% wider. So a tile is 0.55 as deep as it is wide, and the column lines lean to that drift.
-      rowY: [673, 761, 854, 950],
-      colLines: { blue: [[498, 450.3], [655.6, 628.8], [813.2, 807.3], [971.2, 986.6]], red: [[1088.8, 1073.4], [1246.5, 1251.8], [1404.4, 1431.2], [1562, 1609.7]] },
+      // picture are about 19% wider. So a tile is 0.55 as deep as it is wide, and every column line of both squads
+      // runs to one point far above the middle of the picture (1024, -1405), which gives that drift.
+      rowY: [613, 715, 822, 935],
+      colLines: { blue: [[434.5, 340.4], [615.5, 550.3], [796.6, 760.3], [977.6, 970.2]], red: [[1070.4, 1077.8], [1251.4, 1287.7], [1432.5, 1497.7], [1613.5, 1707.6]] },
+      depth: [0.952, 1.051],   // units grow with the tiles' width from the back row to the front row
       grid: true,
-      countY: 500,   // the count pills sit just above the grids: the top of the picture is under the top bar
+      countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
       ownUnitsOnly: true,
       // The five clans' Tier 1 units (units v2, front-right pictures v3): each is its front-right picture (3/4 view, facing
       // right) at half size. The v3 pictures have no ground shadow painted in; the board draws its own. The red side shows it
