@@ -365,15 +365,15 @@
         // dust: a soft haze that thickens in the gust (a tile of smooth noise, scrolled by the wind) and specks that
         // stretch into streaks with it
         if (!wxHaze) {
-          const N = 256, G = 8, grid = Array.from({ length: G * G }, Math.random), cv = document.createElement("canvas"); cv.width = cv.height = N;
+          const N = 512, G = 5, grids = [1, 2, 4].map(f => Array.from({ length: G * f * G * f }, Math.random)), cv = document.createElement("canvas"); cv.width = cv.height = N;
           const cx = cv.getContext("2d"), im = cx.createImageData(N, N), ease = t => t * t * (3 - 2 * t);
           for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
             let v = 0, amp = 0.6;
-            for (const f of [1, 2, 4]) {   // three sizes of blob, each wrapping at the tile's edges
-              const gx = x / N * G * f, gy = y / N * G * f, x0 = Math.floor(gx), y0 = Math.floor(gy), tx = ease(gx - x0), ty = ease(gy - y0), at = (i, j) => grid[((j * 7 + Math.floor(j / G) * 3) % G) * G + (i + Math.floor(i / G) * 5) % G];
+            for (const [k, f] of [1, 2, 4].entries()) {   // three sizes of blob, each with its own grid that wraps at the tile's edges, so the tile repeats without a seam
+              const n = G * f, gx = x / N * n, gy = y / N * n, x0 = Math.floor(gx), y0 = Math.floor(gy), tx = ease(gx - x0), ty = ease(gy - y0), at = (i, j) => grids[k][(j % n) * n + i % n];
               v += amp * ((at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty); amp /= 2;
             }
-            const o = (y * N + x) * 4; im.data[o] = 196; im.data[o + 1] = 170; im.data[o + 2] = 122; im.data[o + 3] = Math.max(0, Math.min(255, (v - 0.25) * 420));
+            const o = (y * N + x) * 4; im.data[o] = 196; im.data[o + 1] = 170; im.data[o + 2] = 122; im.data[o + 3] = Math.max(0, Math.min(255, (v - 0.2) * 300));
           }
           cx.putImageData(im, 0, 0); wxHaze = cv;
         }
@@ -420,11 +420,12 @@
           wxCtx.beginPath(); wxCtx.ellipse(x, y, Math.max(1, l.len * 0.9), Math.max(0.5, l.len * 0.45 * flip * 0.9), l.rot + 6.2832 * c * l.spin, 0, 6.2832); wxCtx.fill();
         }
       } else if (wx === "dust") {
-        const gust = gustAt(c % 1), hz = P.haze.getContext("2d"), tile = 256 * 2.6 * s;
-        // the haze, on its own canvas: the noise tile scrolled with the wind, then faded out towards the top 15%
+        const gust = gustAt(c % 1), hz = P.haze.getContext("2d"), kx = 2.7 * s, ky = 1.45 * s, tile = 512 * kx;
+        // the haze, on its own canvas: the noise tile as a repeating pattern (stretched along the wind, one repeat wider
+        // than the field), carried the same way as the specks, one tile a cycle, then faded out towards the top 15%
         hz.globalCompositeOperation = "source-over"; hz.clearRect(0, 0, W, H);
-        const off = -((driftAt(c) * tile * 2) % tile);
-        for (let x = off - tile; x < W; x += tile) for (let y = H * 0.1; y < H; y += tile) hz.drawImage(wxHaze, x, y, tile + 1, tile + 1);
+        const pat = hz.createPattern(wxHaze, "repeat"); pat.setTransform(new DOMMatrix([kx, 0, 0, ky, (driftAt(c) % 1) * tile, 0]));
+        hz.fillStyle = pat; hz.fillRect(0, 0, W, H);
         hz.globalCompositeOperation = "destination-in";
         const fade = hz.createLinearGradient(0, H * 0.15, 0, H * 0.45); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "rgba(0,0,0,1)");
         hz.fillStyle = fade; hz.fillRect(0, 0, W, H);
