@@ -466,8 +466,10 @@ const spriteEls = {}; // "side:key" -> the <image> drawn for that tile
 let play = null;      // the Play run in progress
 let idleT0 = 0; // loops restart from their first frame when a Play run ends, so they carry on without a jump
 const idlePhase = {};   // a `randomStart` idle loop starts at its own frame on each tile, so units don't breathe in step
+let idleStill = false; // a page's switch (Clan Fields' "Idle animation"): units stand on the first frame of their idle loop
 const idleFrame = (id, now, where) => {
   const c = ANIMS[id].clips.idle;
+  if (idleStill) return c.seq ? c.seq[0] : 0;
   const n = Math.floor(Math.max(0, now - idleT0) / 1000 * c.fps) + (c.randomStart ? (idlePhase[where + id] ??= Math.floor(Math.random() * c.frames)) : 0);
   return c.seq ? c.seq[n % c.seq.length] : n % c.frames;
 };
@@ -755,6 +757,7 @@ function playFrame(a, t) {
   let i = Math.max(0, Math.floor(t * fps));   // the first tick can come a moment before the run's start time
   if (st.seq) i = st.seq[Math.min(st.seq.length - 1, i)];
   else i = st.clip === "attack" ? Math.min(c.frames - 1, i) : i % c.frames;
+  if (idleStill && st.clip === "idle") i = c.seq ? c.seq[0] : 0;   // idle animation is off: a still, also in a Play run
   const x = st.x0 + (st.x1 - st.x0) * u;
   setFrame(a.img, a.side, a.id, st.clip, i, x, a.feetY, st.flip);
   if (a.ghost) {

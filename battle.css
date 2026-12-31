@@ -114,6 +114,8 @@ body.no-fields .wx { margin-bottom: 0; }
 .field #btn-zoom-reset { min-width: 54px; }
 .field .page-link { white-space: nowrap; font-size: 13px; padding: 6px 12px; }
 @media (max-width: 1420px) and (min-height: 501px) { .field .topbar { overflow-x: auto; } }
+/* Clan Fields has more switches in its bar: it scrolls sideways sooner */
+@media (max-width: 1830px) and (min-height: 501px) { .cf .topbar { overflow-x: auto; } }
 /* Clan Fields: the whole 16:9 map is shown, as large as fits between the Units panel and the backgrounds panel:
    full height when the room between them is wide enough for that, otherwise full width. */
 body.cf { --cfw: 200px; --gap: 12px; }

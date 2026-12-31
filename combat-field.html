@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=27">
+  <link rel="stylesheet" href="battle.css?v=28">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -33,6 +33,7 @@
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
       <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines and the blue and red tiles">Grid: On</button>
       <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
+      <button type="button" id="btn-idle" aria-pressed="true" title="Turn the units' idle animation on or off. Off: they stand still on one frame; attacks and combos still play">Idle animation: On</button>
       <div class="zoom-group torch-group" role="group" aria-label="Torch light on dark maps" title="The Red Dragon Novice's flame as a light on dark maps">
         <button type="button" data-torch="off" aria-pressed="false">Light: Off</button>
         <button type="button" data-torch="12" aria-pressed="false" title="Level 1+2: pool of light, warm tint, torch shadows">Level 1+2</button>
@@ -274,7 +275,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=50"></script>
+  <script src="battle.js?v=51"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
@@ -793,7 +794,8 @@
         if (!L || !g) return;
         const c = ANIMS[id].clips.idle, k = (c.k || scaleOf(side, id)) * depth(g.feetY), fx = g.feetX + (L.at[0] - c.ax) * k * (side === "red" ? -1 : 1);
         let level = 1;
-        if (L.flicker) {   // between this idle frame's strength and the next one's
+        if (L.flicker && idleStill) level = L.flicker[0];   // idle animation is off: the still frame's strength
+        else if (L.flicker) {   // between this idle frame's strength and the next one's
           const n = Math.max(0, now - idleT0) / 1000 * c.fps + (idlePhase[from + id] || 0), i = Math.floor(n) % c.frames;
           level = L.flicker[i] + (L.flicker[(i + 1) % c.frames] - L.flicker[i]) * (n % 1);
         }
@@ -1060,6 +1062,18 @@
     btnFields.addEventListener("click", () => showFields(document.body.classList.contains("no-fields")));
     let fieldsOn = true; try { fieldsOn = localStorage.getItem(FIELDSKEY) !== "0"; } catch (_) { /* ignore */ }
     showFields(fieldsOn);
+
+    // ---------- idle animation on or off (remembered). Off: every unit stands on the first frame of its idle loop
+    // (battle.js, idleStill); attack and combo animations still play in a Play run ----------
+    const IDLEKEY = "squad-sandbox:combat-field:idle-animation:v1", btnIdle = document.getElementById("btn-idle");
+    function showIdle(on) {
+      idleStill = !on;
+      btnIdle.textContent = "Idle animation: " + (on ? "On" : "Off"); btnIdle.setAttribute("aria-pressed", String(on));
+      try { localStorage.setItem(IDLEKEY, on ? "1" : "0"); } catch (_) { /* storage may be off */ }
+    }
+    btnIdle.addEventListener("click", () => showIdle(idleStill));
+    let idleOn = true; try { idleOn = localStorage.getItem(IDLEKEY) !== "0"; } catch (_) { /* ignore */ }
+    showIdle(idleOn);
   </script>
 </body>
 </html>
