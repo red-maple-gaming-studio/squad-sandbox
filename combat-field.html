@@ -135,7 +135,7 @@
       // base point ax, ay there; k 0.44: about 410 px tall, over twice a unit), its volley leaves the point `bow` on
       // frame `loose` and rains on every enemy in their 2 back columns (not the front one) (`each` arrows a unit), and the Bowmen come
       // back from frame `back`.
-      combo: { is: id => /bowman$/.test(id), min: 3, cols: 2, each: 2, dir: "assets/clans/anim/fire-spirit-archer", ext: "webp", ver: "?v=1", frames: 66, fps: 12, w: 720, h: 960, ax: 330, ay: 935, k: 0.44, glow: 0.7, loose: 43, back: 56, bow: [640, 190] },
+      combo: { is: id => /bowman$/.test(id), min: 3, cols: 2, each: 6, dir: "assets/clans/anim/fire-spirit-archer", ext: "webp", ver: "?v=1", frames: 66, fps: 12, w: 720, h: 960, ax: 330, ay: 935, k: 0.44, glow: 0.7, loose: 43, back: 56, bow: [640, 190] },
       depth: [0.952, 1.051],   // units grow with the tiles' width from the back row to the front row
       grid: true,
       countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
@@ -270,7 +270,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=49"></script>
+  <script src="battle.js?v=50"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.

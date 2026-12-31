@@ -558,8 +558,9 @@ function makeCombo(side, keys) {
     const g = geomOf(tg.side, tg.key), img = spriteEls[`${tg.side}:${tg.key}`];
     let first = Infinity;
     for (let a = 0; a < (C.each || 2); a++) {
-      const to = [g.feetX - dir * 10 + (a ? (a % 2 ? 14 : -14) : 0), g.feetY - (40 + 45 * a) * depth(g.feetY)];
-      const start = tL + (n * 0.07 + a * 0.16) % (C.spread || 0.45), dist = Math.hypot(to[0] - from[0], to[1] - from[1]), flight = 0.45 + dist / 2600;
+      // spread over the unit: left and right of its middle, from its shins to its chest
+      const to = [g.feetX - dir * 10 + [0, 16, -16, 8, -24, 24][a % 6], g.feetY - [40, 85, 60, 110, 30, 95][a % 6] * depth(g.feetY)];
+      const start = tL + (n * 0.07 + a * 0.16 + Math.floor(a / 3) * 0.05) % (C.spread || 0.45), dist = Math.hypot(to[0] - from[0], to[1] - from[1]), flight = 0.45 + dist / 2600;
       c.arrows.push({ t0: start, t1: start + flight, from, to, arc: 120 + dist * 0.22 });
       first = Math.min(first, start + flight);
     }
