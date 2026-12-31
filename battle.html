@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
   <link rel="stylesheet" href="battle.css?v=22">
+  <link rel="stylesheet" href="nav.css?v=1">
+  <script src="nav.js?v=1" defer></script>
 </head>
 <body class="battle field fit-whole">
   <div id="rotate" role="alert">
@@ -21,11 +23,8 @@
 
   <header class="topbar">
     <h1 class="sr-only">Meadow Battle</h1>
-    <a class="page-link" href="index.html">← Squad Sandbox</a>
-    <nav class="seg" aria-label="Combat fields">
-      <a href="battle.html" aria-current="page"><span class="seg-icon" aria-hidden="true">⚔️</span>Meadow Battle</a>
-      <a href="sword-qi.html"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
-      <a href="combat-field.html"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
+    <nav id="site-menu" aria-label="Pages">
+      <noscript><span class="site-menu-fallback"><a href="index.html">Squad Sandbox</a><a href="battle.html">Meadow Battle</a><a href="sword-qi.html">Song Courtyard</a><a href="combat-field.html">Clan Fields</a><a href="town.html">Market Town 3D</a></span></noscript>
     </nav>
     <button type="button" id="btn-play" class="play-btn" disabled title="Place the New Fighter on the board first">▶ Play</button>
     <div class="actions" id="actions">

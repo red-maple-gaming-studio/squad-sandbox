@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="nav.css?v=1">
+  <script src="nav.js?v=1" defer></script>
 </head>
 <body>
   <div id="rotate" role="alert">
@@ -25,9 +27,9 @@
       <button type="button" data-set="atlantica">Atlantica 9</button>
       <button type="button" data-set="ideas">Our ideas</button>
     </div>
-    <a class="page-link" href="battle.html">⚔️ Meadow Battle →</a>
-    <a class="page-link" href="sword-qi.html">🏯 Song Courtyard →</a>
-    <a class="page-link" href="combat-field.html">🐉 Clan Fields →</a>
+    <nav id="site-menu" aria-label="Pages">
+      <noscript><span class="site-menu-fallback"><a href="index.html">Squad Sandbox</a><a href="battle.html">Meadow Battle</a><a href="sword-qi.html">Song Courtyard</a><a href="combat-field.html">Clan Fields</a><a href="town.html">Market Town 3D</a></span></noscript>
+    </nav>
     <div class="actions" id="actions">
       <button type="button" id="btn-play" class="play" disabled title="Put a Fighter on the board to play">▶ Play</button>
       <button type="button" id="btn-sample">Load sample</button>

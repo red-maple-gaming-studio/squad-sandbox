@@ -1,0 +1,147 @@
+// The renderer, the light (afternoon and dusk), and the final screen pass: ink outlines from depth, paper grain and
+// a gentle grade. Port of DayNight.cs, InkEffect.cs and Ink.shader.
+import * as THREE from '../../vendor/three.module.js';
+import { shared } from './materials.js';
+import { Q, V3, smooth, moveTowards, lerpU } from '../core/umath.js';
+
+const mix = (a, b, t) => new THREE.Color(lerpU(a[0], b[0], t), lerpU(a[1], b[1], t), lerpU(a[2], b[2], t));
+const MAX_LAMPS = 8;
+
+/** A tiling noise texture (r: fine grain, g: blotches, b: fibres) for the paper and the wobble of the ink line. */
+function paperTexture(size = 256) {
+  const d = new Uint8Array(size * size * 4), rnd = (() => { let s = 7; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();
+  const grid = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (x, y) => {
+    const fx = x * n, fy = y * n, x0 = Math.floor(fx) % n, y0 = Math.floor(fy) % n, x1 = (x0 + 1) % n, y1 = (y0 + 1) % n; let tx = fx - Math.floor(fx), ty = fy - Math.floor(fy);
+    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+    return (g[y0 * n + x0] * (1 - tx) + g[y0 * n + x1] * tx) * (1 - ty) + (g[y1 * n + x0] * (1 - tx) + g[y1 * n + x1] * tx) * ty; }; };
+  const a = grid(64), b = grid(16), c = grid(6), f = grid(128);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size, o = (y * size + x) * 4;
+    d[o] = 255 * (a(u, v) * 0.5 + f(u, v) * 0.3 + b(u, v) * 0.2); d[o + 1] = 255 * (b(u, v) * 0.6 + c(u, v) * 0.4); d[o + 2] = 255 * f(u * 0.25, v); d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+
+export class Stage {
+  constructor(canvas) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    r.info.autoReset = false;   // so the counts cover the town, not just the ink pass
+    r.outputColorSpace = THREE.LinearSRGBColorSpace;   // the ink pass does the conversion to sRGB itself
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(20, 1, 1, 1000);
+
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1);
+    sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.5;
+    this.scene.add(sun, sun.target);
+    this.lampLights = [];
+    for (let i = 0; i < MAX_LAMPS; i++) { const l = new THREE.PointLight(0xffb060, 0, 10, 1.6); l.visible = false; this.scene.add(l); this.lampLights.push(l); }
+    /** Lamps of the town: [{ x, y, z, color, range, hearth? }] */
+    this.lamps = [];
+    this.dusk = 0; this.duskTarget = 0;
+
+    this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.target.texture.minFilter = this.target.texture.magFilter = THREE.LinearFilter;
+    const paper = paperTexture();
+    this.ink = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false,
+      uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uAspect: { value: 1 },
+        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        precision highp float;
+        uniform sampler2D tColor; uniform highp sampler2D tDepth; uniform sampler2D tPaper;
+        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength; varying vec2 vUv;
+        float eyeDepth(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+        float luma(vec2 uv) { return dot(min(texture2D(tColor, uv).rgb, vec3(1.0)), vec3(0.3, 0.59, 0.11)); }
+        void main() {
+          vec2 aspect = vec2(uAspect, 1.0);
+          // a slightly unsteady hand: the line wanders by a fraction of a pixel
+          vec2 wob = texture2D(tPaper, vUv * aspect * 3.1).gb - 0.5;
+          vec2 uv = vUv + wob * uPx * 1.4;
+          vec3 col = texture2D(tColor, vUv).rgb;
+          // outline where depth breaks (silhouettes, roof edges, people against the ground)
+          float d0 = eyeDepth(uv);
+          float d1 = eyeDepth(uv + uPx), d2 = eyeDepth(uv - uPx), d3 = eyeDepth(uv + uPx * vec2(1.0, -1.0)), d4 = eyeDepth(uv - uPx * vec2(1.0, -1.0));
+          float edgeD = smoothstep(0.9, 2.2, (abs(d1 - d2) + abs(d3 - d4)) / (d0 * 0.012 + 0.02));
+          // and a lighter line where tone changes sharply (timber on plaster, stripes on awnings)
+          float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
+          float ink = clamp(edgeD * 0.85 + edgeC * 0.28, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
+          vec3 inkCol = mix(vec3(0.2, 0.13, 0.09), vec3(0.07, 0.07, 0.13), uDusk);
+          // to display colour, then the paint work happens on what the eye sees
+          col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+          // watercolour: pigment pools a little in the darks and the paper shows through the lights
+          float grain = texture2D(tPaper, vUv * aspect * 2.2).r;
+          float lum = dot(col, vec3(0.3, 0.59, 0.11));
+          col *= 0.93 + 0.11 * grain + (0.5 - lum) * (grain - 0.5) * 0.16;
+          col = mix(col, col * vec3(1.03, 1.0, 0.94) + vec3(0.012, 0.008, 0.0), 0.6);
+          // gentle S-curve and held-back saturation: rich but controlled
+          col = clamp(col, 0.0, 1.0);
+          col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
+          col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 1.06);
+          col = mix(col, inkCol, ink);
+          // the scroll darkens softly toward its edges
+          col *= 1.0 - smoothstep(0.42, 0.95, length((vUv - 0.5) * vec2(1.0, 1.08))) * 0.3;
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
+    this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad); this.quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.resize();
+    this.apply(0);
+  }
+
+  resize() {
+    const c = this.renderer.domElement, w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr));
+    this.target.setSize(W, H);
+    const k = Math.max(1, H / 1000); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uAspect.value = W / H;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+
+  toggleDusk() { this.duskTarget = this.duskTarget > 0.5 ? 0 : 1; }
+
+  /** @param focus {x,z} where the camera looks; dist: how far the camera is (sizes the shadow map) */
+  update(dt, time, focus, dist) {
+    this.dusk = moveTowards(this.dusk, this.duskTarget, dt / 2.5);
+    shared.uTime.value = time;
+    this.apply(time, focus, dist);
+  }
+
+  apply(time, focus = { x: 0, z: 0 }, dist = 150) {
+    const d = smooth(this.dusk); shared.uDusk.value = d;
+    const elev = lerpU(31, 9, d), azim = lerpU(236, 262, d), toSun = Q.euler(elev, azim, 0).rot(V3.forward).neg();
+    const sunCol = mix([1.36, 1.12, 0.8], [0.62, 0.3, 0.2], d), sky = mix([0.4, 0.47, 0.62], [0.17, 0.2, 0.38], d), ground = mix([0.4, 0.34, 0.31], [0.13, 0.12, 0.2], d), fog = mix([0.9, 0.8, 0.66], [0.25, 0.22, 0.36], d);
+    // the Unity colours are display values; the light is worked out in linear light here
+    this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.9, 2.2, d);
+    this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = lerpU(6.4, 6.6, d);
+    this.scene.background = fog.clone().convertSRGBToLinear();
+    // the shadow map covers what the camera sees: tight when zoomed in, the whole town when far
+    const half = Math.min(260, Math.max(28, dist * 0.42)), cam = this.sun.shadow.camera;
+    this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.set(focus.x + toSun.x * 300, toSun.y * 300, focus.z + toSun.z * 300);
+    if (cam.right !== half) { cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 20; cam.far = 700; cam.updateProjectionMatrix(); }
+    this.sun.shadow.intensity = lerpU(0.9, 0.8, d);
+
+    // the lamps nearest to where the camera looks win the limited lights
+    const on = d > 0.01, L = this.lamps;
+    if (on) L.sort((a, b) => ((a.x - focus.x) ** 2 + (a.z - focus.z) ** 2) / (a.range * a.range) - ((b.x - focus.x) ** 2 + (b.z - focus.z) ** 2) / (b.range * b.range));
+    for (let i = 0; i < MAX_LAMPS; i++) {
+      const l = this.lampLights[i], s = on ? L[i] : null;
+      l.visible = !!s; if (!s) continue;
+      s.phase ??= i * 1.618;
+      const flicker = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(time * (s.hearth ? 9 : 3.7) + s.phase * 7) * Math.sin(time * 2.3 + s.phase));
+      l.position.set(s.x, s.y, s.z); l.color.set(s.color); l.distance = s.range * 1.6; l.intensity = d * flicker * 14 * (s.power || 1);
+    }
+  }
+
+  render() {
+    const r = this.renderer, u = this.ink.uniforms;
+    u.uNear.value = this.camera.near; u.uFar.value = this.camera.far;
+    r.info.reset(); r.setRenderTarget(this.target); r.render(this.scene, this.camera);
+    r.setRenderTarget(null); r.render(this.quadScene, this.quadCamera);
+  }
+}

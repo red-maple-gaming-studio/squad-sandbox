@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>town sound bench (throwaway)</title>
+<style>
+  body { font: 14px system-ui; background: #2b2620; color: #eadfc8; margin: 20px; max-width: 900px; }
+  button { font: inherit; margin: 3px; padding: 6px 10px; background: #4a3f30; color: inherit; border: 1px solid #7a6a50; border-radius: 4px; cursor: pointer; }
+  label { display: grid; grid-template-columns: 110px 1fr 50px; gap: 8px; align-items: center; margin: 4px 0; }
+  h3 { margin: 18px 0 6px; }
+</style>
+<h2>Town sound bench</h2>
+<button id="start">start()</button> <button id="mute">mute</button> <span id="info"></span>
+<h3>One-shots (at listener + offset)</h3>
+<div id="shots"></div>
+<label>x offset (m)<input id="ox" type="range" min="-60" max="60" value="0"><span></span></label>
+<h3>Beds</h3>
+<div id="beds"></div>
+<h3>Scene</h3>
+<label>dusk<input id="dusk" type="range" min="0" max="1" step="0.01" value="0"><span></span></label>
+<label>camera height<input id="height" type="range" min="25" max="260" value="25"><span></span></label>
+<script type="module">
+  import { createSound, renderOffline, ONE_SHOT_NAMES, BED_NAMES } from './src/fx/sound.js';
+  const sound = createSound();
+  window.sound = sound; window.renderOffline = renderOffline; window.ONE_SHOT_NAMES = ONE_SHOT_NAMES; window.BED_NAMES = BED_NAMES;
+  const $ = (id) => document.getElementById(id);
+  const ox = $('ox');
+  $('start').onclick = () => sound.start();
+  $('mute').onclick = () => sound.setMuted(!sound.muted);
+  for (const name of ONE_SHOT_NAMES) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => { sound.start(); sound.play(name, { x: +ox.value, z: 0 }); };
+    $('shots').append(b);
+  }
+  for (const name of BED_NAMES) {
+    const l = document.createElement('label');
+    l.innerHTML = `${name}<input type="range" min="0" max="2" step="0.01" value="${name === 'crowd' || name === 'wind' ? 1 : 0}"><span></span>`;
+    const input = l.querySelector('input');
+    input.oninput = () => { sound.setBed(name, 0, 0, +input.value); l.lastChild.textContent = input.value; };
+    $('beds').append(l);
+  }
+  const scene = () => { sound.setDusk(+$('dusk').value); sound.setListener(0, 0, +$('height').value, 0); };
+  $('dusk').oninput = $('height').oninput = scene;
+  scene();
+  let last = performance.now();
+  (function frame(now) {
+    sound.update(Math.min(0.1, (now - last) / 1000)); last = now;
+    const d = sound.debug;
+    $('info').textContent = d ? `${d.state} · voices ${d.voices} · beds ${d.beds}/6${sound.muted ? ' · muted' : ''}` : 'not started';
+    requestAnimationFrame(frame);
+  })(last);
+</script>

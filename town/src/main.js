@@ -1,0 +1,66 @@
+// The page: starts the town, reads the keyboard and the buttons, and keeps the small panels up to date.
+import { Game } from './game.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('view'), note = $('note'), help = $('help'), hint = $('hint'), fps = $('fps'), loading = $('loading');
+let game = null, noteUntil = 0, showFps = false;
+
+function say(text) { note.textContent = text; note.hidden = false; noteUntil = performance.now() + 3500; }
+function setHelp(on) { help.hidden = !on; }
+
+const actions = {
+  viewDuel: g => g.viewDuel(), viewTown: g => g.viewTown(), viewFollow: g => g.viewFollow(), viewSupper: g => g.viewSupper(),
+  toggleWalk: g => g.toggleWalk(), toggleDusk: g => g.toggleDusk(), toggleSound: g => g.toggleSound(), help: () => setHelp(help.hidden),
+};
+const keys = {
+  Digit1: 'viewDuel', Numpad1: 'viewDuel', Digit2: 'viewTown', Numpad2: 'viewTown', Digit3: 'viewFollow', Numpad3: 'viewFollow', Digit4: 'viewSupper', Numpad4: 'viewSupper',
+  Tab: 'toggleWalk', KeyN: 'toggleDusk', KeyM: 'toggleSound', KeyH: 'help', F1: 'help',
+};
+
+function onKey(e) {
+  if (!game || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLElement && e.target.closest('#site-menu, .site-menu-panel')) return;   // the page menu handles its own keys
+  game.sound.start();
+  const k = e.code;
+  if (k === 'Escape') { setHelp(false); return; }
+  if (keys[k]) { e.preventDefault(); if (!e.repeat) actions[keys[k]](game); return; }
+  if (k === 'KeyC') { if (!e.repeat) game.nextCharacter(); return; }
+  if (k === 'KeyF') { if (!e.repeat) { showFps = !showFps; fps.hidden = !showFps; } return; }
+  if (k === 'Space') { e.preventDefault(); if (!e.repeat) game.togglePause(); return; }
+  if (k === 'KeyR') { if (!e.repeat) location.reload(); return; }
+  if (k.startsWith('Arrow')) e.preventDefault();
+  game.rig.keys.add(k);
+}
+
+async function start() {
+  try {
+    game = await Game.create(canvas, { progress: t => { $('loading-text').textContent = t; } });
+  } catch (err) {
+    console.error(err); $('loading-text').textContent = 'The town could not be started: ' + err.message; return;
+  }
+  window.town = game;   // for looking round in the console
+  game.onNote = say;
+  loading.hidden = true; hint.hidden = false;
+
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', e => game.rig.keys.delete(e.code));
+  addEventListener('blur', () => game.rig.keys.clear());
+  addEventListener('resize', () => game.stage.resize());
+  canvas.addEventListener('pointerdown', () => { game.sound.start(); if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur(); });
+  for (const b of document.querySelectorAll('[data-do]')) b.addEventListener('click', () => { game.sound.start(); actions[b.dataset.do](game); b.blur(); });
+  help.addEventListener('click', () => setHelp(false));
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  let last = performance.now(), shown = '';
+  const frame = now => {
+    game.frame((now - last) / 1000); last = now;
+    if (!note.hidden && now > noteUntil) { if (game.paused) note.textContent = 'Paused'; else note.hidden = true; }
+    const h = game.player.active ? 'WASD walk · Shift hurry · drag or Q E look · C character · Tab leave · H help' : 'H help · Tab walk about · 1 duel · 2 town · 3 follow · 4 supper · N dusk';
+    if (h !== shown) hint.textContent = shown = h;
+    if (showFps) fps.textContent = `${game.fps.toFixed(0)} fps · ${game.sim.people.length} folk`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  say('Late afternoon in the market town');
+}
+start();
