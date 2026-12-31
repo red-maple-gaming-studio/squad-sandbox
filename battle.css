@@ -112,8 +112,14 @@ body.no-fields .wx { margin-bottom: 0; }
 .field #btn-zoom-reset { min-width: 54px; }
 .field .page-link { white-space: nowrap; font-size: 13px; padding: 6px 12px; }
 @media (max-width: 1420px) and (min-height: 501px) { .field .topbar { overflow-x: auto; } }
+/* Clan Fields: the whole 16:9 map is shown, as large as fits between the Units panel and the backgrounds panel:
+   full height when the room between them is wide enough for that, otherwise full width. */
+body.cf { --cfw: 200px; --gap: 12px; }
+.cf .stage { left: calc(var(--list) + var(--gap) * 2); right: calc(var(--cfw) + var(--gap) * 2); top: calc(var(--bar) + var(--gap)); bottom: var(--gap); }
+.cf.no-units .stage { left: var(--gap); }
+.cf .arena-wrap { width: min(100cqw, 100cqh * 16 / 9); height: auto; aspect-ratio: 16 / 9; }
 /* Clan Fields: the list of backgrounds, floating on the right */
-.cf-panel { right: 12px; width: 200px; max-height: calc(100% - var(--bar) - 24px); overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.cf-panel { right: 12px; width: var(--cfw); max-height: calc(100% - var(--bar) - 24px); overflow-y: auto; background: color-mix(in srgb, var(--panel) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .cf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .cf-item { display: block; width: 100%; padding: 6px 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--cell); color: var(--text); font: 600 13px Inter, sans-serif; text-align: left; cursor: pointer; }
 .cf-item img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; margin-bottom: 6px; }
@@ -127,7 +133,8 @@ body.no-fields .wx { margin-bottom: 0; }
   .field.fit-whole .stage { left: calc(var(--list) + 12px + 1vw); right: 1vw; }
   .field .unit-list { gap: 4px; }
   .field .unit-card .name { font-size: 10px; }
-  .cf-panel { right: 6px; width: 116px; max-height: calc(100% - 52px); padding: 6px; }
+  body.cf { --cfw: 116px; --gap: 6px; }
+  .cf-panel { right: 6px; width: var(--cfw); max-height: calc(100% - 52px); padding: 6px; }
   .cf-item { font-size: 10px; padding: 3px 3px 4px; }
   .seg a { padding: 3px 8px; font-size: 11px; gap: 4px; } .seg-icon { font-size: 12px; }
   .field .page-link { padding: 3px 8px; font-size: 11px; }
