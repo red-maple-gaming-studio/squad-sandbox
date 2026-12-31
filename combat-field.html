@@ -556,26 +556,55 @@
       work.drop = keep => { for (const q of queues) for (const name of ["now", "ahead"]) q[name] = q[name].filter(m => { const job = jobs.get(m.id); if (keep(job.group)) return true; jobs.delete(m.id); job.no(new Error("dropped")); return false; }); };
       return work;
     })();
+    // One unit's night shadows: a soft dark patch under the feet and one shadow per light, pointing away from it. They
+    // are worked out from where the unit stands right now (fx: its feet on the board), so a unit that walks off its
+    // tile takes them along and they turn and stretch as it passes the lights.
+    const nightParts = new Map();   // tile -> { g, sig }
+    const shadowSig = img => [img.dataset.lit || img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("width"), img.getAttribute("transform") || ""].join("|");
+    function nightShadows(where, img, fx) {
+      const gn = document.getElementById("g-night"), g = GEOM[where], fy = g.feetY, old = nightParts.get(where);
+      if (old) old.g.remove();
+      const box = el("g", {}, gn);
+      nightParts.set(where, { g: box, sig: shadowSig(img), img });
+      const src = img.dataset.lit || img.getAttribute("href"), H = Number(img.getAttribute("height")), flip = img.getAttribute("transform") || "";
+      // the patch and the shadows' length go by the unit's own height, not by a wide attack canvas
+      const idle = ANIMS[board[where.split(":")[0]][where.split(":")[1]]], Hb = idle ? idle.clips.idle.h * scaleOf(where.split(":")[0], board[where.split(":")[0]][where.split(":")[1]]) * depth(fy) : H;
+      const ls = lightsAt(fx, fy), sum = ls.reduce((t, l) => t + l.k, 0) || 1;
+      const base = { href: src, x: img.getAttribute("x"), y: img.getAttribute("y"), width: img.getAttribute("width"), height: H, filter: "url(#night-shadow)" };
+      el("ellipse", { cx: fx, cy: fy - 3, rx: Hb * 0.2, ry: Hb * 0.055, fill: "rgba(0,0,6,.5)", filter: "url(#night-contact)" }, box);
+      for (const l of ls) {
+        const share = l.k / sum;
+        if (share < 0.08) continue;
+        const len = Math.min(1.1, Math.max(0.4, 0.35 + l.dist / 900));
+        let across = l.ux * len, down = l.uy * 0.55 * len;   // where the head's shadow falls, per px of height
+        if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
+        el("image", { ...base, opacity: Math.min(1, share * 1.6).toFixed(2), transform: `translate(${fx} ${fy}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-fx} ${-fy}) ${flip}` }, box);
+      }
+    }
+    // While units play (walk out, attack, walk back, shoot) their night shadows follow them: each animation frame, a
+    // unit whose picture or place changed gets its shadows made again from where it is now; once more when Play ends.
+    let followed = false;
+    (function follow() {
+      requestAnimationFrame(follow);
+      if (!night || (!play && !followed)) return;
+      for (const [where, img] of Object.entries(spriteEls)) {
+        const rec = nightParts.get(where);
+        if (!rec || rec.img !== img || !img.dataset.ground || rec.sig === shadowSig(img)) continue;
+        const [x1, , x2] = img.dataset.ground.split(",").map(Number);
+        nightShadows(where, img, (x1 + x2) / 2);
+      }
+      followed = !!play;
+    })();
     function relightAll() {
       const gn = document.getElementById("g-night");
       gn.innerHTML = "";
+      nightParts.clear();
       aheadRun++;   // what was being asked for ahead of time was for the board as it was
       if (!night) return;
       for (const [where, img] of Object.entries(spriteEls)) {
         const [side, key] = where.split(":"), g = GEOM[where], row = Number(key[0]), flip = side === "red";
         const src = img.dataset.lit || img.getAttribute("href"), H = Number(img.getAttribute("height"));   // its daylight picture (pictureFor noted it)
-        // shadows first: they need only the picture's outline
-        const ls = lightsAt(g.feetX, g.feetY), sum = ls.reduce((t, l) => t + l.k, 0) || 1;
-        const base = { href: src, x: img.getAttribute("x"), y: img.getAttribute("y"), width: img.getAttribute("width"), height: H, filter: "url(#night-shadow)" };
-        el("ellipse", { cx: g.feetX, cy: g.feetY - 3, rx: H * 0.2, ry: H * 0.055, fill: "rgba(0,0,6,.5)", filter: "url(#night-contact)" }, gn);
-        for (const l of ls) {
-          const share = l.k / sum;
-          if (share < 0.08) continue;
-          const len = H * Math.min(1.1, Math.max(0.4, 0.35 + l.dist / 900));
-          let across = l.ux * len / H, down = l.uy * 0.55 * len / H;   // where the head's shadow falls, per px of height
-          if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
-          el("image", { ...base, opacity: Math.min(1, share * 1.6).toFixed(2), transform: `translate(${g.feetX} ${g.feetY}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-g.feetX} ${-g.feetY})${flip ? ` translate(${2 * g.feetX} 0) scale(-1 1)` : ""}` }, gn);
-        }
+        nightShadows(where, img, g.feetX);   // shadows first: they need only the picture's outline
         // every frame of its idle is made ahead of time, so the loop finds them ready
         const unit = board[side][key], clip = ANIMS[unit] && ANIMS[unit].clips.idle;
         if (clip && clip.frames > 1) aheadOf(() => { if (night && spriteEls[where] === img) for (let i = 0; i < clip.frames; i++) relitOf(img, where, animUrl(unit, "idle", i, side), true); });
