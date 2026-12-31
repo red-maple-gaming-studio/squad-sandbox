@@ -523,7 +523,7 @@ function flashHint(text) {
 // PAGE.combo: when one side holds `min` or more of the units `is` picks, they attack together instead of each on
 // its own. They glow and fade out, a summoned figure (a folder of frames: dir, frames, fps, w, h, its base point ax,
 // ay, scale k) plays once at their centre, facing the enemy; on frame `loose` its volley flies from the point `bow` of
-// its pictures and rains on the enemy units in their `cols` front columns, each of which is hit; from frame `back`
+// its pictures and rains on the enemy units in their `cols` back columns, each of which is hit; from frame `back`
 // the units fade in again.
 const comboKeys = side => {
   const C = PAGE.combo;
@@ -538,12 +538,13 @@ function preloadCombo() {
   comboLoaded = true;
   for (let i = 0; i < PAGE.combo.frames; i++) { const im = new Image(); im.src = comboUrl(i); (preloadCombo.keep ||= []).push(im); }
 }
-// the enemy units in their `cols` front columns; if nobody stands there, those of their nearest column that holds anyone
+// the enemy units in their `cols` back columns (the ones furthest from the attacker); if nobody stands there, those
+// of their nearest column that holds anyone
 function comboTargets(side, cols) {
-  const foe = side === "blue" ? "red" : "blue", order = foe === "red" ? [0, 1, 2] : [2, 1, 0];
+  const foe = side === "blue" ? "red" : "blue", order = foe === "red" ? [2, 1, 0] : [0, 1, 2];
   const inCol = c => [...new Set([0, 1, 2].map(r => holder(foe, `${r}-${c}`)).filter(Boolean))];
   let out = [...new Set(order.slice(0, cols).flatMap(inCol))];
-  if (!out.length) out = order.map(inCol).find(l => l.length) || [];
+  if (!out.length) out = [...order].reverse().map(inCol).find(l => l.length) || [];
   return out.map(k => ({ side: foe, key: k }));
 }
 function makeCombo(side, keys) {

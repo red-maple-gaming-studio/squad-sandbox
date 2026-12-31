@@ -133,7 +133,7 @@
       // into the hooded archer, who draws and looses a volley on frames 44-49; the arrows fade, then the spirit burns
       // away from frame 53). The Bowmen glow and fade out over `glow` seconds, the spirit stands at their centre (its
       // base point ax, ay there; k 0.44: about 410 px tall, over twice a unit), its volley leaves the point `bow` on
-      // frame `loose` and rains on every enemy in their 2 front columns (`each` arrows a unit), and the Bowmen come
+      // frame `loose` and rains on every enemy in their 2 back columns (not the front one) (`each` arrows a unit), and the Bowmen come
       // back from frame `back`.
       combo: { is: id => /bowman$/.test(id), min: 3, cols: 2, each: 2, dir: "assets/clans/anim/fire-spirit-archer", ext: "webp", ver: "?v=1", frames: 66, fps: 12, w: 720, h: 960, ax: 330, ay: 935, k: 0.44, glow: 0.7, loose: 43, back: 56, bow: [640, 190] },
       depth: [0.952, 1.051],   // units grow with the tiles' width from the back row to the front row
@@ -267,7 +267,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=47"></script>
+  <script src="battle.js?v=48"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
