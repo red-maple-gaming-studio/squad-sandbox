@@ -502,7 +502,8 @@ function enemyInFront(side, row) {
 function updatePlayButton() {
   const btn = $("btn-play");
   if (!btn) return;
-  const onBoard = SIDES.some(side => Object.values(board[side]).some(canPlay));
+  const onBoard = SIDES.some(side => Object.values(board[side]).some(canPlay)) || SIDES.some(side => comboKeys(side));
+  if (PAGE.combo && SIDES.some(side => comboKeys(side))) preloadCombo();
   btn.disabled = !onBoard || !!play;
   if ($("btn-skill")) $("btn-skill").disabled = !!play || !SIDES.some(side => Object.values(board[side]).some(id => canPlay(id) && ANIMS[id].skill));
   btn.title = onBoard ? "Play the animated units' attack" : PAGE.playHint || "Place a New Fighter on the board first";
@@ -518,13 +519,100 @@ function flashHint(text) {
 }
 
 // `only(id, side, key)`: which units take part (all that can, when left out).
+// ---------- a combo ----------
+// PAGE.combo: when one side holds `min` or more of the units `is` picks, they attack together instead of each on
+// its own. They glow and fade out, a summoned figure (a folder of frames: dir, frames, fps, w, h, its base point ax,
+// ay, scale k) plays once at their centre, facing the enemy; on frame `loose` its volley flies from the point `bow` of
+// its pictures and rains on the enemy units in their `cols` front columns, each of which is hit; from frame `back`
+// the units fade in again.
+const comboKeys = side => {
+  const C = PAGE.combo;
+  if (!C) return null;
+  const keys = KEYS.filter(k => board[side][k] && C.is(board[side][k]));
+  return keys.length >= C.min ? keys : null;
+};
+const comboUrl = i => `${PAGE.combo.dir}/${String(i).padStart(2, "0")}.${PAGE.combo.ext || "png"}${PAGE.combo.ver || ""}`;
+let comboLoaded = false;
+function preloadCombo() {
+  if (comboLoaded) return;
+  comboLoaded = true;
+  for (let i = 0; i < PAGE.combo.frames; i++) { const im = new Image(); im.src = comboUrl(i); (preloadCombo.keep ||= []).push(im); }
+}
+// the enemy units in their `cols` front columns; if nobody stands there, those of their nearest column that holds anyone
+function comboTargets(side, cols) {
+  const foe = side === "blue" ? "red" : "blue", order = foe === "red" ? [0, 1, 2] : [2, 1, 0];
+  const inCol = c => [...new Set([0, 1, 2].map(r => holder(foe, `${r}-${c}`)).filter(Boolean))];
+  let out = [...new Set(order.slice(0, cols).flatMap(inCol))];
+  if (!out.length) out = order.map(inCol).find(l => l.length) || [];
+  return out.map(k => ({ side: foe, key: k }));
+}
+function makeCombo(side, keys) {
+  const C = PAGE.combo, targets = comboTargets(side, C.cols || 2);
+  if (!targets.length) return null;
+  const gs = keys.map(k => geomOf(side, k)), dir = side === "blue" ? 1 : -1;
+  const x = gs.reduce((s, g) => s + g.feetX, 0) / gs.length, y = gs.reduce((s, g) => s + g.feetY, 0) / gs.length + (C.drop || 0);
+  const t0 = C.glow, tL = t0 + C.loose / C.fps, from = [x + dir * (C.bow[0] - C.ax) * C.k, y + (C.bow[1] - C.ay) * C.k];
+  const c = { side, x, y, dir, t0, imgs: keys.map(k => spriteEls[`${side}:${k}`]), total: t0 + C.frames / C.fps + 0.2, tBack: t0 + C.back / C.fps, arrows: [], hits: [] };
+  targets.forEach((tg, n) => {
+    const g = geomOf(tg.side, tg.key), img = spriteEls[`${tg.side}:${tg.key}`];
+    let first = Infinity;
+    for (let a = 0; a < (C.each || 2); a++) {
+      const to = [g.feetX - dir * 10 + (a ? (a % 2 ? 14 : -14) : 0), g.feetY - (40 + 45 * a) * depth(g.feetY)];
+      const start = tL + (n * 0.07 + a * 0.16) % (C.spread || 0.45), dist = Math.hypot(to[0] - from[0], to[1] - from[1]), flight = 0.45 + dist / 2600;
+      c.arrows.push({ t0: start, t1: start + flight, from, to, arc: 120 + dist * 0.22 });
+      first = Math.min(first, start + flight);
+    }
+    c.hits.push([img, first]);
+  });
+  return c;
+}
+function drawCombo(c, t) {
+  const C = PAGE.combo;
+  // the units: a glow, then gone while the figure stands, then back
+  const out = Math.min(1, Math.max(0, (t - C.glow * 0.45) / (C.glow * 0.55))), back = Math.min(1, Math.max(0, (t - c.tBack) / Math.max(0.01, c.total - 0.2 - c.tBack)));
+  const o = t >= c.tBack ? back : 1 - out;
+  for (const img of c.imgs) { img.setAttribute("opacity", o.toFixed(3)); img.classList.toggle("combo-glow", t < C.glow || (t >= c.tBack && back < 1)); }
+  // the figure
+  const i = Math.floor((t - c.t0) * C.fps), on = i >= 0 && i < C.frames;
+  if (!on) { if (c.el) { c.el.remove(); c.el = null; } }
+  else {
+    if (!c.el) {
+      c.el = el("image", { class: "combo-fx", "pointer-events": "none", x: c.x - C.ax * C.k, y: c.y - C.ay * C.k, width: C.w * C.k, height: C.h * C.k }, $("g-fx"));
+      if (c.dir < 0) c.el.setAttribute("transform", `translate(${2 * c.x} 0) scale(-1 1)`);
+    }
+    const url = comboUrl(i);
+    if (c.el.getAttribute("href") !== url) c.el.setAttribute("href", url);
+  }
+  // the volley: glowing arrows on a high arc, nose down as they land
+  for (const a of c.arrows) {
+    const live = t >= a.t0 && t < a.t1;
+    if (!live) { if (a.el) { a.el.remove(); a.el = null; } continue; }
+    if (!a.el) {
+      a.el = el("g", { class: "combo-arrow", "pointer-events": "none" }, $("g-fx"));
+      el("line", { x1: -46, y1: 0, x2: 0, y2: 0, stroke: C.colour || "#ff7a1a", "stroke-width": 9, "stroke-linecap": "round", opacity: 0.35 }, a.el);
+      el("line", { x1: -38, y1: 0, x2: 0, y2: 0, stroke: C.core || "#ffe08a", "stroke-width": 3, "stroke-linecap": "round" }, a.el);
+      el("polygon", { points: "0,-5 12,0 0,5", fill: C.core || "#ffe08a" }, a.el);
+    }
+    const u = (t - a.t0) / (a.t1 - a.t0), dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1];
+    const x = a.from[0] + dx * u, y = a.from[1] + dy * u - a.arc * 4 * u * (1 - u);
+    a.el.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(dy - a.arc * 4 * (1 - 2 * u), dx) * 180 / Math.PI).toFixed(1)})`);
+  }
+}
+
 function startPlay(only) {
   if (play) return;
   if (armed) setArmed(armed);
-  const actors = [];
+  const actors = [], combos = [], joined = new Set();
   let missing = 0;
+  if (typeof only !== "function") for (const side of SIDES) {
+    const keys = comboKeys(side), c = keys && makeCombo(side, keys);
+    if (!c) continue;
+    combos.push(c);
+    for (const k of keys) joined.add(`${side}:${k}`);
+  }
   for (const side of SIDES) for (const k of KEYS) {
     const id = board[side][k];
+    if (joined.has(`${side}:${k}`)) continue;   // in a combo: no shot of its own
     if (!canPlay(id) || (typeof only === "function" && !only(id, side, k))) continue;
     const A = ANIMS[id];
     const img = spriteEls[`${side}:${k}`];
@@ -636,17 +724,18 @@ function startPlay(only) {
       gs.insertBefore(a.ghost, img.nextSibling);
     }
   }
-  if (!actors.length) { flashHint("No enemy in the animated unit's row to attack"); return; }
+  if (!actors.length && !combos.length) { flashHint("No enemy in the animated unit's row to attack"); return; }
   if (missing) flashHint("An animated unit with no enemy in its row stays put");
   // Every hit plays its own reaction on its target. A unit's hits queue up: one that lands while a reaction is still
   // playing (or right on top of another) waits and plays straight after it, HIT_GAP apart, so each one shows.
   const landed = new Map();
   for (const a of actors) for (const tg of a.targets || (a.target ? [a.target] : [])) landed.set(tg, [...(landed.get(tg) || []), ...(a.hitTimes || [a.hitWindow[0]])]);
+  for (const c of combos) for (const [tg, at] of c.hits) landed.set(tg, [...(landed.get(tg) || []), at]);
   const hits = [...landed].map(([target, times]) => {
     let free = 0;
     return { target, windows: times.sort((x, y) => x - y).map(t => { const s = Math.max(t, free); free = s + HIT_FLASH + HIT_GAP; return [s, s + HIT_FLASH]; }) };
   });
-  play = { actors, hits, end: Math.max(0, ...hits.map(h => h.windows.at(-1)[1])), t0: performance.now() };
+  play = { actors, combos, hits, end: Math.max(0, ...hits.map(h => h.windows.at(-1)[1]), ...combos.map(c => c.total)), t0: performance.now() };
   document.body.classList.add("playing");
   updatePlayButton();
 }
@@ -780,9 +869,11 @@ function tick(now) {
       playFrame(a, t);
       if (t < a.total) done = false;
     }
+    for (const c of play.combos) drawCombo(c, t);
     for (const h of play.hits) h.target.classList.toggle("hit", h.windows.some(w => t >= w[0] && t < w[1]));
     if (t < play.end) done = false;
     if (done) {
+      for (const c of play.combos) for (const img of c.imgs) { img.removeAttribute("opacity"); img.classList.remove("combo-glow"); }
       play = null;
       idleT0 = now;
       $("g-fx").innerHTML = "";

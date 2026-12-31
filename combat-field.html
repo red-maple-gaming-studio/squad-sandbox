@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=26">
+  <link rel="stylesheet" href="battle.css?v=27">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -27,7 +27,7 @@
       <a href="sword-qi.html"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
       <a href="combat-field.html" aria-current="page"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
     </nav>
-    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Red Dragon Bowman or the Ly Dragon Pikeman on the board first">▶ Play</button>
+    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Red Dragon Bowman, the Ly Dragon Pikeman or 3 Bowmen on the board first">▶ Play</button>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
@@ -128,6 +128,14 @@
       // the daylight shadow: each unit's own outline (weapon included) laid on the ground from its soles, all the same
       // way (up and to the right); longer and sharper than the other pages', with a dark patch under the feet
       shadow: { lean: 0.62, flat: 0.3, contact: 0.3 },
+      // The Bowman combo: with 3 or more Bowmen (of any clan) on one side, Play makes them one fire spirit archer
+      // instead of single shots. spirit-archer-draw-fade-v4-12fps.zip: 66 frames at 12 fps, 720x960 (a flame flares up
+      // into the hooded archer, who draws and looses a volley on frames 44-49; the arrows fade, then the spirit burns
+      // away from frame 53). The Bowmen glow and fade out over `glow` seconds, the spirit stands at their centre (its
+      // base point ax, ay there; k 0.44: about 410 px tall, over twice a unit), its volley leaves the point `bow` on
+      // frame `loose` and rains on every enemy in their 2 front columns (`each` arrows a unit), and the Bowmen come
+      // back from frame `back`.
+      combo: { is: id => /bowman$/.test(id), min: 3, cols: 2, each: 2, dir: "assets/clans/anim/fire-spirit-archer", ext: "webp", ver: "?v=1", frames: 66, fps: 12, w: 720, h: 960, ax: 330, ay: 935, k: 0.44, glow: 0.7, loose: 43, back: 56, bow: [640, 190] },
       depth: [0.952, 1.051],   // units grow with the tiles' width from the back row to the front row
       grid: true,
       countY: 440,   // the count pills sit just above the grids: the top of the picture is under the top bar
@@ -250,7 +258,7 @@
       // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
       // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
       // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
-      playHint: "Place the Red Dragon Bowman or the Ly Dragon Pikeman on the board first",
+      playHint: "Place the Red Dragon Bowman, the Ly Dragon Pikeman or 3 Bowmen on the board first",
       scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.492, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.498, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503,
         "cm2-jade-dragon-fighter": 0.494, "cm2-jade-dragon-pikeman": 0.446, "cm2-jade-dragon-axeman": 0.497, "cm2-jade-dragon-bowman": 0.497, "cm2-jade-dragon-novice": 0.523, "cm2-jade-dragon-medic": 0.497, "cm2-jade-dragon-rider": 0.497, "cm2-ly-dragon-fighter": 0.501, "cm2-ly-dragon-pikeman": 0.469, "cm2-ly-dragon-axeman": 0.498, "cm2-ly-dragon-bowman": 0.505, "cm2-ly-dragon-novice": 0.516, "cm2-ly-dragon-medic": 0.521, "cm2-ly-dragon-rider": 0.5, "cm2-frost-dragon-fighter": 0.5, "cm2-frost-dragon-pikeman": 0.469, "cm2-frost-dragon-axeman": 0.497, "cm2-frost-dragon-bowman": 0.495, "cm2-frost-dragon-novice": 0.503, "cm2-frost-dragon-medic": 0.503, "cm2-frost-dragon-rider": 0.497, "cm2-black-dragon-rider": 0.503 },
       sample: {
@@ -259,7 +267,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=46"></script>
+  <script src="battle.js?v=47"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
@@ -560,11 +568,11 @@
     // are worked out from where the unit stands right now (fx: its feet on the board), so a unit that walks off its
     // tile takes them along and they turn and stretch as it passes the lights.
     const nightParts = new Map();   // tile -> { g, sig }
-    const shadowSig = img => [img.dataset.lit || img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("width"), img.getAttribute("transform") || ""].join("|");
+    const shadowSig = img => [img.dataset.lit || img.getAttribute("href"), img.getAttribute("x"), img.getAttribute("width"), img.getAttribute("transform") || "", img.getAttribute("opacity") || ""].join("|");
     function nightShadows(where, img, fx) {
       const gn = document.getElementById("g-night"), g = GEOM[where], fy = g.feetY, old = nightParts.get(where);
       if (old) old.g.remove();
-      const box = el("g", {}, gn);
+      const box = el("g", { opacity: img.getAttribute("opacity") || 1 }, gn);   // a unit that fades (into a combo) takes its shadows with it
       nightParts.set(where, { g: box, sig: shadowSig(img), img });
       const src = img.dataset.lit || img.getAttribute("href"), H = Number(img.getAttribute("height")), flip = img.getAttribute("transform") || "";
       // the patch and the shadows' length go by the unit's own height, not by a wide attack canvas
