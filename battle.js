@@ -730,7 +730,7 @@ const shadowOf = new Map();
 function syncShadows() {
   const gsh = $("g-shadows");
   for (const [img, sh] of shadowOf) if (!img.isConnected) { sh.remove(); shadowOf.delete(img); }
-  for (const img of document.querySelectorAll("#g-sprites image, #g-preview image")) {
+  for (const img of document.querySelectorAll("#g-sprites image:not(.torch-lit), #g-preview image")) {   // (not a page's own light layers)
     let sh = shadowOf.get(img);
     if (!sh) { sh = el("image", { filter: "url(#unit-shadow)" }, gsh); shadowOf.set(img, sh); }
     const flip = img.getAttribute("transform") || "";

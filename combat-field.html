@@ -32,6 +32,11 @@
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
       <button type="button" id="btn-grid" aria-pressed="true" title="Show or hide the grid lines and the blue and red tiles">Grid: On</button>
       <button type="button" id="btn-tint" aria-pressed="true" title="Show or hide the blue and red tile colour">Tile colour: On</button>
+      <div class="zoom-group torch-group" role="group" aria-label="Torch light on dark maps" title="The Red Dragon Novice's flame as a light on dark maps">
+        <button type="button" data-torch="off" aria-pressed="false">Light: Off</button>
+        <button type="button" data-torch="12" aria-pressed="false" title="Level 1+2: pool of light, warm tint, torch shadows">Level 1+2</button>
+        <button type="button" data-torch="3" aria-pressed="true" title="Level 3: the same, with only the side facing the flame lit">Level 3</button>
+      </div>
       <div class="zoom-group" role="group" aria-label="Zoom">
         <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
         <button type="button" id="btn-zoom-reset" title="Reset zoom">100%</button>
@@ -73,9 +78,12 @@
             </filter>
           </defs>
           <g id="g-splash"></g>
+          <g id="g-torch-pool" pointer-events="none"></g>
           <g id="g-night"></g>
+          <g id="g-torch" pointer-events="none"></g>
           <g id="g-shadows"></g>
           <g id="g-sprites"></g>
+          <g id="g-torch-glow" pointer-events="none"></g>
           <g id="g-fx"></g>
           <g id="g-preview"></g>
         </svg>
@@ -162,7 +170,10 @@
         // Red Dragon Novice: idle v2 (red-dragon-novice-idle-v2.zip, a small flame on the staff), 24 frames at 6 fps, at the
         // still's size on a taller canvas: he stands 13 px further right and 50 px lower in it. His still stays in assets/clans.
         // glow: the part of his frames that holds the staff's flame [x1, y1, x2, y2]; a dark map leaves the fire in it unlit.
-        "red-dragon-novice": { name: "Red Dragon Novice", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 178, h: 432, ax: 103, ay: 429, ground: [68, 429, 138, 429], dir: "assets/clans/anim/red-dragon-novice/idle", ext: "webp", glow: [0, 0, 70, 118] } } },
+        "red-dragon-novice": { name: "Red Dragon Novice", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 178, h: 432, ax: 103, ay: 429, ground: [68, 429, 138, 429], dir: "assets/clans/anim/red-dragon-novice/idle", ext: "webp", glow: [0, 0, 70, 118] } },
+          // his staff's flame is a light on dark maps (see "carried lights" below): at = the flame in his idle frames,
+          // radius in tiles, flicker = how strong it is on each idle frame (the flame dies back to a glowing crystal).
+          light: { at: [33, 68], colour: [255, 150, 60], radius: 2.5, strength: 1, flicker: [0.71, 0.72, 0.72, 0.76, 0.88, 0.99, 1, 0.99, 1, 0.98, 0.99, 0.98, 0.99, 1, 1, 1, 1, 0.98, 0.75, 0.7, 0.71, 0.71, 0.71, 0.72] } },
         // Red Dragon Rider: idle v4 (red-dragon-rider-idle-v4.zip, pats the horse), 24 frames at 6 fps, 1% larger than the
         // still (so the scale is 1% smaller) on a wider canvas, feet line at y 510. His still stays in assets/clans.
         "red-dragon-rider": { name: "Red Dragon Rider", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 368, h: 515, ax: 167, ay: 510, ground: [57, 510, 277, 510], dir: "assets/clans/anim/red-dragon-rider/idle", ext: "webp" } } },
@@ -196,7 +207,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=40"></script>
+  <script src="battle.js?v=41"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
@@ -383,7 +394,9 @@
       if (pic.complete && pic.naturalWidth) paint(); else pic.addEventListener("load", paint, { once: true });
     }
     // battle.js draws the units again after every change: relight them each time, before the browser paints
-    new MutationObserver(relightAll).observe(document.getElementById("g-sprites"), { childList: true });
+    // (not for the side-light pictures the carried lights put in between the units themselves)
+    const unitsRedrawn = changes => changes.some(m => [...m.addedNodes, ...m.removedNodes].some(n => !(n.classList && n.classList.contains("torch-lit"))));
+    new MutationObserver(changes => { if (unitsRedrawn(changes)) relightAll(); }).observe(document.getElementById("g-sprites"), { childList: true });
     // a unit with a moving idle gets a new picture every frame: relight each one as battle.js puts it in
     new MutationObserver(changes => {
       if (!night) return;
@@ -391,9 +404,256 @@
         const src = img.getAttribute("href");
         if (!src || src.startsWith("data:")) continue;
         const where = Object.keys(spriteEls).find(w => spriteEls[w] === img);
-        if (where) relightOne(img, where, src);
+        if (!where) continue;
+        relightOne(img, where, src);
+        if (torchParts) {   // its torch shadows and its lit side move with it
+          for (const [sh, , , w] of torchParts.shadows) if (w === where) sh.setAttribute("href", src);
+          for (const [im, near, ov] of torchParts.units) if (im === img && ov) sideLight(ov, img, where, src, near, torchParts.lights);
+        }
       }
     }).observe(document.getElementById("g-sprites"), { attributes: true, attributeFilter: ["href"], subtree: true });
+    // ---------- carried lights: a unit's torch, flame or spell as a real light on a dark map ----------
+    // A light is { x, y (the ground under it), fx, fy (the flame itself), colour [r, g, b], R (reach in tiles), k (strength
+    // now) }. A unit carries one when its entry has `light` (see the Red Dragon Novice); a fixed one (a brazier, a fire
+    // spell) goes in extraLights as { x, y, h (height above the ground, px), colour, radius, strength }. Each light gives:
+    //   1. a soft pool of its colour on the ground, strongest under the flame and gone at its reach, and a small bloom
+    //      round the flame;
+    //   2. a tint of its colour over every unit within reach, on top of the night relight, stronger the closer it stands
+    //      (a colour filter on the unit's picture: no picture is redrawn for it);
+    //      or, at level 3, light on the side of each unit that faces the flame only, the far side left in the night's
+    //      shade: see "side lighting" below;
+    //   3. a second shadow from every unit within reach, lying away from the flame, longer and fainter with distance and
+    //      gone at the reach. The map's own shadows stay as they are.
+    // A carried light's strength follows its unit's idle frames (`flicker`, eased between frames, so it never blinks).
+    // Everything follows the board: a moved Novice, a unit stepping in or out of reach, and the tile a dragged unit hangs
+    // over. Day maps have none of it. Distances are in tiles (a tile's width across, a row's depth up and down).
+    // The top bar's Light buttons pick how much of it shows: Off, Level 1+2 (pool, tint, shadows) or Level 3 (pool, side
+    // lighting, shadows); the choice is remembered.
+    // tint, pool, glow, shadow, side: strengths of the parts; every: ms between updates; front: how far towards the viewer
+    // a flame is held (tiles), so its holder's front is lit too; bulge, detail: how round and how rough a unit's shape is
+    // taken to be for side lighting.
+    const TORCH = { tint: 1.5, pool: 0.7, glow: 0.4, shadow: 0.8, side: 1.5, every: 50, front: 0.35, bulge: 3, detail: 3 };
+    const TORCHKEY = "squad-sandbox:combat-field:torch-light:v1";
+    let torchMode = "3"; try { torchMode = localStorage.getItem(TORCHKEY) || "3"; } catch (_) { /* storage may be off */ }
+    if (!["off", "12", "3"].includes(torchMode)) torchMode = "3";
+    function setTorch(mode) {
+      torchMode = mode; torchStale = true;
+      for (const b of document.querySelectorAll(".torch-group button")) b.setAttribute("aria-pressed", String(b.dataset.torch === mode));
+      try { localStorage.setItem(TORCHKEY, mode); } catch (_) { /* storage may be off */ }
+    }
+    for (const b of document.querySelectorAll(".torch-group button")) b.addEventListener("click", () => setTorch(b.dataset.torch));
+    const extraLights = [];
+    const gPool = document.getElementById("g-torch-pool"), gTorch = document.getElementById("g-torch"), gGlow = document.getElementById("g-torch-glow");
+    const torchDefs = gPool.ownerSVGElement.querySelector("defs");
+    const tileX = Math.abs(GEOM["blue:0-1"].feetX - GEOM["blue:0-0"].feetX), tileY = Math.abs(GEOM["blue:1-0"].feetY - GEOM["blue:0-0"].feetY);
+    const made = new Set();
+    // a fill that fades from the light's colour in the middle to nothing at the rim
+    function fadeFill(colour) {
+      const id = `fade-${colour.join("-")}`;
+      if (!made.has(id)) {
+        made.add(id);
+        const g = el("radialGradient", { id }, torchDefs);
+        for (const [at, a] of [[0, 1], [0.3, 0.55], [0.65, 0.16], [1, 0]]) el("stop", { offset: at, "stop-color": `rgb(${colour.join(",")})`, "stop-opacity": a }, g);
+      }
+      return `url(#${id})`;
+    }
+    // the filter that adds light of that much red, green and blue to a unit's picture, by how bright each of its pixels is
+    function litFilter(add) {
+      const q = add.map(v => Math.min(24, Math.round(v * 12)));
+      if (!(q[0] + q[1] + q[2])) return "";
+      const id = `lit-${q.join("-")}`;
+      if (!made.has(id)) {
+        made.add(id);
+        const [r, g, b] = q.map(v => v / 12 * TORCH.tint), f = el("filter", { id, x: "0", y: "0", width: "1", height: "1", "color-interpolation-filters": "sRGB" }, torchDefs);
+        el("feColorMatrix", { type: "matrix", values: [1 + r * 0.35, r * 0.5, r * 0.25, 0, 0, g * 0.35, 1 + g * 0.5, g * 0.25, 0, 0, b * 0.35, b * 0.5, 1 + b * 0.25, 0, 0, 0, 0, 0, 1, 0].map(v => +v.toFixed(3)).join(" ") }, f);
+      }
+      return `url(#${id})`;
+    }
+    // ---- side lighting (level 3) ----
+    // Each unit picture gets a normal map, made here the first time the picture is lit and kept: its outline rounded
+    // into a dome (the picture's alpha, blurred narrow and wide) with some surface detail from its brightness. No file
+    // is made or changed; an idle's frames each get their own, so the lighting moves with the animation.
+    // With it, a light's share on every pixel is how squarely that pixel's surface faces the flame. The result, the
+    // light alone on black, is laid over the unit as a second picture that adds to it (screen blend), faded by the
+    // flame's flicker. A layer is kept per picture, tile and set of lights.
+    const normalMaps = new Map(), sideLayers = new Map();
+    function boxBlur(src, w, h, r, passes) {
+      let a = src, b = new Float32Array(w * h);
+      const run = (from, to, n, step, base) => {   // one line of n values, `step` apart
+        let sum = 0; const win = 2 * r + 1;
+        for (let i = -r; i <= r; i++) sum += i >= 0 && i < n ? from[base + i * step] : 0;
+        for (let i = 0; i < n; i++) { to[base + i * step] = sum / win; const out = i - r, inn = i + r + 1; sum += (inn < n ? from[base + inn * step] : 0) - (out >= 0 ? from[base + out * step] : 0); }
+      };
+      for (let p = 0; p < passes; p++) {
+        for (let y = 0; y < h; y++) run(a, b, w, 1, y * w);
+        const c = a === src ? new Float32Array(w * h) : a;
+        for (let x = 0; x < w; x++) run(b, c, h, w, x);
+        a = c;
+      }
+      return a;
+    }
+    function normalMapOf(pic, src) {
+      let m = normalMaps.get(src);
+      if (m) return m;
+      const w = pic.naturalWidth, h = pic.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(pic, 0, 0);
+      const px = cx.getImageData(0, 0, w, h).data, al = new Float32Array(w * h), lum = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) { al[i] = px[i * 4 + 3] / 255; lum[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255 * al[i]; }
+      const r1 = Math.max(2, Math.round(w * 0.05)), dome = boxBlur(al, w, h, r1, 3), wide = boxBlur(al, w, h, Math.round(w * 0.14), 2), rough = boxBlur(lum, w, h, 1, 1);
+      const nx = new Int8Array(w * h), ny = new Int8Array(w * h), nz = new Int8Array(w * h);
+      const H = i => (0.55 * dome[i] + 0.45 * wide[i]) * r1 * TORCH.bulge + rough[i] * TORCH.detail;   // the height of the shape, px
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!px[i * 4 + 3]) continue;
+        const dx = (H(x < w - 1 ? i + 1 : i) - H(x ? i - 1 : i)) / 2, dy = (H(y < h - 1 ? i + w : i) - H(y ? i - w : i)) / 2, n = 127 / Math.hypot(dx, dy, 1);
+        nx[i] = -dx * n; ny[i] = -dy * n; nz[i] = n;
+      }
+      if (normalMaps.size > 700) normalMaps.clear();
+      normalMaps.set(src, m = { w, h, px, nx, ny, nz });
+      return m;
+    }
+    // (for a look at one: normalMapPicture("assets/clans/jade-dragon-fighter.webp?v=3") in the console gives its picture)
+    window.normalMapPicture = src => new Promise(done => { const im = new Image(); im.onload = () => {
+      const m = normalMapOf(im, src), cv = document.createElement("canvas"); cv.width = m.w; cv.height = m.h;
+      const cx = cv.getContext("2d"), d = cx.createImageData(m.w, m.h);
+      for (let i = 0; i < m.w * m.h; i++) { d.data[i * 4] = 128 + m.nx[i]; d.data[i * 4 + 1] = 128 - m.ny[i]; d.data[i * 4 + 2] = 128 + m.nz[i]; d.data[i * 4 + 3] = m.px[i * 4 + 3]; }
+      cx.putImageData(d, 0, 0); done(cv.toDataURL("image/png")); }; im.src = src; });
+    // the light on one unit picture standing on its tile: its own colours, lit where its surface faces each flame
+    function sideLayer(pic, src, img, where, near, lights) {
+      const m = normalMapOf(pic, src), { w, h, px, nx, ny, nz } = m, g = GEOM[where], flip = where.startsWith("red"), glow = glowOf(src);
+      const X0 = Number(img.getAttribute("x")), Y0 = Number(img.getAttribute("y")), kk = Number(img.getAttribute("width")) / w;
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d"), out = cx.createImageData(w, h), o = out.data;
+      // a red unit's picture is drawn mirrored, so its lights are mirrored too
+      const ls = near.map(([li, wgt]) => { const l = lights[li]; return { x: flip ? 2 * g.feetX - l.fx : l.fx, y: l.fy, z: (l.y - g.feetY) * tileX / tileY + TORCH.front * tileX,
+        c: l.colour.map(v => v / 255 * wgt * l.base * TORCH.side) }; });
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+        const i = yy * w + xx, a = px[i * 4 + 3];
+        if (!a) continue;
+        o[i * 4 + 3] = a;
+        if (glow && xx >= glow[0] && xx < glow[2] && yy >= glow[1] && yy < glow[3]) continue;   // the flame itself: as it is
+        let r = 0, gr = 0, b = 0;
+        for (const l of ls) {
+          const lx = l.x - (X0 + xx * kk), up = (Y0 + yy * kk) - l.y, dot = (nx[i] * lx - ny[i] * up + nz[i] * l.z) / (127 * Math.hypot(lx, up, l.z));
+          if (dot <= 0.05) continue;
+          const t = Math.min(1, (dot - 0.05) / 0.7), s = t * t * (3 - 2 * t);
+          r += l.c[0] * s; gr += l.c[1] * s; b += l.c[2] * s;
+        }
+        o[i * 4] = px[i * 4] * r; o[i * 4 + 1] = px[i * 4 + 1] * gr; o[i * 4 + 2] = px[i * 4 + 2] * b;
+      }
+      cx.putImageData(out, 0, 0);
+      return cv.toDataURL("image/png");
+    }
+    // put a unit's side-light picture in for the picture it shows now (when that picture has loaded)
+    function sideLight(ov, img, where, src, near, lights) {
+      const key = `${torchSig}|${where}|${src}`;
+      ov.dataset.src = src;
+      for (const a of ["x", "y", "width", "height", "transform"]) { const v = img.getAttribute(a); if (v === null) ov.removeAttribute(a); else if (ov.getAttribute(a) !== v) ov.setAttribute(a, v); }
+      const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
+      const paint = () => {
+        if (!ov.isConnected || ov.dataset.src !== src) return;   // the unit has moved on to another frame
+        if (!sideLayers.has(key)) { if (sideLayers.size > 900) sideLayers.clear(); sideLayers.set(key, sideLayer(pic, src, img, where, near, lights)); }
+        ov.setAttribute("href", sideLayers.get(key));
+      };
+      if (sideLayers.has(key) || (pic.complete && pic.naturalWidth)) paint(); else pic.addEventListener("load", paint, { once: true });
+    }
+    // the lights there are now
+    function lightsNow(now) {
+      const out = [];
+      const carried = (side, key, id, from) => {
+        const L = ANIMS[id] && ANIMS[id].light, g = GEOM[`${side}:${key}`];
+        if (!L || !g) return;
+        const c = ANIMS[id].clips.idle, k = (c.k || scaleOf(side, id)) * depth(g.feetY), fx = g.feetX + (L.at[0] - c.ax) * k * (side === "red" ? -1 : 1);
+        let level = 1;
+        if (L.flicker) {   // between this idle frame's strength and the next one's
+          const n = Math.max(0, now - idleT0) / 1000 * c.fps + (idlePhase[from + id] || 0), i = Math.floor(n) % c.frames;
+          level = L.flicker[i] + (L.flicker[(i + 1) % c.frames] - L.flicker[i]) * (n % 1);
+        }
+        out.push({ x: fx, y: g.feetY, fx, fy: g.feetY + (L.at[1] - c.ay) * k, colour: L.colour || WARM, R: L.radius || 2.5, base: L.strength ?? 1, level, k: (L.strength ?? 1) * level });
+      };
+      const moving = typeof drag !== "undefined" && drag && drag.active && drag.over ? drag : null;   // a unit held over a tile lights from there
+      for (const side of SIDES) for (const [key, id] of Object.entries(board[side])) {
+        const held = moving && moving.from && moving.from.side === side && moving.from.key === key;
+        carried(held ? moving.over.side : side, held ? moving.over.key : key, id, `${side}:${key}`);
+      }
+      if (moving && !moving.from) carried(moving.over.side, moving.over.key, moving.unit, "");
+      for (const L of extraLights) out.push({ x: L.x, y: L.y, fx: L.x, fy: L.y - (L.h || 0), colour: L.colour || WARM, R: L.radius || 2.5, base: L.strength ?? 1, level: 1, k: L.strength ?? 1 });
+      return out;
+    }
+    let torchSig = "", torchStale = true, torchAt = 0, torchParts = null;   // torchParts: what was drawn for the lights, to fade with them
+    setTorch(torchMode);
+    function torchBuild(lights) {
+      gPool.innerHTML = ""; gTorch.innerHTML = ""; gGlow.innerHTML = "";
+      for (const old of document.querySelectorAll("#g-sprites .torch-lit")) old.remove();
+      const parts = { pools: [], glows: [], shadows: [], units: [], lights };
+      lights.forEach((l, li) => {
+        parts.pools.push([el("ellipse", { cx: l.x, cy: l.y, rx: l.R * tileX, ry: l.R * tileY, fill: fadeFill(l.colour), style: "mix-blend-mode: screen" }, gPool), li]);
+        parts.glows.push([el("circle", { cx: l.fx, cy: l.fy, r: tileX * 0.42, fill: fadeFill(l.colour), style: "mix-blend-mode: screen" }, gGlow), li]);
+      });
+      for (const [where, img] of Object.entries(spriteEls)) {
+        const g = GEOM[where], H = Number(img.getAttribute("height")), flip = where.startsWith("red"), near = [];
+        const src = img.dataset.day || img.getAttribute("href");
+        lights.forEach((l, li) => {
+          const vx = (l.x - g.feetX) / tileX, vy = (l.y - g.feetY) / tileY, d = Math.hypot(vx, vy);
+          if (d >= l.R) return;
+          near.push([li, (1 - (d / l.R) ** 2) ** 2]);
+          const o = TORCH.shadow * (1 - d / l.R) * Math.min(1, (d - 0.3) / 0.5);   // none from the unit that holds the light
+          if (o <= 0.02) return;
+          const len = 0.45 + 0.75 * d / l.R;   // of the unit's height
+          let across = vx / d * len, down = vy / d * 0.55 * len;
+          if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
+          const sh = el("image", { href: src, x: img.getAttribute("x"), y: img.getAttribute("y"), width: img.getAttribute("width"), height: H, filter: "url(#night-shadow)",
+            transform: `translate(${g.feetX} ${g.feetY}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-g.feetX} ${-g.feetY})${flip ? ` translate(${2 * g.feetX} 0) scale(-1 1)` : ""}` }, gTorch);
+          parts.shadows.push([sh, li, o, where]);
+        });
+        let ov = null;
+        if (torchMode === "3" && near.length) {   // the lit side: a second picture straight after the unit's own, so units in front still cover it
+          ov = el("image", { class: "torch-lit", "pointer-events": "none", style: "mix-blend-mode: screen" });
+          img.after(ov);
+          sideLight(ov, img, where, src, near, lights);
+        }
+        parts.units.push([img, near, ov, where]);
+      }
+      return parts;
+    }
+    function torchTick(now) {
+      requestAnimationFrame(torchTick);
+      if (now - torchAt < TORCH.every) return;
+      torchAt = now;
+      const lights = night && torchMode !== "off" ? lightsNow(now) : [];
+      if (!lights.length) {
+        if (torchParts) {
+          gPool.innerHTML = ""; gTorch.innerHTML = ""; gGlow.innerHTML = "";
+          for (const [img, , ov] of torchParts.units) { img.removeAttribute("filter"); if (ov) ov.remove(); }
+          torchParts = null; torchSig = "";
+        }
+        return;
+      }
+      const sig = night.id + torchMode + lights.map(l => `|${Math.round(l.x)},${Math.round(l.y)},${l.R},${l.colour}`).join("");
+      if (torchStale || sig !== torchSig || !torchParts) {
+        if (torchParts) for (const [img] of torchParts.units) img.removeAttribute("filter");
+        torchSig = sig; torchStale = false; torchParts = torchBuild(lights);
+      }
+      for (const [e, li] of torchParts.pools) e.setAttribute("opacity", (TORCH.pool * lights[li].k).toFixed(3));
+      for (const [e, li] of torchParts.glows) e.setAttribute("opacity", (TORCH.glow * lights[li].k).toFixed(3));
+      for (const [e, li, o] of torchParts.shadows) e.setAttribute("opacity", Math.min(1, o * lights[li].k).toFixed(3));
+      for (const [img, near, ov] of torchParts.units) {
+        if (ov) {   // level 3: the lit side fades with its lights' flicker
+          let sum = 0, weight = 0;
+          for (const [li, w] of near) { sum += lights[li].level * w; weight += w; }
+          ov.setAttribute("opacity", Math.min(1, weight ? sum / weight : 1).toFixed(3));
+          continue;
+        }
+        if (torchMode === "3") continue;
+        const add = [0, 0, 0];
+        for (const [li, w] of near) for (let c = 0; c < 3; c++) add[c] += lights[li].colour[c] / 255 * w * lights[li].k;
+        const f = litFilter(add);
+        if ((img.getAttribute("filter") || "") !== f) { if (f) img.setAttribute("filter", f); else img.removeAttribute("filter"); }
+      }
+    }
+    // battle.js drew the units again: their pictures are new, so the lights' parts are made again on the next update
+    new MutationObserver(changes => { if (unitsRedrawn(changes)) torchStale = true; }).observe(document.getElementById("g-sprites"), { childList: true });
+    requestAnimationFrame(torchTick);
     var nightStarted = true;
     nightFor(current);
 
