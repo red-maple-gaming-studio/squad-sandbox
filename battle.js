@@ -699,15 +699,18 @@ function startPlay(only) {
       const speed = !W ? DASH_SPEED * depth(g.feetY) : far && D > far.dist ? Math.min(far.max, base * D / far.dist) : base;
       const walk = D / speed, wfps = W ? W.fps * speed / base : undefined;
       const at = A.clips.attack;
+      // attackFar { base, max, from, to }: the attack clip plays `base` times its own pace for a walk of up to `from`
+      // board px, rising to `max` times for one of `to` px or more, so a far target doesn't make the whole turn drag
+      const F = A.attackFar, quick = !F ? 1 : F.base + (F.max - F.base) * Math.min(1, Math.max(0, (D - F.from) / (F.to - F.from))), afps = at.fps * quick;
       a.steps = [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
         { clip: go, dur: walk, fps: wfps, x0: home, x1: stop, flip: face },
-        { clip: "attack", dur: at.frames / at.fps, x0: stop, x1: stop, flip: face },
+        { clip: "attack", dur: at.frames / afps, fps: afps, x0: stop, x1: stop, flip: face },
         { clip: go, dur: walk, fps: wfps, x0: stop, x1: home, flip: W ? !face : face },  // walk back facing home
         { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
       ];
       const tAtk = 0.6 + walk;
-      a.hitWindow = [tAtk + A.hit[0] / at.fps, tAtk + (A.hit[1] + 1) / at.fps];
+      a.hitWindow = [tAtk + A.hit[0] / afps, tAtk + (A.hit[1] + 1) / afps];
     }
     for (const st of a.steps) if (st.seq && st.dur === undefined) st.dur = st.seq.length / st.fps;
     a.total = a.steps.reduce((sum, st) => sum + st.dur, 0);
