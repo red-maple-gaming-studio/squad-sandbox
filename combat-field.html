@@ -201,13 +201,17 @@
         // Red Dragon Medic: idle v1 (red-dragon-medic-idle-v1.zip), 24 frames at 6 fps, at the still's size, 2 px further left
         // and 1 px lower in their canvas. Her still picture stays in assets/clans.
         "red-dragon-medic": { name: "Red Dragon Medic", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 174, h: 396, ax: 71, ay: 389, ground: [36, 389, 106, 389], dir: "assets/clans/anim/red-dragon-medic/idle", ext: "webp" } } },
-        // Red Dragon Novice: idle v2 (red-dragon-novice-idle-v2.zip, a small flame on the staff), 24 frames at 6 fps, at the
-        // still's size on a taller canvas: he stands 13 px further right and 50 px lower in it. His still stays in assets/clans.
-        // glow: the part of his frames that holds the staff's flame [x1, y1, x2, y2]; a dark map leaves the fire in it unlit.
-        "red-dragon-novice": { name: "Red Dragon Novice", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 178, h: 432, ax: 103, ay: 429, ground: [68, 429, 138, 429], dir: "assets/clans/anim/red-dragon-novice/idle", ext: "webp", glow: [0, 0, 70, 118] } },
+        // Red Dragon Novice: idle v4 (red-dragon-novice-idle-v4.zip: the crystal lights, the flame flares with embers and a
+        // gold ring, then dies back), 30 frames at 6 fps, at the size and place of idle v2: the same scale, and his hood and
+        // boots sit 40 px further right and 3 px lower in the wider canvas. body keeps the night light as it was on v2's
+        // canvas.
+        // His still stays in assets/clans.
+        // glow: the parts of his frames that hold the staff's fire, one box [x1, y1, x2, y2] or a list of boxes (here the
+        // flame and ring, and the embers that fall left of the staff); a dark map leaves the fire in them unlit.
+        "red-dragon-novice": { name: "Red Dragon Novice", idleOnly: true, clips: { idle: { frames: 30, fps: 6, randomStart: true, w: 221, h: 435, ax: 143, ay: 432, body: [129, 178], ground: [108, 432, 178, 432], dir: "assets/clans/anim/red-dragon-novice/idle", ext: "webp", ver: "?v=4", glow: [[0, 0, 125, 135], [0, 135, 56, 180]] } },
           // his staff's flame is a light on dark maps (see "carried lights" below): at = the flame in his idle frames,
           // radius in tiles, flicker = how strong it is on each idle frame (the flame dies back to a glowing crystal).
-          light: { at: [33, 68], colour: [255, 150, 60], radius: 2.5, strength: 1, flicker: [0.71, 0.72, 0.72, 0.76, 0.88, 0.99, 1, 0.99, 1, 0.98, 0.99, 0.98, 0.99, 1, 1, 1, 1, 0.98, 0.75, 0.7, 0.71, 0.71, 0.71, 0.72] } },
+          light: { at: [72, 72], colour: [255, 150, 60], radius: 2.5, strength: 1, flicker: [0.7, 0.7, 0.7, 0.7, 0.74, 0.81, 0.86, 0.91, 0.94, 0.96, 0.96, 0.97, 0.99, 0.99, 0.99, 1, 1, 0.97, 0.92, 0.87, 0.83, 0.78, 0.73, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] } },
         // Red Dragon Rider: idle v4 (red-dragon-rider-idle-v4.zip, pats the horse), 24 frames at 6 fps, 1% larger than the
         // still (so the scale is 1% smaller) on a wider canvas, feet line at y 510. His still stays in assets/clans.
         "red-dragon-rider": { name: "Red Dragon Rider", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 368, h: 515, ax: 167, ay: 510, ground: [57, 510, 277, 510], dir: "assets/clans/anim/red-dragon-rider/idle", ext: "webp" } } },
@@ -442,7 +446,7 @@
           // fire gives its own light: inside a clip's glow box the bright warm pixels and the see-through halo keep their
           // daylight colour (fully for fire, partly where fire fades into wood)
           let keep = 0;
-          if (glow && xx >= glow[0] && xx < glow[2] && yy >= glow[1] && yy < glow[3]) {
+          if (glow && glow.some(b => xx >= b[0] && xx < b[2] && yy >= b[1] && yy < b[3])) {
             const hot = Math.min(1, Math.max(0, (p[o] - 185) / 30)) * Math.min(1, Math.max(0, (p[o + 1] - 90) / 40));   // orange to white-hot
             keep = Math.max(hot, p[o] > p[o + 2] + 60 ? Math.min(1, (255 - a) / 60) : 0);
             if (keep >= 1) continue;
@@ -474,7 +478,7 @@
         const i = yy * w + xx, a = px[i * 4 + 3];
         if (!a) continue;
         o[i * 4 + 3] = a;
-        if (glow && xx >= glow[0] && xx < glow[2] && yy >= glow[1] && yy < glow[3]) continue;   // the flame itself: as it is
+        if (glow && glow.some(b => xx >= b[0] && xx < b[2] && yy >= b[1] && yy < b[3])) continue;   // the flame itself: as it is
         let r = 0, gr = 0, b = 0;
         for (const l of P.ls) {
           const lx = l.x - (P.X0 + xx * kk), up = (P.Y0 + yy * kk) - l.y, dot = (nx[i] * lx - ny[i] * up + nz[i] * l.z) / (127 * Math.hypot(lx, up, l.z));
@@ -627,7 +631,7 @@
     // middle and width in its frames (`body: [cx, w]`), so the night light's rim and rounding keep the thickness they
     // have on a tightly cropped idle frame
     const bodyOf = src => { for (const a of Object.values(ANIMS)) for (const c of Object.values(a.clips || {})) if (c.body && c.dir && src.startsWith(c.dir + "/")) return c.body; return null; };
-    const glowOf = src => { for (const a of Object.values(ANIMS)) for (const c of Object.values(a.clips || {})) if (c.glow && c.dir && src.startsWith(c.dir + "/")) return c.glow; return null; };
+    const glowOf = src => { for (const a of Object.values(ANIMS)) for (const c of Object.values(a.clips || {})) if (c.glow && c.dir && src.startsWith(c.dir + "/")) return Array.isArray(c.glow[0]) ? c.glow : [c.glow]; return null; };
     // Asking for pictures ahead of time (hundreds after a switch to a dark map) is itself spread out: a few ms at a
     // time between the page's frames, and what was asked for before the board last changed is forgotten.
     let aheadRun = 0;
