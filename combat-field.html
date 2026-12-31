@@ -27,7 +27,7 @@
       <a href="sword-qi.html"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
       <a href="combat-field.html" aria-current="page"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
     </nav>
-    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Red Dragon Bowman on the board first">▶ Play</button>
+    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Red Dragon Bowman or the Ly Dragon Pikeman on the board first">▶ Play</button>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
@@ -154,14 +154,21 @@
         "jade-dragon-pikeman": { name: "Jade Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 134, h: 506, ax: 72, ay: 503, ground: [37, 503, 107, 503], url: "assets/clans/jade-dragon-pikeman.webp?v=3" } } },
         "jade-dragon-axeman": { name: "Jade Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 141, h: 401, ax: 54, ay: 397, ground: [19, 397, 89, 397], url: "assets/clans/jade-dragon-axeman.webp?v=3" } } },
         "ly-dragon-fighter": { name: "Ly Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 151, h: 402, ax: 55, ay: 398, ground: [20, 398, 90, 398], url: "assets/clans/ly-dragon-fighter.webp?v=3" } } },
-        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 127, h: 505, ax: 52, ay: 501, ground: [17, 501, 87, 501], url: "assets/clans/ly-dragon-pikeman.webp?v=3" } } },
+        // His attack (Play), the spin-thrust (ly-pikeman-spin-thrust-v6.zip): 60 frames at 12 fps, a 5 s clip (ready 0-9,
+        // full spin 10-31, wind-up 32-42, thrust 43-54, recover 55-59). The frames are drawn 1.23 times larger than his
+        // still, so k = 0.469 x 0.815 (his hat and his height from hat to sandals match the still at that scale). He has
+        // no walk clip, so he dashes to the enemy in front on his still picture, attacks, and dashes back.
+        // reach: his feet to the enemy's feet when the pike lands (the point is 684 px ahead of his feet in the thrust).
+        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", reach: 235, hit: [45, 47], clips: {
+          idle: { frames: 1, fps: 1, w: 127, h: 505, ax: 52, ay: 501, ground: [17, 501, 87, 501], url: "assets/clans/ly-dragon-pikeman.webp?v=3" },
+          attack: { frames: 60, fps: 12, w: 931, h: 709, ax: 236, ay: 703, k: 0.382, ground: [196, 703, 266, 703], dir: "assets/clans/anim/ly-dragon-pikeman/spin-thrust", ext: "webp", ver: "?v=1" } } },
         "ly-dragon-axeman": { name: "Ly Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 142, h: 400, ax: 56, ay: 396, ground: [21, 396, 91, 396], url: "assets/clans/ly-dragon-axeman.webp?v=3" } } },
         "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 402, ax: 50, ay: 398, ground: [15, 398, 85, 398], url: "assets/clans/frost-dragon-fighter.webp?v=3" } } },
         "frost-dragon-pikeman": { name: "Frost Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 122, h: 504, ax: 68, ay: 500, ground: [33, 500, 103, 500], url: "assets/clans/frost-dragon-pikeman.webp?v=3" } } },
         "frost-dragon-axeman": { name: "Frost Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/frost-dragon-axeman.webp?v=3" } } },
         // Red Dragon Bowman: idle v1 (red-dragon-bowman-idle-v1.zip), 24 frames at 6 fps, at the still's size, 3 px lower in
         // their canvas. His still picture stays in assets/clans.
-        // He is the one unit here with an attack (Play): red-bowman-shoot-omni-v1.zip, 24 frames at 6 fps (hand to quiver,
+        // His attack (Play): red-bowman-shoot-omni-v1.zip, 24 frames at 6 fps (hand to quiver,
         // pull the arrow, nock, raise the bow, draw), then the release picture for 1/12 s (frame 24: the arrow gone from the
         // bow) and the hold after it (frame 25). Played at 12 steps a second with each drawing frame twice, so the release
         // can be that short. Same scale as his idle on a bigger canvas (13 px further right, 126 px lower). The arrow is
@@ -234,7 +241,7 @@
       // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
       // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
       // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
-      playHint: "Place the Red Dragon Bowman on the board first",
+      playHint: "Place the Red Dragon Bowman or the Ly Dragon Pikeman on the board first",
       scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.492, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.498, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503,
         "cm2-jade-dragon-fighter": 0.494, "cm2-jade-dragon-pikeman": 0.446, "cm2-jade-dragon-axeman": 0.497, "cm2-jade-dragon-bowman": 0.497, "cm2-jade-dragon-novice": 0.523, "cm2-jade-dragon-medic": 0.497, "cm2-jade-dragon-rider": 0.497, "cm2-ly-dragon-fighter": 0.501, "cm2-ly-dragon-pikeman": 0.469, "cm2-ly-dragon-axeman": 0.498, "cm2-ly-dragon-bowman": 0.505, "cm2-ly-dragon-novice": 0.516, "cm2-ly-dragon-medic": 0.521, "cm2-ly-dragon-rider": 0.5, "cm2-frost-dragon-fighter": 0.5, "cm2-frost-dragon-pikeman": 0.469, "cm2-frost-dragon-axeman": 0.497, "cm2-frost-dragon-bowman": 0.495, "cm2-frost-dragon-novice": 0.503, "cm2-frost-dragon-medic": 0.503, "cm2-frost-dragon-rider": 0.497, "cm2-black-dragon-rider": 0.503 },
       sample: {
@@ -243,7 +250,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=44"></script>
+  <script src="battle.js?v=45"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.

@@ -158,6 +158,7 @@ function arrowArc(from, to) {
   return Math.min(260, Math.max(30, dist * 0.16 + up * 0.25));
 }
 const ARROW_SPEED = 1000;
+const DASH_SPEED = 1100; // board px a second, for a unit that has no walk clip
 const BOLT_SPEED = 1400; // board px a second
 Object.assign(ANIMS, PAGE.anims || {});
 const isAnim = id => Object.prototype.hasOwnProperty.call(ANIMS, id);
@@ -604,14 +605,16 @@ function startPlay(only) {
     } else {
       const stop = tg.feetX - dir * A.reach * depth(g.feetY);
       const D = Math.abs(stop - home), base = (A.walkSpeed || WALK_SPEED) * depth(g.feetY), far = A.walkFar;
-      const speed = far && D > far.dist ? Math.min(far.max, base * D / far.dist) : base;
-      const walk = D / speed, wfps = A.clips.walk.fps * speed / base;
+      // A unit with no walk clip dashes to its target and back on its idle picture, facing the enemy both ways.
+      const W = A.clips.walk, go = W ? "walk" : "idle";
+      const speed = !W ? DASH_SPEED * depth(g.feetY) : far && D > far.dist ? Math.min(far.max, base * D / far.dist) : base;
+      const walk = D / speed, wfps = W ? W.fps * speed / base : undefined;
       const at = A.clips.attack;
       a.steps = [
         { clip: "idle", dur: 0.6, x0: home, x1: home, flip: face },
-        { clip: "walk", dur: walk, fps: wfps, x0: home, x1: stop, flip: face },
+        { clip: go, dur: walk, fps: wfps, x0: home, x1: stop, flip: face },
         { clip: "attack", dur: at.frames / at.fps, x0: stop, x1: stop, flip: face },
-        { clip: "walk", dur: walk, fps: wfps, x0: stop, x1: home, flip: !face },  // walk back facing home
+        { clip: go, dur: walk, fps: wfps, x0: stop, x1: home, flip: W ? !face : face },  // walk back facing home
         { clip: "idle", dur: 0.4, x0: home, x1: home, flip: face },
       ];
       const tAtk = 0.6 + walk;
