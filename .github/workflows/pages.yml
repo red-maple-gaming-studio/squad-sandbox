@@ -25,9 +25,11 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html style.css script.js battle.html battle.css battle.js sword-qi.html combat-field.html nav.css nav.js town.html _site/
+          cp index.html style.css script.js battle.html battle.css battle.js sword-qi.html combat-field.html nav.css nav.js town.html battle3d.html _site/
           mkdir -p _site/town
           cp -r town/town.css town/src town/vendor town/assets _site/town/
+          mkdir -p _site/battle3d
+          cp -r battle3d/battle3d.css battle3d/src _site/battle3d/
           mkdir -p _site/assets/arena
           cp assets/arena/beach-arena.jpg assets/arena/cells.json _site/assets/arena/
           cp -r assets/units assets/tier1 assets/tier2-3 assets/song assets/sword-qi assets/combat-field assets/clans _site/assets/

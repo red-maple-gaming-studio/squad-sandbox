@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clan Battle 3D · Squad Sandbox</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="nav.css?v=1">
+<link rel="stylesheet" href="town/town.css?v=1">
+<link rel="stylesheet" href="battle3d/battle3d.css?v=1">
+<script src="nav.js?v=2" defer></script>
+</head>
+<body class="town">
+<canvas id="view" aria-label="Two clan squads facing each other on a 3 by 3 board"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header class="bar">
+  <nav id="site-menu" aria-label="Pages"></nav>
+  <noscript><a href="index.html">Squad Sandbox</a></noscript>
+  <h1>Clan Battle</h1>
+  <div class="tools" role="toolbar" aria-label="Squads, views and settings">
+    <label class="pick">Left <select id="clan-left" aria-label="Clan on the left"></select></label>
+    <label class="pick">Right <select id="clan-right" aria-label="Clan on the right"></select></label>
+    <span class="gap"></span>
+    <button type="button" id="b-play" data-do="play" aria-pressed="true" title="Play or hold the battle (P)">Play</button>
+    <button type="button" id="b-roster" data-do="roster" aria-pressed="false" title="All 35 units on parade (T)">Roster</button>
+    <button type="button" data-do="board" title="The whole field (1)">Field</button>
+    <button type="button" data-do="close" title="Close to the unit whose turn it is (2)">Close</button>
+    <button type="button" id="b-names" data-do="names" aria-pressed="false" title="Unit names (L)">Names</button>
+    <span class="gap"></span>
+    <button type="button" data-do="dusk" title="Afternoon or dusk (N)">Dusk</button>
+    <button type="button" data-do="sound" title="Sound on or off (M)">Sound</button>
+    <button type="button" data-do="help" title="Help (H)">Help</button>
+  </div>
+</header>
+
+<div id="loading" class="panel loading" role="status"><b>Clan Battle</b><span id="loading-text">Loading</span></div>
+<div id="note" class="panel note" role="status" hidden></div>
+<div id="fps" class="panel fps" hidden></div>
+<div id="hint" class="panel hint" hidden>H help · P play or hold · T roster · 1 field · 2 close · L names · N dusk</div>
+
+<section id="help" class="panel help" aria-label="Help" hidden>
+  <h2>Clan Battle</h2>
+  <h3>The battle</h3>
+  <p>Two squads of seven stand on 3 by 3 tiles. Pick a clan for each side at the top. The units take turns: fighters,
+     pikemen, axemen and riders walk in, strike and walk back; bowmen, novices and medics act from their tile.<br>
+     <kbd>P</kbd> play or hold · <kbd>Space</kbd> pause everything · <kbd>R</kbd> start again</p>
+  <h3>The roster</h3>
+  <p><kbd>T</kbd> all 35 units on parade, each showing its walk and its attack in turn · <kbd>L</kbd> unit names</p>
+  <h3>Looking about</h3>
+  <p>Drag, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows: pan · Wheel or pinch: zoom · <kbd>Q</kbd> <kbd>E</kbd>: turn<br>
+     <kbd>1</kbd> the whole field · <kbd>2</kbd> close to the unit whose turn it is</p>
+  <h3>The day</h3>
+  <p><kbd>N</kbd> afternoon or dusk · <kbd>M</kbd> sound on or off · <kbd>F</kbd> frame rate · <kbd>H</kbd> or <kbd>Esc</kbd> close this help</p>
+  <p class="credit">Bodies: Quaternius (CC0). Standing and walking: CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu.
+     Attacks, gear and horses are made by hand in code.</p>
+</section>
+
+<script type="module" src="battle3d/src/main.js"></script>
+</body>
+</html>

@@ -132,6 +132,8 @@ export class Crowd {
     d[o++] = (xy + wz) * s; d[o++] = (1 - xx - zz) * s; d[o++] = (yz - wx) * s; d[o++] = pos.y;
     d[o++] = (xz - wy) * s; d[o++] = (yz + wx) * s; d[o++] = (1 - xx - yy) * s; d[o++] = pos.z;
   }
+  /** Place any of a row's slots by index (0..SLOTS-1): for bodies that are not people, such as a horse made of rigid pieces. */
+  setSlot(row, index, pos, q, s = 1) { this.setProp(row, index - RIG_BONES, pos, q, s); }
   /** Hide a body (all its matrices collapse to a point under the ground). */
   hide(slot) { this.data.fill(0, slot * SLOTS * 12, (slot + 1) * SLOTS * 12); for (let i = 0; i < SLOTS; i++) this.data[(slot * SLOTS + i) * 12 + 7] = -50; }
 

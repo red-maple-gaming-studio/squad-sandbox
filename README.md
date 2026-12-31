@@ -67,6 +67,34 @@ Credits:
 - three.js: MIT licence.
 - Clan pikeman paintings: our own art.
 
+## Clan Battle 3D (`battle3d.html`)
+
+Two squads of seven face each other on two 3x3 boards, as in Clan Fields, and take turns to attack. All 35 Tier 1 units
+of the five clans are there as 3D figures, each with an idle, a walk and an attack. Pick the clan on each side in the top bar;
+**Roster** lines all 35 up, each showing its walk and its attack in turn. Same ink-and-paper look as the town.
+
+| Key | What it does |
+|---|---|
+| `P` or `Enter` | Play or hold the battle |
+| `T` | The roster: all 35 units on parade |
+| `L` | Unit names |
+| `1` `2` | The whole field, close to the unit whose turn it is |
+| Drag, `W A S D`, arrows, wheel, `Q` `E` | Pan, zoom, turn (one finger and pinch on a touch screen) |
+| `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
+| `Space` `R` | Pause everything, start again |
+
+How it is made:
+
+- Code in `battle3d/src/`: `roster.js` (the 35 units: build, skin, cloth colours, gear, weapon kit), `outfit.js` (dresses a body and builds helmets, hats, weapons, shields, skirts and packs in code),
+  `attacks.js` (the eight attack kits), `unit.js` (one unit: idle, walk, strike, shots), `horse.js`, `board.js`, `game.js` (turns, roster, camera).
+  It uses the town's rig, motion files, crowd renderer, leg IK, materials, ink pass, particles and sound from `town/src/`.
+- Bodies are the same Quaternius characters as the town, recoloured per clan; everything they wear on top or carry is generated in code. No new files are loaded.
+- Idle and walk of the units on foot are recorded motion (the town's CMU takes). The arms that hold a weapon or shield are placed by IK on top of it.
+- Attacks are keyed by hand, one per kit: sword, axe, pike, bow, staff, throw, smash and the rider's lance. Each has wind-up, contact, recoil and recovery, and the weapon is snapped onto the point it hits.
+- The horse is built and animated in code (no horse model or recorded horse motion): hooves are planted and stepped by gait, legs solved by IK. The rider's seat is posed by hand.
+- Arrows, magic orbs and thrown pouches fly as small props; sparks, dust and sound are made in code.
+- The battle is a show: targets are picked by simple rules and nobody takes damage or falls.
+
 ## Running
 
 `npm install`, then `npm run dev` serves every page with reload on save (it opens the town).

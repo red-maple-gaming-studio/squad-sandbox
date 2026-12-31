@@ -12,6 +12,7 @@
     { href: "sword-qi.html", icon: "🏯", name: "Song Courtyard" },
     { href: "combat-field.html", icon: "🐉", name: "Clan Fields" },
     { href: "town.html", icon: "🏘️", name: "Market Town 3D" },
+    { href: "battle3d.html", icon: "🛡️", name: "Clan Battle 3D" },
   ];
 
   function currentHref(mount) {
