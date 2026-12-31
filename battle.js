@@ -734,11 +734,15 @@ function drawBolt(a, t) {
 // (GROUND, or a clip's "ground"), so the shadow starts at the feet with no gap. syncShadows runs
 // every frame and copies each sprite (board units, Play actors, the drop preview), so a shadow always matches the
 // frame on show. Nothing is baked into the images.
-const SHADOW_LEAN = 0.5, SHADOW_FLAT = 0.24, SHADOW_SLOPE = 0.08;
+// A page can set its own (PAGE.shadow: { lean, flat, contact }): contact adds a soft dark patch under the feet, so
+// the shadow is seen to start at the soles.
+const SH = PAGE.shadow || {};
+const SHADOW_LEAN = SH.lean ?? 0.5, SHADOW_FLAT = SH.flat ?? 0.24, SHADOW_SLOPE = 0.08;
+const contactOf = new Map();
 const shadowOf = new Map();
 function syncShadows() {
   const gsh = $("g-shadows");
-  for (const [img, sh] of shadowOf) if (!img.isConnected) { sh.remove(); shadowOf.delete(img); }
+  for (const [img, sh] of shadowOf) if (!img.isConnected) { sh.remove(); shadowOf.delete(img); if (contactOf.has(img)) { contactOf.get(img).remove(); contactOf.delete(img); } }
   for (const img of document.querySelectorAll("#g-sprites image:not(.torch-lit), #g-preview image")) {   // (not a page's own light layers)
     let sh = shadowOf.get(img);
     if (!sh) { sh = el("image", { filter: "url(#unit-shadow)" }, gsh); shadowOf.set(img, sh); }
@@ -759,6 +763,12 @@ function syncShadows() {
     const y0 = (y1 + y2) / 2 - s * (x1 + x2) / 2, L = SHADOW_LEAN, F = SHADOW_FLAT;
     sh.setAttribute("transform", `matrix(${1 + L * s} ${(1 - F) * s} ${-L} ${F} ${L * y0} ${(1 - F) * y0}) ${flip}`);
     sh.setAttribute("opacity", fade);
+    if (SH.contact) {
+      let ct = contactOf.get(img);
+      if (!ct) { ct = el("ellipse", { fill: "#140d06", filter: "url(#shadow-contact)" }); gsh.insertBefore(ct, sh); contactOf.set(img, ct); }
+      const rx = Math.max(12, Math.abs(x2 - x1) * 0.5 * 1.2);
+      for (const [a, v] of [["cx", (x1 + x2) / 2 + rx * 0.12], ["cy", (y1 + y2) / 2 - 1], ["rx", rx], ["ry", Math.max(4, rx * 0.26)], ["opacity", SH.contact * fade]]) ct.setAttribute(a, v);
+    }
   }
 }
 
