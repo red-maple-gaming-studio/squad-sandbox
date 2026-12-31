@@ -27,6 +27,7 @@
       <a href="sword-qi.html"><span class="seg-icon" aria-hidden="true">🏯</span>Song Courtyard</a>
       <a href="combat-field.html" aria-current="page"><span class="seg-icon" aria-hidden="true">🐉</span>Clan Fields</a>
     </nav>
+    <button type="button" id="btn-play" class="play-btn" disabled title="Place the Red Dragon Bowman on the board first">▶ Play</button>
     <div class="actions" id="actions">
       <button type="button" id="btn-units" aria-pressed="true" title="Show or hide the unit list">Unit list: On</button>
       <button type="button" id="btn-fields" aria-pressed="true" title="Show or hide the background list">Backgrounds: On</button>
@@ -160,7 +161,16 @@
         "frost-dragon-axeman": { name: "Frost Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 144, h: 402, ax: 52, ay: 398, ground: [17, 398, 87, 398], url: "assets/clans/frost-dragon-axeman.webp?v=3" } } },
         // Red Dragon Bowman: idle v1 (red-dragon-bowman-idle-v1.zip), 24 frames at 6 fps, at the still's size, 3 px lower in
         // their canvas. His still picture stays in assets/clans.
-        "red-dragon-bowman": { name: "Red Dragon Bowman", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 183, h: 395, ax: 70, ay: 393, ground: [35, 393, 105, 393], dir: "assets/clans/anim/red-dragon-bowman/idle", ext: "webp" } } },
+        // He is the one unit here with an attack (Play): red-bowman-shoot-omni-v1.zip, 24 frames at 6 fps (hand to quiver,
+        // pull the arrow, nock, raise the bow, draw), then the release picture for 1/12 s (frame 24: the arrow gone from the
+        // bow) and the hold after it (frame 25). Played at 12 steps a second with each drawing frame twice, so the release
+        // can be that short. Same scale as his idle on a bigger canvas (13 px further right, 126 px lower). The arrow is
+        // its own picture, flying from where its point is on the release frame (the nock is at 105, 184; the point a
+        // full arrow further along the aim) to the enemy in front, leaving at 17 degrees up as the bow is aimed.
+        "red-dragon-bowman": { name: "Red Dragon Bowman", ranged: true, arrow: true, shotAt: 48, bolt: [266, 135], aimUp: 17,
+          arrowPic: { url: "assets/clans/anim/red-dragon-bowman/shoot/arrow.webp?v=1", w: 172, h: 16, tip: [170, 8] },
+          clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 183, h: 395, ax: 70, ay: 393, ground: [35, 393, 105, 393], dir: "assets/clans/anim/red-dragon-bowman/idle", ext: "webp" },
+            attack: { frames: 26, fps: 12, seq: [...Array(48).keys()].map(i => i >> 1).concat(24, 25, 25, 25, 25, 25), w: 297, h: 522, ax: 83, ay: 519, ground: [48, 519, 118, 519], dir: "assets/clans/anim/red-dragon-bowman/shoot", ext: "webp", ver: "?v=1" } } },
         // Red Dragon Medic: idle v1 (red-dragon-medic-idle-v1.zip), 24 frames at 6 fps, at the still's size, 2 px further left
         // and 1 px lower in their canvas. Her still picture stays in assets/clans.
         "red-dragon-medic": { name: "Red Dragon Medic", idleOnly: true, clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 174, h: 396, ax: 71, ay: 389, ground: [36, 389, 106, 389], dir: "assets/clans/anim/red-dragon-medic/idle", ext: "webp" } } },
@@ -224,6 +234,7 @@
       // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
       // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
       // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
+      playHint: "Place the Red Dragon Bowman on the board first",
       scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.492, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.498, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503,
         "cm2-jade-dragon-fighter": 0.494, "cm2-jade-dragon-pikeman": 0.446, "cm2-jade-dragon-axeman": 0.497, "cm2-jade-dragon-bowman": 0.497, "cm2-jade-dragon-novice": 0.523, "cm2-jade-dragon-medic": 0.497, "cm2-jade-dragon-rider": 0.497, "cm2-ly-dragon-fighter": 0.501, "cm2-ly-dragon-pikeman": 0.469, "cm2-ly-dragon-axeman": 0.498, "cm2-ly-dragon-bowman": 0.505, "cm2-ly-dragon-novice": 0.516, "cm2-ly-dragon-medic": 0.521, "cm2-ly-dragon-rider": 0.5, "cm2-frost-dragon-fighter": 0.5, "cm2-frost-dragon-pikeman": 0.469, "cm2-frost-dragon-axeman": 0.497, "cm2-frost-dragon-bowman": 0.495, "cm2-frost-dragon-novice": 0.503, "cm2-frost-dragon-medic": 0.503, "cm2-frost-dragon-rider": 0.497, "cm2-black-dragon-rider": 0.503 },
       sample: {
@@ -232,7 +243,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=42"></script>
+  <script src="battle.js?v=43"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.

@@ -551,7 +551,9 @@ function startPlay(only) {
       const to = [tg.feetX - dir * 18, tg.feetY - 105 * depth(tg.feetY)];   // the target's chest
       const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
       // an arrow is slower than a bolt and travels a longer, curved path
-      const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arrowArc(from, to) / Math.max(1, dist) : 1);
+      // `aimUp` (degrees): the arrow leaves the bow at that angle above level, whatever the distance (the bow is drawn aimed so)
+      const arc = !A.arrow ? 0 : A.aimUp == null ? arrowArc(from, to) : Math.max(0, (to[1] - from[1] + Math.abs(to[0] - from[0]) * Math.tan(A.aimUp * Math.PI / 180)) / 4);
+      const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arc / Math.max(1, dist) : 1);
       const tShot = A.shotAt / c.fps;
       // once, then the still again (also while other units are still finishing their run)
       const seq = c.seq || [...Array(c.frames).keys()];
@@ -559,7 +561,8 @@ function startPlay(only) {
         { clip: "attack", seq, fps: c.fps, x0: home, x1: home, flip: face, fade: A.fade, from: { clip: "idle", i: 0 } },
         { clip: "idle", dur: A.fade || 0.05, x0: home, x1: home, flip: face, fade: A.fade, from: { clip: "attack", i: seq.at(-1) } },
       ];
-      a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc: A.arrow ? arrowArc(from, to) : 0 };
+      // `arrowPic` { url, w, h, tip: [x, y] }: the flying arrow as a picture (drawn pointing right), at the unit's own scale
+      a.bolt = { t0: tShot, t1: tShot + flight, from, to, arrow: !!A.arrow, arc, pic: A.arrowPic, k: k2 };
       a.hitWindow = [tShot + flight, tShot + flight + 0.3];
     } else if (A.qi) {
       // Sword qi: the clip plays in place, and its painted crescents fly off towards the enemy. They only get as far
@@ -703,10 +706,13 @@ function drawBolt(a, t) {
   if (!on) { if (b.el) { b.el.remove(); b.el = null; } return; }
   if (!b.el) {
     b.el = el("g", { class: "bolt" }, $("g-fx"));
+    if (b.pic) el("image", { href: b.pic.url, x: -b.pic.tip[0] * b.k, y: -b.pic.tip[1] * b.k, width: b.pic.w * b.k, height: b.pic.h * b.k }, b.el);
     const len = b.arrow ? 52 : 30, w = b.arrow ? 2.2 : 3;   // an arrow is longer and thinner than a bolt
-    el("line", { x1: -len, y1: 0, x2: 0, y2: 0, stroke: "#6b4423", "stroke-width": w, "stroke-linecap": "round" }, b.el);
-    el("polygon", { points: "0,-4 9,0 0,4", fill: "#4b5563" }, b.el);
-    el("polygon", { points: `${-len},0 ${-len - 8},-5 ${-len - 4},0 ${-len - 8},5`, fill: "#e5e7eb" }, b.el);
+    if (!b.pic) {
+      el("line", { x1: -len, y1: 0, x2: 0, y2: 0, stroke: "#6b4423", "stroke-width": w, "stroke-linecap": "round" }, b.el);
+      el("polygon", { points: "0,-4 9,0 0,4", fill: "#4b5563" }, b.el);
+      el("polygon", { points: `${-len},0 ${-len - 8},-5 ${-len - 4},0 ${-len - 8},5`, fill: "#e5e7eb" }, b.el);
+    }
   }
   const u = (t - b.t0) / (b.t1 - b.t0);
   const dx = b.to[0] - b.from[0], dy = b.to[1] - b.from[1];
@@ -716,7 +722,7 @@ function drawBolt(a, t) {
   const lift = b.arc || 0;
   const x = b.from[0] + dx * u, y = b.from[1] + dy * u - lift * 4 * u * (1 - u);
   const ang = Math.atan2(dy - lift * 4 * (1 - 2 * u), dx) * 180 / Math.PI;
-  b.el.setAttribute("transform", `translate(${x} ${y}) rotate(${ang})`);
+  b.el.setAttribute("transform", `translate(${x} ${y}) rotate(${ang})${b.pic && dx < 0 ? " scale(1 -1)" : ""}`);   // a picture flying left: not upside down
 }
 
 // ---------- ground shadows ----------
