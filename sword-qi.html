@@ -121,8 +121,8 @@
         // The boss Monk: a big unit (size 2: he fills 2x2 tiles and stands on their middle point). Idle from
         // monk-boss-idle-flow-v1.zip: the 60 raw frames (281x349) at 12 fps, a 5 s loop, as delivered. They are small
         // for his size on the board, so he shows softer than the other units.
-        // His skill, Giant Palm (monk-boss-skill-v2.zip): `cast` plays once (60 frames, 12 fps; k and ax set him to his idle size and place: his standing height in
-        // frame 0, 424 px, times k is the idle's average height on the board, 325 px x 1.21 = 394, and the middle of his feet is the idle's. His head and stance are drawn about a third smaller here than in the idle, so he still looks slimmer), then he idles again. `fx` is the giant
+        // His skill, Giant Palm (monk-boss-skill-v2.zip): `cast` plays once (60 frames, 12 fps; k and ax set him to his idle size and place: 1.07 is the scale at which his outline in
+        // frame 0 best covers the idle's (he is drawn taller and slimmer here, so at 1.07 he stands about 15% taller than the idle and his head is a little smaller; 0.929 would be the same height, 1.21 the same head size), and the middle of his feet is the idle's), then he idles again. `fx` is the giant
         // palm (palm v5 with the handprint turned the right way, monk-boss-skill-v3.zip): to swap it for a newer one, put its frames in a folder (00, 01, ...) and change dir, frames,
         // w, h and at (the point where the palm hits, in its pictures). fps = how fast it plays (18: its 12 made 1.5 times faster), start = the cast frame it begins on (30.5: his hand lands on frame 47, at 3.92 s, and the palm hits just after, at 3.99 s), hit =
         // the palm frame that hits, size = its width as a share of the board's (0.64: the delivery's 0.8 made 20% smaller).
@@ -131,7 +131,7 @@
           skill: { clip: "cast", fx: { dir: "assets/song/boss/monk/palm-v5", ext: "webp", ver: "?v=2", frames: 60, fps: 18, w: 796, h: 491, at: [395, 390], start: 30.5, hit: 26, size: 0.64, opacity: 0.8 } },
           clips: {
             idle: { frames: 60, fps: 12, w: 281, h: 349, ax: 140, ay: 341, ground: [40, 341, 235, 330], dir: "assets/song/boss/monk/idle", ext: "webp", ver: "?v=1", randomStart: true },
-            cast: { frames: 60, fps: 12, w: 949, h: 573, ax: 480, ay: 538, k: 0.929, ground: [320, 538, 645, 532], dir: "assets/song/boss/monk/cast", ext: "webp", ver: "?v=2" },
+            cast: { frames: 60, fps: 12, w: 949, h: 573, ax: 480, ay: 538, k: 1.07, ground: [320, 538, 645, 532], dir: "assets/song/boss/monk/cast", ext: "webp", ver: "?v=2" },
           },
         },
         // Idle loops cut from the idle videos (assets/song/idle/idle.json has how each was measured).
