@@ -161,11 +161,15 @@
         "ly-dragon-fighter": { name: "Ly Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 151, h: 402, ax: 55, ay: 398, ground: [20, 398, 90, 398], url: "assets/clans/ly-dragon-fighter.webp?v=3" } } },
         // His attack (Play), the spin-thrust (ly-pikeman-spin-thrust-v6.zip): 60 frames at 12 fps, a 5 s clip (ready 0-9,
         // full spin 10-31, wind-up 32-42, thrust 43-54, recover 55-59). The frames are drawn 1.23 times larger than his
-        // still, so k = 0.469 x 0.815 (his hat and his height from hat to sandals match the still at that scale). He has
-        // no walk clip, so he dashes to the enemy in front on his still picture, attacks, and dashes back.
+        // still, so k = 0.469 x 0.815 (his hat and his height from hat to sandals match the still at that scale).
+        // He walks to the enemy in front and back on his walk loop (ly-pikeman-walk-v2.zip: 23 frames at 12 fps, walking
+        // in place, the board moves him). Its k = 0.469 x 0.961 by the same hat measure. walkSpeed: his planted foot
+        // moves 15.6 px a frame, so 84 board px a second keeps the feet from sliding; walkFar lets a long walk go up to 3
+        // times faster, with the loop sped up to match.
         // reach: his feet to the enemy's feet when the pike lands (the point is 684 px ahead of his feet in the thrust).
-        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", reach: 235, hit: [45, 47], clips: {
+        "ly-dragon-pikeman": { name: "Ly Dragon Pikeman", reach: 235, hit: [45, 47], walkSpeed: 84, walkFar: { dist: 200, max: 250 }, clips: {
           idle: { frames: 1, fps: 1, w: 127, h: 505, ax: 52, ay: 501, ground: [17, 501, 87, 501], url: "assets/clans/ly-dragon-pikeman.webp?v=3" },
+          walk: { frames: 23, fps: 12, w: 520, h: 506, ax: 167, ay: 475, k: 0.451, body: [177, 130], ground: [127, 475, 207, 475], dir: "assets/clans/anim/ly-dragon-pikeman/walk", ext: "webp", ver: "?v=1" },
           attack: { frames: 60, fps: 12, w: 931, h: 709, ax: 236, ay: 703, k: 0.382, body: [246, 156], ground: [196, 703, 266, 703], dir: "assets/clans/anim/ly-dragon-pikeman/spin-thrust", ext: "webp", ver: "?v=1" } } },
         "ly-dragon-axeman": { name: "Ly Dragon Axeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 142, h: 400, ax: 56, ay: 396, ground: [21, 396, 91, 396], url: "assets/clans/ly-dragon-axeman.webp?v=3" } } },
         "frost-dragon-fighter": { name: "Frost Dragon Fighter", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 402, ax: 50, ay: 398, ground: [15, 398, 85, 398], url: "assets/clans/frost-dragon-fighter.webp?v=3" } } },
