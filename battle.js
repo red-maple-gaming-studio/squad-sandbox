@@ -551,8 +551,7 @@ function startPlay(only) {
       const to = [tg.feetX - dir * 18, tg.feetY - 105 * depth(tg.feetY)];   // the target's chest
       const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
       // an arrow is slower than a bolt and travels a longer, curved path
-      // `aimUp` (degrees): the arrow leaves the bow at that angle above level, whatever the distance (the bow is drawn aimed so)
-      const arc = !A.arrow ? 0 : A.aimUp == null ? arrowArc(from, to) : Math.max(0, (to[1] - from[1] + Math.abs(to[0] - from[0]) * Math.tan(A.aimUp * Math.PI / 180)) / 4);
+      const arc = A.arrow ? arrowArc(from, to) : 0;
       const flight = Math.max(0.15, dist / (A.arrow ? ARROW_SPEED : BOLT_SPEED)) * (A.arrow ? 1 + 0.35 * arc / Math.max(1, dist) : 1);
       const tShot = A.shotAt / c.fps;
       // once, then the still again (also while other units are still finishing their run)

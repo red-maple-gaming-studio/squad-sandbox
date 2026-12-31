@@ -166,8 +166,8 @@
         // bow) and the hold after it (frame 25). Played at 12 steps a second with each drawing frame twice, so the release
         // can be that short. Same scale as his idle on a bigger canvas (13 px further right, 126 px lower). The arrow is
         // its own picture, flying from where its point is on the release frame (the nock is at 105, 184; the point a
-        // full arrow further along the aim) to the enemy in front, leaving at 17 degrees up as the bow is aimed.
-        "red-dragon-bowman": { name: "Red Dragon Bowman", ranged: true, arrow: true, shotAt: 48, bolt: [266, 135], aimUp: 17,
+        // full arrow further along the aim) to the enemy in front, along the same arc as the Meadow Bowman's arrow (set from the distance, see arrowArc).
+        "red-dragon-bowman": { name: "Red Dragon Bowman", ranged: true, arrow: true, shotAt: 48, bolt: [266, 135],
           arrowPic: { url: "assets/clans/anim/red-dragon-bowman/shoot/arrow.webp?v=1", w: 172, h: 16, tip: [170, 8] },
           clips: { idle: { frames: 24, fps: 6, randomStart: true, w: 183, h: 395, ax: 70, ay: 393, ground: [35, 393, 105, 393], dir: "assets/clans/anim/red-dragon-bowman/idle", ext: "webp" },
             attack: { frames: 26, fps: 12, seq: [...Array(48).keys()].map(i => i >> 1).concat(24, 25, 25, 25, 25, 25), w: 297, h: 522, ax: 83, ay: 519, ground: [48, 519, 118, 519], dir: "assets/clans/anim/red-dragon-bowman/shoot", ext: "webp", ver: "?v=1" } } },
@@ -243,7 +243,7 @@
       },
     };
   </script>
-  <script src="battle.js?v=43"></script>
+  <script src="battle.js?v=44"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
