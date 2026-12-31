@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="battle.css?v=23">
+  <link rel="stylesheet" href="battle.css?v=25">
 </head>
 <body class="battle field cf">
   <div id="rotate" role="alert">
@@ -103,11 +103,6 @@
         <button type="button" data-wx="dust" aria-pressed="false">Dust</button>
         <button type="button" data-wx="embers" aria-pressed="false" title="Sparks from the fires of a dark map">Embers</button>
       </div>
-      <div class="panel-title">Sprites</div>
-      <div class="wx sx" role="group" aria-label="Sprites">
-        <button type="button" data-sx="current" aria-pressed="true" title="The sprites in use so far">Current</button>
-        <button type="button" data-sx="clanmatch-v2" aria-pressed="false" title="Jade, Ly and Frost Dragon (all 7 units) and the Black Dragon Rider, re-rendered to match Red Dragon">Clan-match v2</button>
-      </div>
       <div class="panel-title cf-bg-title">Background</div>
       <ul class="cf-list" id="list"></ul>
     </aside>
@@ -141,6 +136,8 @@
         { name: "Ly Dragon", units: [["ly-dragon-fighter", "Fighter"], ["ly-dragon-pikeman", "Pikeman"], ["ly-dragon-axeman", "Axeman"], ["ly-dragon-bowman", "Bowman"], ["ly-dragon-novice", "Novice"], ["ly-dragon-medic", "Medic"], ["ly-dragon-rider", "Rider"]] },
         { name: "Frost Dragon", units: [["frost-dragon-fighter", "Fighter"], ["frost-dragon-pikeman", "Pikeman"], ["frost-dragon-axeman", "Axeman"], ["frost-dragon-bowman", "Bowman"], ["frost-dragon-novice", "Novice"], ["frost-dragon-medic", "Medic"], ["frost-dragon-rider", "Rider"]] },
         { name: "Black Dragon", units: [["black-dragon-fighter", "Fighter"], ["black-dragon-pikeman", "Pikeman"], ["black-dragon-axeman", "Axeman"], ["black-dragon-bowman", "Bowman"], ["black-dragon-novice", "Dark Mage"], ["black-dragon-coffinbearer", "Coffin Bearer"], ["black-dragon-rider", "Rider"]] },
+        // the Clan-match v2 pictures, as units of their own next to the current ones, to compare on the same board
+        { name: "Clan-match v2", units: [["cm2-jade-dragon-fighter", "Jade Fighter"], ["cm2-jade-dragon-pikeman", "Jade Pikeman"], ["cm2-jade-dragon-axeman", "Jade Axeman"], ["cm2-jade-dragon-bowman", "Jade Bowman"], ["cm2-jade-dragon-novice", "Jade Novice"], ["cm2-jade-dragon-medic", "Jade Medic"], ["cm2-jade-dragon-rider", "Jade Rider"], ["cm2-ly-dragon-fighter", "Ly Fighter"], ["cm2-ly-dragon-pikeman", "Ly Pikeman"], ["cm2-ly-dragon-axeman", "Ly Axeman"], ["cm2-ly-dragon-bowman", "Ly Bowman"], ["cm2-ly-dragon-novice", "Ly Novice"], ["cm2-ly-dragon-medic", "Ly Medic"], ["cm2-ly-dragon-rider", "Ly Rider"], ["cm2-frost-dragon-fighter", "Frost Fighter"], ["cm2-frost-dragon-pikeman", "Frost Pikeman"], ["cm2-frost-dragon-axeman", "Frost Axeman"], ["cm2-frost-dragon-bowman", "Frost Bowman"], ["cm2-frost-dragon-novice", "Frost Novice"], ["cm2-frost-dragon-medic", "Frost Medic"], ["cm2-frost-dragon-rider", "Frost Rider"], ["cm2-black-dragon-rider", "Black Rider"]] },
       ],
       anims: {
         // Red Dragon Fighter: idle v2 (he turns his head), red_fighter_idle_v2_frames-transparent.zip: 24 frames at 6 fps, a 4 s
@@ -196,18 +193,46 @@
         "black-dragon-novice": { name: "Black Dragon Dark Mage", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 160, h: 433, ax: 82, ay: 428, ground: [47, 428, 117, 428], url: "assets/clans/black-dragon-novice.webp?v=4" } } },
         "black-dragon-pikeman": { name: "Black Dragon Pikeman", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 135, h: 495, ax: 50, ay: 490, ground: [15, 490, 85, 490], url: "assets/clans/black-dragon-pikeman.webp?v=4" } } },
         "black-dragon-rider": { name: "Black Dragon Rider", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 209, h: 446, ax: 86, ay: 441, ground: [16, 441, 156, 441], url: "assets/clans/black-dragon-rider.webp?v=4" } } },
+        // Clan-match v2 (units-clanmatch-v2.zip): Jade, Ly and Frost Dragon (all 7 units) re-rendered with Red Dragon as
+        // the colour and contrast reference, and a Black Dragon Rider redrawn at the Red Rider's size. 22 units of their
+        // own ("cm2-..."), front-right stills, half size and cropped like the current ones (assets/clans/clanmatch-v2).
+        // Feet point and scale come from laying each outline over the current picture's, so a unit of either set stands
+        // on the same spot at the same size; the Black Rider, a new drawing, stands on the middle of its hooves.
+        "cm2-jade-dragon-fighter": { name: "Jade Dragon Fighter (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 161, h: 407, ax: 55, ay: 404, ground: [20, 404, 90, 404], url: "assets/clans/clanmatch-v2/jade-dragon-fighter.webp?v=1" } } },
+        "cm2-jade-dragon-pikeman": { name: "Jade Dragon Pikeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 139, h: 511, ax: 75, ay: 507, ground: [40, 507, 110, 507], url: "assets/clans/clanmatch-v2/jade-dragon-pikeman.webp?v=1" } } },
+        "cm2-jade-dragon-axeman": { name: "Jade Dragon Axeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 148, h: 406, ax: 56, ay: 400, ground: [21, 400, 91, 400], url: "assets/clans/clanmatch-v2/jade-dragon-axeman.webp?v=1" } } },
+        "cm2-jade-dragon-bowman": { name: "Jade Dragon Bowman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 202, h: 407, ax: 59, ay: 405, ground: [24, 405, 94, 405], url: "assets/clans/clanmatch-v2/jade-dragon-bowman.webp?v=1" } } },
+        "cm2-jade-dragon-novice": { name: "Jade Dragon Novice (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 158, h: 407, ax: 60, ay: 404, ground: [25, 404, 95, 404], url: "assets/clans/clanmatch-v2/jade-dragon-novice.webp?v=1" } } },
+        "cm2-jade-dragon-medic": { name: "Jade Dragon Medic (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 201, h: 405, ax: 80, ay: 404, ground: [45, 404, 115, 404], url: "assets/clans/clanmatch-v2/jade-dragon-medic.webp?v=1" } } },
+        "cm2-jade-dragon-rider": { name: "Jade Dragon Rider (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 365, h: 502, ax: 152, ay: 502, ground: [42, 502, 262, 502], url: "assets/clans/clanmatch-v2/jade-dragon-rider.webp?v=1" } } },
+        "cm2-ly-dragon-fighter": { name: "Ly Dragon Fighter (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 157, h: 405, ax: 58, ay: 399, ground: [23, 399, 93, 399], url: "assets/clans/clanmatch-v2/ly-dragon-fighter.webp?v=1" } } },
+        "cm2-ly-dragon-pikeman": { name: "Ly Dragon Pikeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 132, h: 508, ax: 54, ay: 501, ground: [19, 501, 89, 501], url: "assets/clans/clanmatch-v2/ly-dragon-pikeman.webp?v=1" } } },
+        "cm2-ly-dragon-axeman": { name: "Ly Dragon Axeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 404, ax: 60, ay: 399, ground: [25, 399, 95, 399], url: "assets/clans/clanmatch-v2/ly-dragon-axeman.webp?v=1" } } },
+        "cm2-ly-dragon-bowman": { name: "Ly Dragon Bowman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 184, h: 405, ax: 57, ay: 402, ground: [22, 402, 92, 402], url: "assets/clans/clanmatch-v2/ly-dragon-bowman.webp?v=1" } } },
+        "cm2-ly-dragon-novice": { name: "Ly Dragon Novice (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 168, h: 411, ax: 65, ay: 406, ground: [30, 406, 100, 406], url: "assets/clans/clanmatch-v2/ly-dragon-novice.webp?v=1" } } },
+        "cm2-ly-dragon-medic": { name: "Ly Dragon Medic (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 184, h: 405, ax: 82, ay: 402, ground: [47, 402, 117, 402], url: "assets/clans/clanmatch-v2/ly-dragon-medic.webp?v=1" } } },
+        "cm2-ly-dragon-rider": { name: "Ly Dragon Rider (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 347, h: 500, ax: 140, ay: 497, ground: [30, 497, 250, 497], url: "assets/clans/clanmatch-v2/ly-dragon-rider.webp?v=1" } } },
+        "cm2-frost-dragon-fighter": { name: "Frost Dragon Fighter (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 155, h: 406, ax: 52, ay: 400, ground: [17, 400, 87, 400], url: "assets/clans/clanmatch-v2/frost-dragon-fighter.webp?v=1" } } },
+        "cm2-frost-dragon-pikeman": { name: "Frost Dragon Pikeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 128, h: 508, ax: 70, ay: 502, ground: [35, 502, 105, 502], url: "assets/clans/clanmatch-v2/frost-dragon-pikeman.webp?v=1" } } },
+        "cm2-frost-dragon-axeman": { name: "Frost Dragon Axeman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 150, h: 406, ax: 55, ay: 400, ground: [20, 400, 90, 400], url: "assets/clans/clanmatch-v2/frost-dragon-axeman.webp?v=1" } } },
+        "cm2-frost-dragon-bowman": { name: "Frost Dragon Bowman (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 201, h: 406, ax: 70, ay: 403, ground: [35, 403, 105, 403], url: "assets/clans/clanmatch-v2/frost-dragon-bowman.webp?v=1" } } },
+        "cm2-frost-dragon-novice": { name: "Frost Dragon Novice (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 157, h: 406, ax: 61, ay: 402, ground: [26, 402, 96, 402], url: "assets/clans/clanmatch-v2/frost-dragon-novice.webp?v=1" } } },
+        "cm2-frost-dragon-medic": { name: "Frost Dragon Medic (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 176, h: 398, ax: 48, ay: 395, ground: [13, 395, 83, 395], url: "assets/clans/clanmatch-v2/frost-dragon-medic.webp?v=1" } } },
+        "cm2-frost-dragon-rider": { name: "Frost Dragon Rider (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 364, h: 496, ax: 144, ay: 494, ground: [34, 494, 254, 494], url: "assets/clans/clanmatch-v2/frost-dragon-rider.webp?v=1" } } },
+        "cm2-black-dragon-rider": { name: "Black Dragon Rider (clan-match v2)", idleOnly: true, clips: { idle: { frames: 1, fps: 1, w: 374, h: 475, ax: 166, ay: 471, ground: [56, 471, 276, 471], url: "assets/clans/clanmatch-v2/black-dragon-rider.webp?v=1" } } },
       },
       // Whole-picture scales: every man stands 197.5 board px tall, head to feet, like the battle board's foot units; 4% more
       // for a tall helmet, hood or hat (pikemen, Black Dragon Bowman and Dark Mage, Ly Dragon Medic). Riders and the Coffin
       // Bearer keep the size they were drawn at next to the men (0.503, what an average man of their set gets).
-      scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.492, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.498, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503 },
+      scales: { "red-dragon-fighter": 0.498, "red-dragon-pikeman": 0.461, "red-dragon-axeman": 0.492, "red-dragon-bowman": 0.516, "red-dragon-medic": 0.517, "red-dragon-novice": 0.546, "red-dragon-rider": 0.498, "jade-dragon-fighter": 0.499, "jade-dragon-pikeman": 0.448, "jade-dragon-axeman": 0.499, "jade-dragon-bowman": 0.501, "jade-dragon-medic": 0.501, "jade-dragon-novice": 0.528, "jade-dragon-rider": 0.503, "ly-dragon-fighter": 0.500, "ly-dragon-pikeman": 0.469, "ly-dragon-axeman": 0.501, "ly-dragon-bowman": 0.505, "ly-dragon-medic": 0.524, "ly-dragon-novice": 0.513, "ly-dragon-rider": 0.503, "frost-dragon-fighter": 0.499, "frost-dragon-pikeman": 0.471, "frost-dragon-axeman": 0.499, "frost-dragon-bowman": 0.496, "frost-dragon-medic": 0.506, "frost-dragon-novice": 0.503, "frost-dragon-rider": 0.503, "black-dragon-axeman": 0.522, "black-dragon-bowman": 0.491, "black-dragon-coffinbearer": 0.503, "black-dragon-fighter": 0.538, "black-dragon-novice": 0.487, "black-dragon-pikeman": 0.554, "black-dragon-rider": 0.503,
+        "cm2-jade-dragon-fighter": 0.494, "cm2-jade-dragon-pikeman": 0.446, "cm2-jade-dragon-axeman": 0.497, "cm2-jade-dragon-bowman": 0.497, "cm2-jade-dragon-novice": 0.523, "cm2-jade-dragon-medic": 0.497, "cm2-jade-dragon-rider": 0.497, "cm2-ly-dragon-fighter": 0.501, "cm2-ly-dragon-pikeman": 0.469, "cm2-ly-dragon-axeman": 0.498, "cm2-ly-dragon-bowman": 0.505, "cm2-ly-dragon-novice": 0.516, "cm2-ly-dragon-medic": 0.521, "cm2-ly-dragon-rider": 0.5, "cm2-frost-dragon-fighter": 0.5, "cm2-frost-dragon-pikeman": 0.469, "cm2-frost-dragon-axeman": 0.497, "cm2-frost-dragon-bowman": 0.495, "cm2-frost-dragon-novice": 0.503, "cm2-frost-dragon-medic": 0.503, "cm2-frost-dragon-rider": 0.497, "cm2-black-dragon-rider": 0.503 },
       sample: {
         blue: [["jade-dragon-pikeman", "red-dragon-pikeman", "red-dragon-fighter"], ["ly-dragon-pikeman", "jade-dragon-axeman", "ly-dragon-fighter"], ["", "red-dragon-axeman", "jade-dragon-fighter"]],
         red: [["frost-dragon-fighter", "frost-dragon-pikeman", "black-dragon-pikeman"], ["black-dragon-fighter", "frost-dragon-axeman", ""], ["black-dragon-axeman", "", ""]],
       },
     };
   </script>
-  <script src="battle.js?v=41"></script>
+  <script src="battle.js?v=42"></script>
   <script>
     // ---------- backgrounds ----------
     // the 12 themes of combat-fields-12-themes-final.zip; the first one shows until another is picked.
@@ -280,21 +305,29 @@
     //   3. shadows: one soft shadow per light, pointing away from it, longer and fainter for a far light, and a soft
     //      dark patch under the feet. The board's daylight shadow is hidden meanwhile.
     const WARM = [255, 150, 60], ROW_TINT = [[0.88, 0.9, 1.1], [0.94, 0.95, 1.05], [1, 1, 1]];
-    const nightBg = {}, nightPics = {}, nightDone = new Map();
+    const nightBg = {}, nightDone = new Map();
+    const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";   // an empty picture
     let night = null;   // the dark map showing: { id, dark, bg } (bg = its picture at 1/8 size, for the ambient colour)
     function nightFor(id) {
       const f = FIELDS.find(x => x.id === id);
       night = null;
+      if (typeof lightWork === "function") lightWork.drop(group => group === "map:" + id);   // night pictures still waiting to be made for another map
+      window.BOARD_PAGE.blank = f.dark ? BLANK : null;   // on a dark map a unit starts empty and pictureFor fills it; by day battle.js draws it as ever
       document.body.classList.toggle("dark-map", !!f.dark);
       if (f.dark && !nightBg[id]) {
-        const im = new Image();
-        im.onload = () => {
+        // (unpacked and shrunk by the browser in the background: drawing the full picture here held the page up)
+        const small = im => {
           const cv = document.createElement("canvas"); cv.width = 256; cv.height = 144;
           const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0, 256, 144);
           nightBg[id] = cx.getImageData(0, 0, 256, 144).data;
           if (current === id) nightFor(id);
         };
-        im.src = `assets/combat-field/${id}.webp`;
+        const whole = () => { const im = new Image(); im.onload = () => small(im); im.src = `assets/combat-field/${id}.webp`; };
+        if (!nightBg["loading " + id]) {
+          nightBg["loading " + id] = true;
+          if (window.createImageBitmap) fetch(`assets/combat-field/${id}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: 256, resizeHeight: 144, resizeQuality: "medium" })).then(small, whole);
+          else whole();
+        }
       } else if (f.dark) night = { id, dark: f.dark, bg: nightBg[id] };
       if (wxReady) wxMap();
       if (typeof render === "function") render();   // battle.js draws the units again; relightAll then follows
@@ -315,14 +348,53 @@
         return { k: power / (1 + (d / night.dark.fall) ** 2), ux: (lx - x) / d, uy: (ly - y) / d, dist: d, colour: colour || WARM };
       });
     }
-    function relitPicture(pic, where, x, y, row, flip, glow) {
-      const w = pic.naturalWidth, h = pic.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-      const cx = cv.getContext("2d"); cx.drawImage(pic, 0, 0);
-      const data = cx.getImageData(0, 0, w, h), p = data.data, alpha = new Uint8Array(w * h);
+    // ---- the heavy part, kept off the page's own thread ----
+    // Redrawing a picture for the night (and, for the carried lights further down, making its normal map and its lit
+    // side) takes some ms a picture, and an idle shows a new picture six times a second for every unit. Done on the
+    // page's own thread that held the page up for 0.15 to 0.3 s at a time after a switch to a dark map. So background
+    // workers do it: the page hands over a picture's address and the numbers for its tile and gets the finished picture
+    // back, never waiting for it. Until a picture is back its unit keeps the last one it showed (see pictureFor).
+    // Finished pictures are kept, so each is made once per tile and map.
+    // The four functions below are plain arithmetic on a picture's pixels (px: r, g, b, a per pixel); the workers run
+    // copies of them, and a browser without workers runs them here.
+    function pxBoxBlur(src, w, h, r, passes) {
+      let a = src, b = new Float32Array(w * h);
+      const run = (from, to, n, step, base) => {   // one line of n values, `step` apart
+        let sum = 0; const win = 2 * r + 1;
+        for (let i = -r; i <= r; i++) sum += i >= 0 && i < n ? from[base + i * step] : 0;
+        for (let i = 0; i < n; i++) { to[base + i * step] = sum / win; const out = i - r, inn = i + r + 1; sum += (inn < n ? from[base + inn * step] : 0) - (out >= 0 ? from[base + out * step] : 0); }
+      };
+      for (let p = 0; p < passes; p++) {
+        for (let y = 0; y < h; y++) run(a, b, w, 1, y * w);
+        const c = a === src ? new Float32Array(w * h) : a;
+        for (let x = 0; x < w; x++) run(b, c, h, w, x);
+        a = c;
+      }
+      return a;
+    }
+    // a picture's normal map: its outline rounded into a dome, with some surface detail from its brightness
+    function pxNormals(px, w, h, T) {
+      const al = new Float32Array(w * h), lum = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) { al[i] = px[i * 4 + 3] / 255; lum[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255 * al[i]; }
+      const r1 = Math.max(2, Math.round(w * 0.05)), dome = pxBoxBlur(al, w, h, r1, 3), wide = pxBoxBlur(al, w, h, Math.round(w * 0.14), 2), rough = pxBoxBlur(lum, w, h, 1, 1);
+      const nx = new Int8Array(w * h), ny = new Int8Array(w * h), nz = new Int8Array(w * h);
+      const H = i => (0.55 * dome[i] + 0.45 * wide[i]) * r1 * T.bulge + rough[i] * T.detail;   // the height of the shape, px
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!px[i * 4 + 3]) continue;
+        const dx = (H(x < w - 1 ? i + 1 : i) - H(x ? i - 1 : i)) / 2, dy = (H(y < h - 1 ? i + w : i) - H(y ? i - w : i)) / 2, n = 127 / Math.hypot(dx, dy, 1);
+        nx[i] = -dx * n; ny[i] = -dy * n; nz[i] = n;
+      }
+      return { nx, ny, nz };
+    }
+    // a picture in a dark map's light. P: amb, tint (the colours it takes), gamma, lights [{ ux, uy, k, colour }],
+    // flip (drawn mirrored), glow (the box whose fire keeps its daylight colour)
+    function pxRelit(px, w, h, P) {
+      const p = new Uint8ClampedArray(px), alpha = new Uint8Array(w * h);
       for (let i = 0; i < w * h; i++) alpha[i] = p[i * 4 + 3];
-      const amb = ambientAt(x, y), tint = ROW_TINT[row], g = night.dark.gamma, shift = Math.max(2, Math.round(w * 0.03));
+      const amb = P.amb, tint = P.tint, g = P.gamma, glow = P.glow, shift = Math.max(2, Math.round(w * 0.03));
       // in the picture a red unit is drawn mirrored, so its lights are mirrored too
-      const lights = lightsAt(x, y).map(l => ({ ...l, sx: Math.round((flip ? -l.ux : l.ux) * shift), sy: Math.round(l.uy * shift), fx: flip ? -l.ux : l.ux }));
+      const lights = P.lights.map(l => ({ k: l.k, colour: l.colour, sx: Math.round((P.flip ? -l.ux : l.ux) * shift), sy: Math.round(l.uy * shift), fx: P.flip ? -l.ux : l.ux }));
       for (let yy = 0; yy < h; yy++) {
         const grad = 1.08 - 0.2 * yy / h;
         for (let xx = 0; xx < w; xx++) {
@@ -352,16 +424,118 @@
           }
         }
       }
-      cx.putImageData(data, 0, 0);
-      return cv.toDataURL("image/png");
+      return p;
     }
+    // the carried lights on one picture: its own colours, lit where its surface (N, its normal map) faces each flame,
+    // on black. P: X0, Y0, W (where and how wide the picture is drawn on the board), glow, ls [{ x, y, z, c }] (each
+    // flame from the picture's side: board x and y, depth towards the viewer, colour times strength)
+    function pxSide(px, w, h, N, P) {
+      const o = new Uint8ClampedArray(w * h * 4), nx = N.nx, ny = N.ny, nz = N.nz, glow = P.glow, kk = P.W / w;
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+        const i = yy * w + xx, a = px[i * 4 + 3];
+        if (!a) continue;
+        o[i * 4 + 3] = a;
+        if (glow && xx >= glow[0] && xx < glow[2] && yy >= glow[1] && yy < glow[3]) continue;   // the flame itself: as it is
+        let r = 0, gr = 0, b = 0;
+        for (const l of P.ls) {
+          const lx = l.x - (P.X0 + xx * kk), up = (P.Y0 + yy * kk) - l.y, dot = (nx[i] * lx - ny[i] * up + nz[i] * l.z) / (127 * Math.hypot(lx, up, l.z));
+          if (dot <= 0.05) continue;
+          const t = Math.min(1, (dot - 0.05) / 0.7), s = t * t * (3 - 2 * t);
+          r += l.c[0] * s; gr += l.c[1] * s; b += l.c[2] * s;
+        }
+        o[i * 4] = px[i * 4] * r; o[i * 4 + 1] = px[i * 4 + 1] * gr; o[i * 4 + 2] = px[i * 4 + 2] * b;
+      }
+      return o;
+    }
+    // lightWork(kind, src, P): the address of the finished picture, later. kind "relit" or "side".
+    const lightWork = (() => {
+      const code = [pxBoxBlur, pxNormals, pxRelit, pxSide].join("\n") + `
+        const pics = new Map(), norms = new Map();   // the last 90 pictures' pixels (and normal maps) this worker has had
+        async function pixels(url) {
+          let p = pics.get(url);
+          if (p) return p;
+          const bmp = await createImageBitmap(await (await fetch(url)).blob()), cv = new OffscreenCanvas(bmp.width, bmp.height), cx = cv.getContext("2d", { willReadFrequently: true });
+          cx.drawImage(bmp, 0, 0);
+          p = { w: bmp.width, h: bmp.height, px: cx.getImageData(0, 0, bmp.width, bmp.height).data }; bmp.close();
+          if (pics.size >= 90) { const old = pics.keys().next().value; pics.delete(old); norms.delete(old); }
+          pics.set(url, p);
+          return p;
+        }
+        onmessage = async e => {
+          const { id, kind, url, P } = e.data;
+          try {
+            const p = await pixels(url);
+            let out;
+            if (kind === "relit") out = pxRelit(p.px, p.w, p.h, P);
+            else { let n = norms.get(url); if (!n) norms.set(url, n = pxNormals(p.px, p.w, p.h, P.T)); out = pxSide(p.px, p.w, p.h, n, P); }
+            const cv = new OffscreenCanvas(p.w, p.h); cv.getContext("2d").putImageData(new ImageData(out, p.w, p.h), 0, 0);
+            postMessage({ id, blob: await cv.convertToBlob({ type: "image/png" }) });
+          } catch (err) { postMessage({ id, error: String(err) }); }
+        };`;
+      // A worker has two pictures in hand at most. The rest wait here, those wanted now (newest first) before those
+      // made ahead of time, so work nobody wants any more (the lights moved, the map changed) can be dropped unmade.
+      const jobs = new Map(), queues = [];   // jobs: id -> { ok, no, wi, group, key }; queues: per worker { busy, now, ahead }
+      let workers = null, seq = 0;
+      const pump = wi => { const q = queues[wi]; while (q.busy < 2 && (q.now.length || q.ahead.length)) { q.busy++; workers[wi].postMessage(q.now.length ? q.now.pop() : q.ahead.shift()); } };
+      const lose = () => { workers = null; for (const job of jobs.values()) job.no(new Error("worker lost")); jobs.clear(); };
+      try {
+        if (window.Worker && window.OffscreenCanvas) {
+          const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+          workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) }, (_, wi) => {
+            const w = new Worker(url);
+            queues.push({ busy: 0, now: [], ahead: [] });
+            w.onmessage = e => {
+              const job = jobs.get(e.data.id); jobs.delete(e.data.id);
+              if (job) { if (e.data.blob) job.ok(URL.createObjectURL(e.data.blob)); else job.no(new Error(e.data.error)); }
+              if (workers) { queues[wi].busy--; pump(wi); }
+            };
+            w.onerror = lose;
+            return w;
+          });
+        }
+      } catch (_) { workers = null; }
+      // without workers: the same arithmetic here, one picture at a time
+      const here = (kind, src, P) => new Promise((ok, no) => {
+        const im = new Image();
+        im.onerror = () => no(new Error("picture not loaded"));
+        im.onload = () => {
+          const w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+          const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+          const px = cx.getImageData(0, 0, w, h).data, out = kind === "relit" ? pxRelit(px, w, h, P) : pxSide(px, w, h, pxNormals(px, w, h, P.T), P);
+          cx.putImageData(new ImageData(out, w, h), 0, 0); ok(cv.toDataURL("image/png"));
+        };
+        im.src = src;
+      });
+      // opt: key (its name in the page's own lists), group (what it belongs to: a map, a set of lights), ahead (not needed yet)
+      const work = (kind, src, P, opt = {}) => {
+        let made;
+        if (!workers) made = here(kind, src, P);
+        else {
+          const url = new URL(src, location.href).href; let n = 0;
+          for (let i = 0; i < url.length; i++) n = (n * 31 + url.charCodeAt(i)) >>> 0;   // a picture always goes to the same worker, which has its pixels at hand
+          made = new Promise((ok, no) => {
+            const id = ++seq, wi = n % workers.length;
+            jobs.set(id, { ok, no, wi, group: opt.group, key: opt.key });
+            queues[wi][opt.ahead ? "ahead" : "now"].push({ id, kind, url, P }); pump(wi);
+          });
+        }
+        // have the browser unpack a picture that is wanted now before it is shown
+        return opt.ahead ? made : made.then(url => { const im = new Image(); im.src = url; return im.decode().then(() => url, () => url); });
+      };
+      // a picture made ahead of time is wanted now: it jumps the queue
+      work.hurry = key => { for (const q of queues) { const i = q.ahead.findIndex(m => jobs.get(m.id).key === key); if (i >= 0) { q.now.push(q.ahead.splice(i, 1)[0]); return; } } };
+      // drop the waiting work whose group fails `keep`
+      work.drop = keep => { for (const q of queues) for (const name of ["now", "ahead"]) q[name] = q[name].filter(m => { const job = jobs.get(m.id); if (keep(job.group)) return true; jobs.delete(m.id); job.no(new Error("dropped")); return false; }); };
+      return work;
+    })();
     function relightAll() {
       const gn = document.getElementById("g-night");
       gn.innerHTML = "";
+      aheadRun++;   // what was being asked for ahead of time was for the board as it was
       if (!night) return;
       for (const [where, img] of Object.entries(spriteEls)) {
         const [side, key] = where.split(":"), g = GEOM[where], row = Number(key[0]), flip = side === "red";
-        const src = img.dataset.day || (img.dataset.day = img.getAttribute("href")), H = Number(img.getAttribute("height"));
+        const src = img.dataset.lit || img.getAttribute("href"), H = Number(img.getAttribute("height"));   // its daylight picture (pictureFor noted it)
         // shadows first: they need only the picture's outline
         const ls = lightsAt(g.feetX, g.feetY), sum = ls.reduce((t, l) => t + l.k, 0) || 1;
         const base = { href: src, x: img.getAttribute("x"), y: img.getAttribute("y"), width: img.getAttribute("width"), height: H, filter: "url(#night-shadow)" };
@@ -374,44 +548,73 @@
           if (Math.abs(down) < 0.08) down = down < 0 ? -0.08 : 0.08;
           el("image", { ...base, opacity: Math.min(1, share * 1.6).toFixed(2), transform: `translate(${g.feetX} ${g.feetY}) matrix(1 0 ${across.toFixed(3)} ${down.toFixed(3)} 0 0) translate(${-g.feetX} ${-g.feetY})${flip ? ` translate(${2 * g.feetX} 0) scale(-1 1)` : ""}` }, gn);
         }
-        relightOne(img, where, src);
+        // every frame of its idle is made ahead of time, so the loop finds them ready
+        const unit = board[side][key], clip = ANIMS[unit] && ANIMS[unit].clips.idle;
+        if (clip && clip.frames > 1) aheadOf(() => { if (night && spriteEls[where] === img) for (let i = 0; i < clip.frames; i++) relitOf(img, where, animUrl(unit, "idle", i, side), true); });
       }
     }
     // the unit itself, from the cache when this picture has stood on this tile of this map before
     // the glow box of the clip a picture belongs to, if it has one
     const glowOf = src => { for (const a of Object.values(ANIMS)) for (const c of Object.values(a.clips || {})) if (c.glow && c.dir && src.startsWith(c.dir + "/")) return c.glow; return null; };
-    function relightOne(img, where, src) {
-      const g = GEOM[where], H = Number(img.getAttribute("height")), row = Number(where.split(":")[1][0]), flip = where.startsWith("red");
-      const id = night.id, tag = `${id}|${src}|${where}`, done = nightDone.get(tag);
-      img.dataset.lit = src;
-      if (done) { img.setAttribute("href", done); return; }
-      const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
-      const paint = () => {
-        if (!night || night.id !== id) return;
-        if (!nightDone.has(tag)) nightDone.set(tag, relitPicture(pic, where, g.feetX, g.feetY - H * 0.4, row, flip, glowOf(src)));
-        if (spriteEls[where] === img && img.dataset.lit === src) img.setAttribute("href", nightDone.get(tag));   // not when a later frame has taken over
-      };
-      if (pic.complete && pic.naturalWidth) paint(); else pic.addEventListener("load", paint, { once: true });
+    // Asking for pictures ahead of time (hundreds after a switch to a dark map) is itself spread out: a few ms at a
+    // time between the page's frames, and what was asked for before the board last changed is forgotten.
+    let aheadRun = 0;
+    const aheadList = [];
+    function aheadOf(fn) {
+      aheadList.push([aheadRun, fn]);
+      if (aheadList.length > 1) return;
+      const go = () => { const t0 = performance.now(); while (aheadList.length && performance.now() - t0 < 4) { const [run, f] = aheadList[0]; if (run === aheadRun) f(); aheadList.shift(); } if (aheadList.length) setTimeout(go, 0); };
+      setTimeout(go, 0);
     }
+    const relitBase = new Map();   // per map and tile: the light there (the same for every picture on that tile)
+    // a unit picture's night picture on its tile: its address when made, else a promise of it (made by a worker)
+    function relitOf(img, where, src, ahead) {
+      const id = night.id, tag = `${id}|${src}|${where}`;
+      let done = nightDone.get(tag);
+      if (done) { if (!ahead && typeof done !== "string") lightWork.hurry(tag); return done; }
+      if (nightDone.size > 2600) {   // enough kept: the other maps' pictures go
+        for (const [k, v] of nightDone) if (!k.startsWith(id + "|")) { if (typeof v === "string" && v.startsWith("blob:")) URL.revokeObjectURL(v); nightDone.delete(k); }
+      }
+      const g = GEOM[where], H = Math.round(Number(img.getAttribute("height"))), x = g.feetX, y = g.feetY - H * 0.4, at = `${id}|${where}|${H}`;
+      let base = relitBase.get(at);
+      if (!base) { if (relitBase.size > 400) relitBase.clear(); relitBase.set(at, base = { amb: ambientAt(x, y), tint: ROW_TINT[Number(where.split(":")[1][0])], gamma: night.dark.gamma, flip: where.startsWith("red"),
+        lights: lightsAt(x, y).map(l => ({ ux: l.ux, uy: l.uy, k: l.k, colour: l.colour })) }); }
+      const P = { ...base, glow: glowOf(src) };
+      done = lightWork("relit", src, P, { key: tag, group: "map:" + id, ahead }).then(url => { nightDone.set(tag, url); return url; }, () => { nightDone.delete(tag); return null; });
+      nightDone.set(tag, done);
+      return done;
+    }
+    // battle.js asks here which picture to put in for a unit's frame (BOARD_PAGE.pictureFor). By day: the frame itself.
+    // On a dark map: its night picture; or, while that one is still being made, the last night picture the unit showed
+    // (nothing at all if it has shown none yet), and the right one goes in the moment it is ready. So a daylight picture
+    // is never put in on a dark map, not even for the one frame it would take the night picture to replace it: that
+    // one frame was the flash of day colours some units showed now and then.
+    // At level 3 a frame and its lit side go in together, when both are ready.
+    window.BOARD_PAGE.pictureFor = (img, url) => {
+      if (!night) return url;
+      const where = Object.keys(spriteEls).find(w => spriteEls[w] === img);
+      if (!where) return url;   // not a unit standing on the board
+      img.dataset.lit = url;
+      let ov = null, layer = null;
+      if (torchParts) {   // its torch shadows and its lit side move with it
+        for (const [sh, , , w] of torchParts.shadows) if (w === where) sh.setAttribute("href", url);
+        const unit = torchParts.units.find(u => u[0] === img);
+        if (unit && unit[2]) { ov = unit[2]; ov.dataset.src = url; layer = layerOf(img, where, url, unit[1], torchParts.lights); }
+      }
+      const lit = relitOf(img, where, url);
+      if (typeof lit === "string" && (!ov || typeof layer === "string")) { if (ov) putLayer(ov, img, layer); img.dataset.shown = lit; return lit; }
+      const id = night.id;
+      Promise.all([lit, layer]).then(([a, b]) => {
+        if (!a || !night || night.id !== id || spriteEls[where] !== img || img.dataset.lit !== url) return;   // not when a later frame has taken over
+        img.setAttribute("href", a); img.dataset.shown = a;
+        if (ov && b && ov.isConnected && ov.dataset.src === url) putLayer(ov, img, b);
+      });
+      return img.dataset.shown || BLANK;
+    };
     // battle.js draws the units again after every change: relight them each time, before the browser paints
     // (not for the side-light pictures the carried lights put in between the units themselves)
     const unitsRedrawn = changes => changes.some(m => [...m.addedNodes, ...m.removedNodes].some(n => !(n.classList && n.classList.contains("torch-lit"))));
     new MutationObserver(changes => { if (unitsRedrawn(changes)) relightAll(); }).observe(document.getElementById("g-sprites"), { childList: true });
-    // a unit with a moving idle gets a new picture every frame: relight each one as battle.js puts it in
-    new MutationObserver(changes => {
-      if (!night) return;
-      for (const { target: img } of changes) {
-        const src = img.getAttribute("href");
-        if (!src || src.startsWith("data:")) continue;
-        const where = Object.keys(spriteEls).find(w => spriteEls[w] === img);
-        if (!where) continue;
-        relightOne(img, where, src);
-        if (torchParts) {   // its torch shadows and its lit side move with it
-          for (const [sh, , , w] of torchParts.shadows) if (w === where) sh.setAttribute("href", src);
-          for (const [im, near, ov] of torchParts.units) if (im === img && ov) sideLight(ov, img, where, src, near, torchParts.lights);
-        }
-      }
-    }).observe(document.getElementById("g-sprites"), { attributes: true, attributeFilter: ["href"], subtree: true });
     // ---------- carried lights: a unit's torch, flame or spell as a real light on a dark map ----------
     // A light is { x, y (the ground under it), fx, fy (the flame itself), colour [r, g, b], R (reach in tiles), k (strength
     // now) }. A unit carries one when its entry has `light` (see the Red Dragon Novice); a fixed one (a brazier, a fire
@@ -470,92 +673,41 @@
       return `url(#${id})`;
     }
     // ---- side lighting (level 3) ----
-    // Each unit picture gets a normal map, made here the first time the picture is lit and kept: its outline rounded
+    // Each unit picture gets a normal map, made by a worker the first time the picture is lit and kept: its outline rounded
     // into a dome (the picture's alpha, blurred narrow and wide) with some surface detail from its brightness. No file
     // is made or changed; an idle's frames each get their own, so the lighting moves with the animation.
     // With it, a light's share on every pixel is how squarely that pixel's surface faces the flame. The result, the
     // light alone on black, is laid over the unit as a second picture that adds to it (screen blend), faded by the
     // flame's flicker. A layer is kept per picture, tile and set of lights.
-    const normalMaps = new Map(), sideLayers = new Map();
-    function boxBlur(src, w, h, r, passes) {
-      let a = src, b = new Float32Array(w * h);
-      const run = (from, to, n, step, base) => {   // one line of n values, `step` apart
-        let sum = 0; const win = 2 * r + 1;
-        for (let i = -r; i <= r; i++) sum += i >= 0 && i < n ? from[base + i * step] : 0;
-        for (let i = 0; i < n; i++) { to[base + i * step] = sum / win; const out = i - r, inn = i + r + 1; sum += (inn < n ? from[base + inn * step] : 0) - (out >= 0 ? from[base + out * step] : 0); }
-      };
-      for (let p = 0; p < passes; p++) {
-        for (let y = 0; y < h; y++) run(a, b, w, 1, y * w);
-        const c = a === src ? new Float32Array(w * h) : a;
-        for (let x = 0; x < w; x++) run(b, c, h, w, x);
-        a = c;
-      }
-      return a;
-    }
-    function normalMapOf(pic, src) {
-      let m = normalMaps.get(src);
-      if (m) return m;
-      const w = pic.naturalWidth, h = pic.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(pic, 0, 0);
-      const px = cx.getImageData(0, 0, w, h).data, al = new Float32Array(w * h), lum = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) { al[i] = px[i * 4 + 3] / 255; lum[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255 * al[i]; }
-      const r1 = Math.max(2, Math.round(w * 0.05)), dome = boxBlur(al, w, h, r1, 3), wide = boxBlur(al, w, h, Math.round(w * 0.14), 2), rough = boxBlur(lum, w, h, 1, 1);
-      const nx = new Int8Array(w * h), ny = new Int8Array(w * h), nz = new Int8Array(w * h);
-      const H = i => (0.55 * dome[i] + 0.45 * wide[i]) * r1 * TORCH.bulge + rough[i] * TORCH.detail;   // the height of the shape, px
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        if (!px[i * 4 + 3]) continue;
-        const dx = (H(x < w - 1 ? i + 1 : i) - H(x ? i - 1 : i)) / 2, dy = (H(y < h - 1 ? i + w : i) - H(y ? i - w : i)) / 2, n = 127 / Math.hypot(dx, dy, 1);
-        nx[i] = -dx * n; ny[i] = -dy * n; nz[i] = n;
-      }
-      if (normalMaps.size > 700) normalMaps.clear();
-      normalMaps.set(src, m = { w, h, px, nx, ny, nz });
-      return m;
-    }
+    const sideLayers = new Map();
     // (for a look at one: normalMapPicture("assets/clans/jade-dragon-fighter.webp?v=3") in the console gives its picture)
     window.normalMapPicture = src => new Promise(done => { const im = new Image(); im.onload = () => {
-      const m = normalMapOf(im, src), cv = document.createElement("canvas"); cv.width = m.w; cv.height = m.h;
-      const cx = cv.getContext("2d"), d = cx.createImageData(m.w, m.h);
-      for (let i = 0; i < m.w * m.h; i++) { d.data[i * 4] = 128 + m.nx[i]; d.data[i * 4 + 1] = 128 - m.ny[i]; d.data[i * 4 + 2] = 128 + m.nz[i]; d.data[i * 4 + 3] = m.px[i * 4 + 3]; }
+      const w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0);
+      const d = cx.getImageData(0, 0, w, h), m = pxNormals(d.data, w, h, TORCH);
+      for (let i = 0; i < w * h; i++) { d.data[i * 4] = 128 + m.nx[i]; d.data[i * 4 + 1] = 128 - m.ny[i]; d.data[i * 4 + 2] = 128 + m.nz[i]; }
       cx.putImageData(d, 0, 0); done(cv.toDataURL("image/png")); }; im.src = src; });
-    // the light on one unit picture standing on its tile: its own colours, lit where its surface faces each flame
-    function sideLayer(pic, src, img, where, near, lights) {
-      const m = normalMapOf(pic, src), { w, h, px, nx, ny, nz } = m, g = GEOM[where], flip = where.startsWith("red"), glow = glowOf(src);
-      const X0 = Number(img.getAttribute("x")), Y0 = Number(img.getAttribute("y")), kk = Number(img.getAttribute("width")) / w;
-      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-      const cx = cv.getContext("2d"), out = cx.createImageData(w, h), o = out.data;
-      // a red unit's picture is drawn mirrored, so its lights are mirrored too
-      const ls = near.map(([li, wgt]) => { const l = lights[li]; return { x: flip ? 2 * g.feetX - l.fx : l.fx, y: l.fy, z: (l.y - g.feetY) * tileX / tileY + TORCH.front * tileX,
-        c: l.colour.map(v => v / 255 * wgt * l.base * TORCH.side) }; });
-      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-        const i = yy * w + xx, a = px[i * 4 + 3];
-        if (!a) continue;
-        o[i * 4 + 3] = a;
-        if (glow && xx >= glow[0] && xx < glow[2] && yy >= glow[1] && yy < glow[3]) continue;   // the flame itself: as it is
-        let r = 0, gr = 0, b = 0;
-        for (const l of ls) {
-          const lx = l.x - (X0 + xx * kk), up = (Y0 + yy * kk) - l.y, dot = (nx[i] * lx - ny[i] * up + nz[i] * l.z) / (127 * Math.hypot(lx, up, l.z));
-          if (dot <= 0.05) continue;
-          const t = Math.min(1, (dot - 0.05) / 0.7), s = t * t * (3 - 2 * t);
-          r += l.c[0] * s; gr += l.c[1] * s; b += l.c[2] * s;
-        }
-        o[i * 4] = px[i * 4] * r; o[i * 4 + 1] = px[i * 4 + 1] * gr; o[i * 4 + 2] = px[i * 4 + 2] * b;
-      }
-      cx.putImageData(out, 0, 0);
-      return cv.toDataURL("image/png");
-    }
-    // put a unit's side-light picture in for the picture it shows now (when that picture has loaded)
-    function sideLight(ov, img, where, src, near, lights) {
+    // the side-light picture for a unit's picture on its tile under these lights: its address when made, else a promise
+    // of it (made by a worker; kept per picture, tile and lights)
+    function layerOf(img, where, src, near, lights, ahead) {
       const key = `${torchSig}|${where}|${src}`;
-      ov.dataset.src = src;
+      let layer = sideLayers.get(key);
+      if (layer) { if (!ahead && typeof layer !== "string") lightWork.hurry(key); return layer; }
+      if (sideLayers.size > 1300) {   // enough kept: those for other lights go
+        for (const [k, v] of sideLayers) if (!k.startsWith(torchSig + "|")) { if (typeof v === "string" && v.startsWith("blob:")) URL.revokeObjectURL(v); sideLayers.delete(k); }
+      }
+      const g = GEOM[where], flip = where.startsWith("red");
+      // a red unit's picture is drawn mirrored, so its lights are mirrored too
+      const ls = near.map(([li, wgt]) => { const l = lights[li]; return { x: flip ? 2 * g.feetX - l.fx : l.fx, y: l.fy, z: (l.y - g.feetY) * tileX / tileY + TORCH.front * tileX, c: l.colour.map(v => v / 255 * wgt * l.base * TORCH.side) }; });
+      const P = { X0: Number(img.getAttribute("x")), Y0: Number(img.getAttribute("y")), W: Number(img.getAttribute("width")), glow: glowOf(src), ls, T: { bulge: TORCH.bulge, detail: TORCH.detail } };
+      layer = lightWork("side", src, P, { key, group: "lights:" + torchSig, ahead }).then(url => { sideLayers.set(key, url); return url; }, () => { sideLayers.delete(key); return null; });
+      sideLayers.set(key, layer);
+      return layer;
+    }
+    // lay a side-light picture over its unit, exactly where the unit's own picture is
+    function putLayer(ov, img, url) {
       for (const a of ["x", "y", "width", "height", "transform"]) { const v = img.getAttribute(a); if (v === null) ov.removeAttribute(a); else if (ov.getAttribute(a) !== v) ov.setAttribute(a, v); }
-      const pic = nightPics[src] || (nightPics[src] = Object.assign(new Image(), { src }));
-      const paint = () => {
-        if (!ov.isConnected || ov.dataset.src !== src) return;   // the unit has moved on to another frame
-        if (!sideLayers.has(key)) { if (sideLayers.size > 900) sideLayers.clear(); sideLayers.set(key, sideLayer(pic, src, img, where, near, lights)); }
-        ov.setAttribute("href", sideLayers.get(key));
-      };
-      if (sideLayers.has(key) || (pic.complete && pic.naturalWidth)) paint(); else pic.addEventListener("load", paint, { once: true });
+      ov.setAttribute("href", url);
     }
     // the lights there are now
     function lightsNow(now) {
@@ -592,7 +744,7 @@
       });
       for (const [where, img] of Object.entries(spriteEls)) {
         const g = GEOM[where], H = Number(img.getAttribute("height")), flip = where.startsWith("red"), near = [];
-        const src = img.dataset.day || img.getAttribute("href");
+        const src = img.dataset.lit || img.getAttribute("href");   // its daylight picture
         lights.forEach((l, li) => {
           const vx = (l.x - g.feetX) / tileX, vy = (l.y - g.feetY) / tileY, d = Math.hypot(vx, vy);
           if (d >= l.R) return;
@@ -610,7 +762,12 @@
         if (torchMode === "3" && near.length) {   // the lit side: a second picture straight after the unit's own, so units in front still cover it
           ov = el("image", { class: "torch-lit", "pointer-events": "none", style: "mix-blend-mode: screen" });
           img.after(ov);
-          sideLight(ov, img, where, src, near, lights);
+          ov.dataset.src = src;
+          Promise.resolve(layerOf(img, where, src, near, lights)).then(url => { if (url && ov.isConnected && ov.dataset.src === src) putLayer(ov, img, url); });
+          // and the lit side of every frame of its idle, ahead of time
+          const [side, key] = where.split(":"), unit = board[side][key], clip = ANIMS[unit] && ANIMS[unit].clips.idle;
+          const sig = torchSig;
+          if (clip && clip.frames > 1) aheadOf(() => { if (night && torchSig === sig && ov.isConnected) for (let i = 0; i < clip.frames; i++) layerOf(img, where, animUrl(unit, "idle", i, side), near, lights, true); });
         }
         parts.units.push([img, near, ov, where]);
       }
@@ -632,6 +789,7 @@
       const sig = night.id + torchMode + lights.map(l => `|${Math.round(l.x)},${Math.round(l.y)},${l.R},${l.colour}`).join("");
       if (torchStale || sig !== torchSig || !torchParts) {
         if (torchParts) for (const [img] of torchParts.units) img.removeAttribute("filter");
+        if (sig !== torchSig) lightWork.drop(group => !String(group).startsWith("lights:") || group === "lights:" + sig);   // lit sides for lights that have moved on
         torchSig = sig; torchStale = false; torchParts = torchBuild(lights);
       }
       for (const [e, li] of torchParts.pools) e.setAttribute("opacity", (TORCH.pool * lights[li].k).toFixed(3));
@@ -814,58 +972,8 @@
     window.__wx = { get state() { return { wx, running: !!wxFrame, parts: wxParts && { drops: wxParts.drops?.length, splashes: wxParts.splashes?.length, flakes: wxParts.flakes?.length, leaves: wxParts.leaves?.length, specks: wxParts.specks?.length, sparks: wxParts.sparks?.length } }; } };
 
     // ---------- background list on or off (remembered); the arrow keys still step through the backgrounds while it is hidden ----------
-    // ---------- sprite sets: "Current" or "Clan-match v2" (units-clanmatch-v2.zip), to compare them on the same board ----------
-    // Clan-match v2 has 22 pictures: Jade, Ly and Frost Dragon (all 7 units) re-rendered with Red Dragon as the colour
-    // and contrast reference, and a Black Dragon Rider redrawn at the Red Rider's size. Nothing is replaced: the switch
-    // in the right panel swaps those 22 units' still picture, feet point and scale, and swaps them back. Each new picture is
-    // half size and cropped like the current ones (assets/clans/clanmatch-v2); its feet point and scale come from laying
-    // its outline over the current picture's, so a unit stands on the same spot at the same size in both sets. The Black
-    // Rider, a new drawing, stands on the middle of its hooves at the riders' scale. Red Dragon, the rest of Black Dragon
-    // and the idle animations are the same in both sets.
-    const SPRITESKEY = "squad-sandbox:combat-field:sprites:v1";
-    const SETS = {
-      "clanmatch-v2": {
-        "jade-dragon-axeman": { w: 148, h: 406, ax: 56, ay: 400, ground: [21, 400, 91, 400], url: "assets/clans/clanmatch-v2/jade-dragon-axeman.webp?v=1", scale: 0.497 },
-        "jade-dragon-bowman": { w: 202, h: 407, ax: 59, ay: 405, ground: [24, 405, 94, 405], url: "assets/clans/clanmatch-v2/jade-dragon-bowman.webp?v=1", scale: 0.497 },
-        "jade-dragon-fighter": { w: 161, h: 407, ax: 55, ay: 404, ground: [20, 404, 90, 404], url: "assets/clans/clanmatch-v2/jade-dragon-fighter.webp?v=1", scale: 0.494 },
-        "jade-dragon-medic": { w: 201, h: 405, ax: 80, ay: 404, ground: [45, 404, 115, 404], url: "assets/clans/clanmatch-v2/jade-dragon-medic.webp?v=1", scale: 0.497 },
-        "jade-dragon-novice": { w: 158, h: 407, ax: 60, ay: 404, ground: [25, 404, 95, 404], url: "assets/clans/clanmatch-v2/jade-dragon-novice.webp?v=1", scale: 0.523 },
-        "jade-dragon-pikeman": { w: 139, h: 511, ax: 75, ay: 507, ground: [40, 507, 110, 507], url: "assets/clans/clanmatch-v2/jade-dragon-pikeman.webp?v=1", scale: 0.446 },
-        "jade-dragon-rider": { w: 365, h: 502, ax: 152, ay: 502, ground: [42, 502, 262, 502], url: "assets/clans/clanmatch-v2/jade-dragon-rider.webp?v=1", scale: 0.497 },
-        "ly-dragon-axeman": { w: 150, h: 404, ax: 60, ay: 399, ground: [25, 399, 95, 399], url: "assets/clans/clanmatch-v2/ly-dragon-axeman.webp?v=1", scale: 0.498 },
-        "ly-dragon-bowman": { w: 184, h: 405, ax: 57, ay: 402, ground: [22, 402, 92, 402], url: "assets/clans/clanmatch-v2/ly-dragon-bowman.webp?v=1", scale: 0.505 },
-        "ly-dragon-fighter": { w: 157, h: 405, ax: 58, ay: 399, ground: [23, 399, 93, 399], url: "assets/clans/clanmatch-v2/ly-dragon-fighter.webp?v=1", scale: 0.501 },
-        "ly-dragon-medic": { w: 184, h: 405, ax: 82, ay: 402, ground: [47, 402, 117, 402], url: "assets/clans/clanmatch-v2/ly-dragon-medic.webp?v=1", scale: 0.521 },
-        "ly-dragon-novice": { w: 168, h: 411, ax: 65, ay: 406, ground: [30, 406, 100, 406], url: "assets/clans/clanmatch-v2/ly-dragon-novice.webp?v=1", scale: 0.516 },
-        "ly-dragon-pikeman": { w: 132, h: 508, ax: 54, ay: 501, ground: [19, 501, 89, 501], url: "assets/clans/clanmatch-v2/ly-dragon-pikeman.webp?v=1", scale: 0.469 },
-        "ly-dragon-rider": { w: 347, h: 500, ax: 140, ay: 497, ground: [30, 497, 250, 497], url: "assets/clans/clanmatch-v2/ly-dragon-rider.webp?v=1", scale: 0.5 },
-        "frost-dragon-axeman": { w: 150, h: 406, ax: 55, ay: 400, ground: [20, 400, 90, 400], url: "assets/clans/clanmatch-v2/frost-dragon-axeman.webp?v=1", scale: 0.497 },
-        "frost-dragon-bowman": { w: 201, h: 406, ax: 70, ay: 403, ground: [35, 403, 105, 403], url: "assets/clans/clanmatch-v2/frost-dragon-bowman.webp?v=1", scale: 0.495 },
-        "frost-dragon-fighter": { w: 155, h: 406, ax: 52, ay: 400, ground: [17, 400, 87, 400], url: "assets/clans/clanmatch-v2/frost-dragon-fighter.webp?v=1", scale: 0.5 },
-        "frost-dragon-medic": { w: 176, h: 398, ax: 48, ay: 395, ground: [13, 395, 83, 395], url: "assets/clans/clanmatch-v2/frost-dragon-medic.webp?v=1", scale: 0.503 },
-        "frost-dragon-novice": { w: 157, h: 406, ax: 61, ay: 402, ground: [26, 402, 96, 402], url: "assets/clans/clanmatch-v2/frost-dragon-novice.webp?v=1", scale: 0.503 },
-        "frost-dragon-pikeman": { w: 128, h: 508, ax: 70, ay: 502, ground: [35, 502, 105, 502], url: "assets/clans/clanmatch-v2/frost-dragon-pikeman.webp?v=1", scale: 0.469 },
-        "frost-dragon-rider": { w: 364, h: 496, ax: 144, ay: 494, ground: [34, 494, 254, 494], url: "assets/clans/clanmatch-v2/frost-dragon-rider.webp?v=1", scale: 0.497 },
-        "black-dragon-rider": { w: 374, h: 475, ax: 166, ay: 471, ground: [56, 471, 276, 471], url: "assets/clans/clanmatch-v2/black-dragon-rider.webp?v=1", scale: 0.503 },
-      },
-    };
-    const stock = {};   // the current set, as the page started with it
-    for (const id of Object.keys(SETS["clanmatch-v2"])) stock[id] = { clip: ANIMS[id].clips.idle, scale: UNIT_SCALE[id] };
-    function setSprites(name) {
-      const set = SETS[name];
-      if (!set) name = "current";
-      for (const [id, was] of Object.entries(stock)) {
-        const alt = set && set[id];
-        ANIMS[id].clips.idle = alt ? { frames: 1, fps: 1, w: alt.w, h: alt.h, ax: alt.ax, ay: alt.ay, ground: alt.ground, url: alt.url } : was.clip;
-        UNIT_SCALE[id] = alt ? alt.scale : was.scale;
-      }
-      for (const b of document.querySelectorAll(".sx button")) b.setAttribute("aria-pressed", String(b.dataset.sx === name));
-      try { localStorage.setItem(SPRITESKEY, name); } catch (_) { /* storage may be off */ }
-      render();   // the unit list and the board again, with that set's pictures (a dark map relights them as they come)
-    }
-    for (const b of document.querySelectorAll(".sx button")) b.addEventListener("click", () => setSprites(b.dataset.sx));
-    let sxSaved = "current"; try { sxSaved = localStorage.getItem(SPRITESKEY) || "current"; } catch (_) { /* ignore */ }
-    if (sxSaved !== "current") setSprites(sxSaved);
+    // (an earlier build had a "Sprites: Current / Clan-match v2" switch here; its remembered choice is cleared)
+    try { localStorage.removeItem("squad-sandbox:combat-field:sprites:v1"); } catch (_) { /* storage may be off */ }
 
     const FIELDSKEY = "squad-sandbox:combat-field:background-list:v1", btnFields = document.getElementById("btn-fields");
     function showFields(on) {

@@ -441,6 +441,7 @@ function renderBoard() {
     const lifted = drag && drag.from && drag.from.side === side && drag.from.key === k;
     const img = spriteImage(gs, side, id, g.feetX, g.feetY, {
       class: "sprite" + (lifted ? " lifted" : "") + (isAnim(id) ? " anim-sprite" : ""), "data-row": isBig(id) ? Number(k[0]) + 0.5 : k[0],
+      ...(PAGE.pictureFor && PAGE.blank && isAnim(id) ? { href: PAGE.blank } : {}),   // setFrame, below, asks the page for its picture
     });
     spriteEls[`${side}:${k}`] = img;
     if (isAnim(id)) setFrame(img, side, id, "idle", idleFrame(id, performance.now(), `${side}:${k}`), g.feetX, g.feetY, side === "red");
@@ -478,7 +479,7 @@ function setFrame(img, side, id, clip, i, x, feetY, flip) {
   img.dataset.frame = tag;
   if (c.mask) img.setAttribute("mask", `url(#${c.mask})`); else img.removeAttribute("mask");
   img.dataset.ground = groundOnBoard(c.ground, x - c.ax * k, feetY - c.ay * k, k, flip ? x : null);
-  img.setAttribute("href", url);
+  img.setAttribute("href", PAGE.pictureFor ? PAGE.pictureFor(img, url) : url);   // a page may show its own version of the frame (Clan Fields: the night picture)
   img.setAttribute("x", x - c.ax * k);
   img.setAttribute("y", feetY - c.ay * k);
   img.setAttribute("width", c.w * k);
