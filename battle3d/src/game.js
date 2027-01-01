@@ -52,7 +52,7 @@ export class Game {
       c.position.set(p.x, p.y, p.z); c.up.set(0, 1, 0); c.lookAt(this.sFocus.x, this.sFocus.y, this.sFocus.z);
       c.near = Math.max(1, D - 90 - this.sDist); c.far = D + 260 + this.sDist * 2; c.updateProjectionMatrix(); c.updateMatrixWorld();
     };
-    this.sound = createSound({ nearHeight: 15, farHeight: 120 }); this.sound.setBed('crowd', 0, 0, 0);
+    this.sound = createSound({ nearHeight: 15, farHeight: 120 }); this.sound.setBed('crowd', 0, 0, 0); this.sound.setMuted(true);   // the page opens silent; the Sound button (M) turns it on
     say('Marking out the field');
     this.board = buildBoard(); this.scene.add(this.board.group);
     for (const l of this.board.lamps) this.stage.lamps.push(l);

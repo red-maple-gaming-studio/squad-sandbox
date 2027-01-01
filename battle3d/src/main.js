@@ -18,7 +18,7 @@ const actions = {
   board: g => { if (g.mode === 'roster') g.viewRoster(); else g.viewBoard(); },
   close: g => g.viewClose(),
   names: () => { names = !(names ?? game.mode === 'roster'); press('b-names', names); },
-  dusk: g => g.toggleDusk(), sound: g => g.toggleSound(), help: () => { help.hidden = !help.hidden; },
+  dusk: g => g.toggleDusk(), sound: g => { g.toggleSound(); press('b-sound', !g.sound.muted); }, help: () => { help.hidden = !help.hidden; },
 };
 const keys = { KeyP: 'startPause', Enter: 'startPause', Space: 'startPause', KeyX: 'stop', KeyT: 'roster', Digit1: 'board', Digit2: 'close', KeyL: 'names', KeyN: 'dusk', KeyM: 'sound', KeyH: 'help', F1: 'help' };
 

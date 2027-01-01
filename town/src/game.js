@@ -37,7 +37,7 @@ export class Game {
     this.time = 0; this.paused = false; this.fps = 60; this.onNote = null;
     this.stage = new Stage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
-    this.sound = createSound();
+    this.sound = createSound(); this.sound.setMuted(true);   // the page opens silent; the Sound button (M) turns it on
 
     say('Laying out the town');
     this.world = buildWorld(SEED);

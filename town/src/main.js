@@ -10,7 +10,7 @@ function setHelp(on) { help.hidden = !on; }
 
 const actions = {
   viewDuel: g => g.viewDuel(), viewTown: g => g.viewTown(), viewFollow: g => g.viewFollow(), viewSupper: g => g.viewSupper(),
-  toggleWalk: g => g.toggleWalk(), toggleDusk: g => g.toggleDusk(), toggleSound: g => g.toggleSound(), help: () => setHelp(help.hidden),
+  toggleWalk: g => g.toggleWalk(), toggleDusk: g => g.toggleDusk(), toggleSound: g => { g.toggleSound(); document.getElementById('b-sound').setAttribute('aria-pressed', g.sound.muted ? 'false' : 'true'); }, help: () => setHelp(help.hidden),
 };
 const keys = {
   Digit1: 'viewDuel', Numpad1: 'viewDuel', Digit2: 'viewTown', Numpad2: 'viewTown', Digit3: 'viewFollow', Numpad3: 'viewFollow', Digit4: 'viewSupper', Numpad4: 'viewSupper',

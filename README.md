@@ -67,6 +67,8 @@ Credits:
 - three.js: MIT licence.
 - Clan pikeman paintings: our own art.
 
+Both 3D pages open with sound off; the **Sound** button or `M` turns it on.
+
 ## Clan Battle 3D (`battle3d.html`)
 
 Two squads of up to nine face each other on two 3x3 boards, as in Clan Fields, and take turns to attack once you press **Start**. All 35 Tier 1 units
