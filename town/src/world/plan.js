@@ -550,19 +550,6 @@ export class TownPlan {
      */
     this.caravan = { route: route.map(P), distances: cum, length: total, halt: P(route[haltI]), haltIndex: haltI, haltDistance: haltAt };
 
-    /**
-     * The five clan pikemen's beats. Each walks from point to point and back, pausing at each; a beat of one point is a post.
-     * `yaw` is the heading to start with, `height` the height of the painted figure.
-     * @type {{clan:'ly'|'red'|'frost'|'jade'|'black', yaw:number, height:number, points:{x:number,z:number}[]}[]}
-     */
-    this.guardBeats = [
-      { clan: 'ly', height: 2.12, yaw: 200 * DEG, points: [[-6.5, -11], [-11.5, 3.5], [-7.5, 10.5]].map(P) },
-      { clan: 'red', height: 2.1, yaw: 180 * DEG, points: [[4.5, 26], [4.5, 62]].map(P) },
-      { clan: 'frost', height: 2.1, yaw: 250 * DEG, points: [[46.8, 4.6], [38.5, 7.2]].map(P) },
-      { clan: 'jade', height: 2.1, yaw: 0, points: [[12.6, -28], [10.2, -64]].map(P) },
-      { clan: 'black', height: 2.16, yaw: 180 * DEG, points: [[ql(-38) - 0.6, -38], [ql(-22) - 0.6, -22]].map(P) },
-    ];
-
     /** Small creatures' homes: the cat on the quay, the pigeons' patch in the square, and where birds wheel. @type {{cat:{x:number,y:number,z:number,yaw:number}, pigeons:{x:number,z:number,radius:number}, birds:{x:number,z:number,radius:number}[]}} */
     this.ambient = { cat: { x: this.canalX(-9.5) - CANAL_HALF - 0.9, y: 0.05, z: -9.5, yaw: 80 * DEG }, pigeons: { x: -13, z: 14.5, radius: 2.2 }, birds: [{ x: kc[0], z: kc[1], radius: 20 }, { x: 0, z: 0, radius: 30 }] };
 

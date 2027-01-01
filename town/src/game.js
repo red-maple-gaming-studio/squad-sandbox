@@ -8,7 +8,6 @@ import { Player } from './view/player.js';
 import { loadCharacterAssets } from './people/assets.js';
 import { Crowd } from './people/crowd.js';
 import { CrowdSim } from './people/sim.js';
-import { PaperFolk } from './people/paperfolk.js';
 import { Particles } from './fx/particles.js';
 import { createSound } from './fx/sound.js';
 import { Ambient } from './fx/ambient.js';
@@ -56,7 +55,6 @@ export class Game {
     say('Setting the scenes');
     for (const k of want) this[k] = new SCENES[k](this);
     this.quarters = new Quarters(this);
-    this.folk = new PaperFolk(this.plan, ASSETS); this.scene.add(this.folk.group); await this.folk.ready;
     this.player = new Player(this);
     this.following = null;
     this.rig.onManual = () => { this.following = null; };
@@ -122,7 +120,6 @@ export class Game {
       this.quarters.tick(dt);
       this.world.update?.(dt, this.time);
     }
-    this.folk.tick(dt, this.time, rig.sYaw, this.sim.people, this.sim.moving);
     rig.tick(Math.min(real, 0.05));
     this.quarters.look(rig.sFocus, rig.sDist);
     const focus = rig.sFocus, buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());

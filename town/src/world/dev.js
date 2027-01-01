@@ -54,7 +54,7 @@ const debug = new THREE.Group(); debug.visible = !!num('debug', 0); scene.add(de
   const sp = [];
   const mark = (p) => sp.push(p.x, 0.6, p.z);
   plan.stalls.forEach(s => { mark(s.keeper); s.browse.forEach(mark); }); plan.workshops.forEach(s => mark(s.work)); plan.inn.seats.forEach(mark);
-  plan.spawnPoints.forEach(mark); plan.guardBeats.forEach(b => b.points.forEach(mark)); plan.chatSpots.forEach(mark); plan.workSpots.forEach(mark); plan.caravan.route.forEach(mark);
+  plan.spawnPoints.forEach(mark); plan.chatSpots.forEach(mark); plan.workSpots.forEach(mark); plan.caravan.route.forEach(mark);
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   debug.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0x20ff40, size: 0.9, depthTest: false })));
 }

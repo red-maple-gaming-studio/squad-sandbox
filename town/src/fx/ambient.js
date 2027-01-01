@@ -105,11 +105,10 @@ export class Ambient {
     this.tick(0.0001);
   }
 
-  /** Everything that might startle a pigeon or interest the cat: walkers, the pikemen, carts and animals. */
+  /** Everything that might startle a pigeon or interest the cat: walkers, carts and animals. */
   movers() {
     const g = this.game, out = [];
     for (const p of g.sim.people) if (p.moving) out.push({ x: p.x, z: p.z, r: 0 });
-    for (const f of g.folk?.figures || []) if (f.speed > 0.05) out.push({ x: f.x, z: f.z, r: 0 });
     for (const m of g.sim.moving) out.push({ x: m.x, z: m.z, r: m.r });
     return out;
   }

@@ -30,8 +30,8 @@ Asset sizes, colours and arena geometry: `assets/BUILD-NOTES.md`.
 ## Market Town 3D (`town.html`)
 
 A living medieval market town drawn with three.js: a real-time diorama to watch and walk through, not a game.
-About 70 townsfolk, 14 market stalls, a keep, a canal, a duel in the square, a supper table by the inn, a caravan,
-and the five clan pikemen as four-view paper figures. It is a port of the Unity project `3Dtest` (Market Town).
+About 70 townsfolk, 14 market stalls, a keep, a canal, a duel in the square, a supper table by the inn, and a caravan.
+It is a port of the Unity project `3Dtest` (Market Town).
 
 Controls:
 
@@ -42,7 +42,7 @@ Controls:
 | `Q` `E` | Turn the view |
 | `1` `2` `3` `4` | The duel, the whole town, follow a passer-by (again for the next), the supper table |
 | `5` `6` `7` | The market square, the market street, the night festival (also the Square, Street and Festival buttons) |
-| `Tab` | Walk about: step into the town as a pikeman (Ly first) or a townsman. `W A S D` walks, `Shift` hurries, drag or `Q` `E` looks |
+| `Tab` | Walk about: step into the town as a pikeman or a townsman. `W A S D` walks, `Shift` hurries, drag or `Q` `E` looks |
 | `C` | Change who you are |
 | `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
 | `Space` `R` `Esc` | Pause, start again, close help |
@@ -50,14 +50,14 @@ Controls:
 How it is made:
 
 - Code: plain ES modules in `town/src/`, three.js vendored in `town/vendor/` (no CDN, no bundling). `town/src/game.js` puts it together:
-  `world/` (the town, generated in code), `people/` (rig, clips, crowd renderer, wardrobe, simulation, paper pikemen),
+  `world/` (the town, generated in code), `people/` (rig, clips, crowd renderer, wardrobe, simulation),
   `scenes/` (duel, supper, caravan), `fx/` (particles, small animals, sound), `render/` (materials, lights, ink pass), `view/` (camera, walk-about).
-- The town, props, textures and all sound are generated at start-up. The only files loaded are the characters, the motion and the pikeman paintings in `town/assets/`.
+- The town, props, textures and all sound are generated at start-up. The only files loaded are the characters and the motion in `town/assets/`.
 - People are drawn with instancing: bone matrices in a float texture, skinning in the vertex shader, one draw call per clothing part.
 - All walking and idling is recorded motion. The duel and the supper table are keyed by hand; animals and birds are procedural.
 - Offline tools (need the Unity project beside this one, `npm install` first):
   `npm run town:models` (FBX to `characters.glb` and textures), `npm run town:mocap` (64 BVH takes to `mocap-m.bin` / `mocap-f.bin`),
-  `npm run town:pikemen` (the 20 paintings to WebP).
+  `npm run town:pikemen` (the 20 clan pikeman paintings to WebP; kept in `town/assets/pikemen/`, but no page shows them any more).
 - The web town is the mirror image of the Unity one: it keeps Unity's numbers and reads them in three.js space.
 
 Credits:
@@ -74,7 +74,7 @@ Three hand-laid scenes stand on open ground outside the town, each composed afte
 
 Market Town 3D also has the landmarks from the Maple Ink sheets, all built in code in `town/src/world/landmarks.js`: a stone chapel, an open market hall, a guardhouse, a merchant's house, the south gate with its wall and wall towers, a watermill (the wheel turns), a post windmill (the sails turn), a dock, a covered wagon, hand carts, fences and ricks. Each one looks for free ground near the place it wants, so the houses keep their lots.
 
-The townsfolk are dressed from the Maple Ink character sheets (`town/src/people/garb.js`, with tunics, sleeves, hose and the nobles' cloaks cut to the body in `town/src/people/tailor.js`): each newcomer gets one sheet (villager in a hooded cape, farmer, merchant, archer, priest, noble lord and lady, goodwife, baker, child, smith) and wears its colours, with dresses, aprons, tunic skirts, capes and cloaks made in code over the character pack's clothes. Soldiers stand guard in their own kit: town guard and pikeman at the keep, swordsman and crossbowman at the south gate, knight, archer and town guard at the guardhouse. A mounted knight waits before the keep and a saddled bay is tied at the guardhouse (`town/src/scenes/mounted.js`; the horse is the clan riders' code-built horse, its stance procedural, the rider posed by IK, not motion capture). Spears, staffs, bows and drawn swords are held by arm IK on top of the recorded motion, and every townsperson's head is raised a steady 16 degrees because the recorded takes carry it too low. The five clan pikemen stay as the owner's paper figures, and the Clan Battle 3D units keep their clan looks.
+The townsfolk are dressed from the Maple Ink character sheets (`town/src/people/garb.js`, with tunics, sleeves, hose and the nobles' cloaks cut to the body in `town/src/people/tailor.js`): each newcomer gets one sheet (villager in a hooded cape, farmer, merchant, archer, priest, noble lord and lady, goodwife, baker, child, smith) and wears its colours, with dresses, aprons, tunic skirts, capes and cloaks made in code over the character pack's clothes. Soldiers stand guard in their own kit: town guard and pikeman at the keep, swordsman and crossbowman at the south gate, knight, archer and town guard at the guardhouse. A mounted knight waits before the keep and a saddled bay is tied at the guardhouse (`town/src/scenes/mounted.js`; the horse is the clan riders' code-built horse, its stance procedural, the rider posed by IK, not motion capture). Spears, staffs, bows and drawn swords are held by arm IK on top of the recorded motion, and every townsperson's head is raised a steady 16 degrees because the recorded takes carry it too low. The Clan Battle 3D units keep their clan looks.
 
 Both 3D pages open with sound off; the **Sound** button or `M` turns it on.
 

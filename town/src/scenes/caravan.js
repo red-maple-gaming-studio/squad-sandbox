@@ -292,7 +292,6 @@ export class Caravan {
       if (ahead > 0.4 && ahead < 3.2 && across < 1.25) inWay = true;
     };
     for (const p of sim.people) if (!p.seated && !this.units.some(u => u.driver === p)) look(p.x, p.z);
-    for (const f of this.game.folk?.figures || []) look(f.x, f.z);
     // nobody waits for ever: after a few seconds the caravan edges forward and people step aside
     this.patience = inWay ? this.patience + dt : Math.max(0, this.patience - dt * 0.5);
     return inWay && this.patience < 3 ? 0 : near ? SLOW : want;

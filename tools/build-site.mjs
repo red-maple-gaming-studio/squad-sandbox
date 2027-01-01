@@ -10,7 +10,7 @@ const FILES = ['index.html', 'style.css', 'script.js', 'battle.html', 'battle.cs
 const FOLDERS = ['assets/units', 'assets/tier1', 'assets/tier2-3', 'assets/song', 'assets/sword-qi', 'assets/combat-field', 'assets/clans', 'town/src', 'town/vendor', 'town/assets', 'battle3d/src'];
 // kept in the repo but not loaded by any page
 const LEFT_OUT = ['assets/tier1/anim/blue-fighter-2/walk-24fps', 'assets/tier1/anim/blue-fighter-2/attack-24fps', 'assets/tier1/anim/blue-crossbowman', 'assets/tier1/anim/bowman/shoot-24fps',
-  'assets/tier1/anim/rider/thrust-level-24fps', 'assets/tier1/anim/rider/thrust-down-24fps', 'assets/clans/sprites'];
+  'assets/tier1/anim/rider/thrust-level-24fps', 'assets/tier1/anim/rider/thrust-down-24fps', 'assets/clans/sprites', 'town/assets/pikemen'];
 
 rmSync(out, { recursive: true, force: true });
 for (const f of FILES) { mkdirSync(dirname(join(out, f)), { recursive: true }); cpSync(join(root, f), join(out, f)); }

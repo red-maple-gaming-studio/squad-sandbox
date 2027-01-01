@@ -155,7 +155,6 @@ export function buildWorld(seed = 1, options = {}) {
 function settle(plan) {
   const fix = (p, r) => { for (let i = 0; i < 6 && plan.blocked(p.x, p.z, r + 0.05); i++) { const q = plan.constrain(p.x, p.z, r + 0.15); p.x = q.x; p.z = q.z; } };
   plan.nodes.forEach((p, i) => { fix(p, 0.7); plan._nodes[i][0] = p.x; plan._nodes[i][1] = p.z; });
-  for (const b of plan.guardBeats) for (const p of b.points) fix(p, 0.5);
   for (const p of plan.workSpots) fix(p, 0.4);
   for (const p of plan.chatSpots) fix(p, 0.9);
   for (const p of plan.keep.guardPosts) fix(p, 0.4);
