@@ -37,7 +37,22 @@ function onKey(e) {
 
 // ---------- the squads panel ----------
 const ROLE = u => u.name.replace(/^\S+ Dragon /, '');
-/** Draws the panel from the game: who is on the board, who is not, and what the fight is doing. */
+let clickSide = 0;   // which board a click on a name adds to
+function buildPanel() {
+  const box = $('squads-clans');
+  CLANS.forEach((c, ci) => {
+    const sec = document.createElement('div'); sec.className = 'squads-side';
+    const h = document.createElement('h2'); h.textContent = c.name; const chips = document.createElement('div'); chips.className = 'chips';
+    for (let r = 0; r < 7; r++) {
+      const i = ci * 7 + r, b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.index = i;
+      b.innerHTML = '<span class="chip-name"></span><span class="chip-on l">L</span><span class="chip-on r">R</span>'; b.firstChild.textContent = ROLE(game.units[0][i]);
+      chips.append(b);
+    }
+    sec.append(h, chips); box.append(sec);
+  });
+  for (const side of [0, 1]) $('side-' + side).addEventListener('click', () => { clickSide = side; drawPanel(); });
+}
+/** Draws the panel from the game: who is on which board, and what the fight is doing. */
 function drawPanel() {
   const g = game, battle = g.mode === 'battle';
   panel.hidden = !battle;
@@ -45,53 +60,55 @@ function drawPanel() {
   for (const id of ['b-start', 'b-pause', 'b-stop']) $(id).disabled = !battle;
   $('b-pause').disabled = !battle || g.fight !== 'running';
   if (!battle) return;
-  for (const side of [0, 1]) {
-    const clan = CLANS.find(c => c.id === g.clan[side]), units = g.clanUnits(side), on = units.filter(u => u.cell).length;
-    $('squads-name-' + side).textContent = `${side === 0 ? 'Left' : 'Right'} · ${clan.name} · ${on} of 7`;
-    const box = $('chips-' + side);
-    while (box.children.length < units.length) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; box.append(b); }
-    units.forEach((u, i) => {
-      const b = box.children[i]; b.unit = u; b.textContent = ROLE(u); b.classList.toggle('on', !!u.cell); b.disabled = !g.canArrange;
-      b.setAttribute('aria-pressed', u.cell ? 'true' : 'false'); b.title = g.canArrange ? (u.cell ? `${u.name}: on the board. Click to take it off, or drag it to a tile` : `${u.name}: off the board. Click or drag it onto a tile`) : 'Stop the fight to change the squads';
-    });
+  $('squads-count').textContent = `Left ${g.squad(0).length} · Right ${g.squad(1).length} (up to 9 each)`;
+  press('side-0', clickSide === 0); press('side-1', clickSide === 1);
+  for (const b of panel.querySelectorAll('.chip')) {
+    const l = g.units[0][b.index], r = g.units[1][b.index];
+    b.classList.toggle('on', !!(l.cell || r.cell)); b.classList.toggle('on-l', !!l.cell); b.classList.toggle('on-r', !!r.cell); b.disabled = !g.canArrange;
+    b.title = g.canArrange ? `${l.name}: ${l.cell && r.cell ? 'on both boards' : l.cell ? 'on the left board' : r.cell ? 'on the right board' : 'not on a board'}. Drag it onto a tile, or click` : 'Stop the fight to change the squads';
   }
-  $('squads-tip').textContent = g.canArrange ? 'Drag a unit onto a tile of its board, or off the board to take it out.' : 'Stop the fight to change the squads.';
+  for (const s of [0, 1]) { const sq = g.squad(s), one = sq.length === 7 && sq.every(u => u.def.clan === sq[0].def.clan) ? sq[0].def.clan : ''; const sel = $(s === 0 ? 'clan-left' : 'clan-right'); if (!one) { if (!sel.querySelector('option[value=""]')) sel.add(new Option('Mixed', ''), 0); sel.value = ''; } else { sel.value = one; const m = sel.querySelector('option[value=""]'); if (m) m.remove(); } }
+  $('squads-tip').textContent = g.canArrange ? 'Drag any unit onto a tile of either board, or off the board to take it out. Clans can be mixed.' : 'Stop the fight to change the squads.';
 }
-function clickChip(u) {
+function clickChip(index) {
   if (!game.canArrange) return;
-  if (u.cell) game.remove(u); else { const t = game.freeTile(u); if (t) game.place(u, t.col, t.row); else say('That board is full'); }
+  const u = game.units[clickSide][index];
+  if (u.cell) game.remove(u); else { const t = game.freeTile(u); if (t) game.place(u, t.col, t.row); else say(`The ${clickSide === 0 ? 'left' : 'right'} board is full`); }
 }
 /** The tile a drag is over, if the dragged unit may stand there. */
-function dropTile(x, y, unit = drag.unit) {
+function dropTile(x, y, d = drag) {
   if (document.elementFromPoint(x, y) !== canvas) return { tile: null, ok: false, off: true };
   const tile = game.tileAt(game.groundAt(x, y));
-  return { tile, ok: !!tile && tile.side === unit.side, off: !tile };
+  // from the panel a unit joins whichever board it is dropped on; one already on a board stays on its side
+  return { tile, ok: !!tile && (d.from === 'panel' || tile.side === d.unit.side), off: !tile };
 }
+const dragUnit = (d, tile) => (d.from === 'panel' ? game.units[tile ? tile.side : 0][d.index] : d.unit);
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
   if (!game.canArrange) { dragEnd(e, true); return; }
   drag.moved = true; e.preventDefault();
   const d = dropTile(e.clientX, e.clientY); game.markTile(d.tile, d.ok);
-  ghost.hidden = false; ghost.textContent = drag.unit.name + (d.ok ? (game.unitOn(d.tile.side, d.tile.col, d.tile.row) && game.unitOn(d.tile.side, d.tile.col, d.tile.row) !== drag.unit ? ' · swap' : '') : d.tile ? ' · not its board' : drag.from === 'board' ? ' · take off the board' : '');
+  const du = dragUnit(drag, d.tile), there = d.ok ? game.unitOn(d.tile.side, d.tile.col, d.tile.row) : null;
+  ghost.hidden = false; ghost.textContent = du.name + (d.ok ? (there && there !== du ? (du.cell ? ' · swap' : ` · replaces ${ROLE(there)}`) : '') : d.tile ? ' · not its board' : drag.from === 'board' ? ' · take off the board' : '');
   ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
   if (drag.from === 'board') { const p = game.groundAt(e.clientX, e.clientY); if (p && document.elementFromPoint(e.clientX, e.clientY) === canvas) drag.unit.carry(p); }
 }
 function dragEnd(e, cancel = false) {
   if (!drag || (e && e.pointerId !== drag.id)) return;
-  const d = drag, u = d.unit; drag = null; ghost.hidden = true; game.markTile(null); canvas.style.cursor = '';
+  const d = drag; let u = d.unit; drag = null; ghost.hidden = true; game.markTile(null); canvas.style.cursor = '';
   removeEventListener('pointermove', dragMove, true); removeEventListener('pointerup', dragEnd, true); removeEventListener('pointercancel', dragCancel, true);
-  if (!d.moved) { if (d.from === 'panel' && !cancel) clickChip(u); return; }
-  const back = () => { if (u.cell) game.stand(u); };
+  if (!d.moved) { if (d.from === 'panel' && !cancel) clickChip(d.index); return; }
+  const back = () => { if (u && u.cell) game.stand(u); };
   if (cancel || !game.canArrange) { back(); return; }
-  const t = dropTile(e.clientX, e.clientY, u);
+  const t = dropTile(e.clientX, e.clientY, d); u = dragUnit(d, t.tile);
   if (t.ok) game.place(u, t.tile.col, t.tile.row);
   else if (t.off && d.from === 'board') { game.remove(u); say(`${u.name} leaves the board`); }
   else { back(); if (t.tile) say('A unit can only stand on its own side'); }
 }
 function dragCancel(e) { dragEnd(e, true); }
-function dragStart(e, unit, from) {
-  drag = { unit, from, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+function dragStart(e, unit, from, index = -1) {
+  drag = { unit, index, from, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   addEventListener('pointermove', dragMove, true); addEventListener('pointerup', dragEnd, true); addEventListener('pointercancel', dragCancel, true);
 }
 
@@ -116,10 +133,12 @@ async function start() {
     game = await Game.create(canvas, { left: pick[0].value, right: pick[1].value, progress: t => { $('loading-text').textContent = t; } });
   } catch (err) { console.error(err); $('loading-text').textContent = 'The battle could not be started: ' + err.message; return; }
   window.battle = game;   // for looking round in the console
-  game.onNote = say; game.onChange = drawPanel; drawPanel();
+  // the panel covers the left of a wide screen, so the boards sit a little to the right of the middle
+  if (innerWidth > 1100) { game.boardShift = 2.6; game.viewBoard(); }
+  game.onNote = say; game.onChange = drawPanel; buildPanel(); drawPanel();
   loading.hidden = true; hint.hidden = false;
   // on screen the left-hand squad is the one at +x (side 0)
-  pick.forEach((s, i) => s.addEventListener('change', () => { game.sound.start(); game.setClan(i, s.value); s.blur(); }));
+  pick.forEach((s, i) => s.addEventListener('change', () => { game.sound.start(); if (s.value) game.setClan(i, s.value); s.blur(); }));
 
   addEventListener('keydown', onKey);
   addEventListener('keyup', e => game.rig.keys.delete(e.code));
@@ -132,8 +151,8 @@ async function start() {
     e.stopPropagation(); game.sound.start(); canvas.style.cursor = 'grabbing'; dragStart(e, u, 'board');
   }, true);
   canvas.addEventListener('pointermove', e => { if (!drag && e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = game.canArrange && game.unitAtScreen(e.clientX, e.clientY) ? 'pointer' : ''; });
-  panel.addEventListener('pointerdown', e => { const b = e.target.closest('.chip'); if (!b || drag || e.button > 0) return; game.sound.start(); if (!game.canArrange) { say('Stop the fight to change the squads'); return; } e.preventDefault(); dragStart(e, b.unit, 'panel'); });
-  panel.addEventListener('keydown', e => { const b = e.target.closest('.chip'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickChip(b.unit); } });
+  panel.addEventListener('pointerdown', e => { const b = e.target.closest('.chip'); if (!b || drag || e.button > 0) return; game.sound.start(); if (!game.canArrange) { say('Stop the fight to change the squads'); return; } e.preventDefault(); dragStart(e, null, 'panel', b.index); });
+  panel.addEventListener('keydown', e => { const b = e.target.closest('.chip'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickChip(b.index); } });
   $('squads-fold').addEventListener('click', () => foldPanel($('squads-body').hidden));
   canvas.addEventListener('pointerdown', () => { game.sound.start(); if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur(); });
   for (const b of document.querySelectorAll('[data-do]')) b.addEventListener('click', () => { game.sound.start(); actions[b.dataset.do](game); b.blur(); });

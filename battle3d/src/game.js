@@ -1,6 +1,6 @@
 // Clan Battle 3D: puts the field, the two squads and the roster together, runs the turns and draws a frame.
 import * as THREE from '../../town/vendor/three.module.js';
-import { V3, Q } from '../../town/src/core/umath.js';
+import { V3, Q, smooth, lerpU } from '../../town/src/core/umath.js';
 import { Stage } from '../../town/src/render/stage.js';
 import { CameraRig } from '../../town/src/view/camera.js';
 import { loadCharacterAssets } from '../../town/src/people/assets.js';
@@ -10,6 +10,25 @@ import { createSound } from '../../town/src/fx/sound.js';
 import { buildBoard, cellAt, CELL, FRONT, ROSTER_Z, ROSTER_DX, ROSTER_DZ } from './board.js';
 import { UNITS, CLANS, ROLES } from './roster.js';
 import { Unit } from './unit.js';
+
+// The view is close to a flat, isometric one: a very long lens from far away, looking down at a fixed angle, so the
+// tiles stay square-on and no sky shows. The camera rig keeps working in the town's distances; LENS is how many
+// times further away (and narrower) the real camera is.
+const LENS = 3.4, PITCH = 38;
+const tint = (a, b, t) => new THREE.Color(lerpU(a[0], b[0], t), lerpU(a[1], b[1], t), lerpU(a[2], b[2], t)).convertSRGBToLinear();
+/** The town's stage with the yard's own light: a low warm sun with a cool fill by day, lamplight on deep blue at dusk. */
+class YardStage extends Stage {
+  apply(time, focus = { x: 0, z: 0 }, dist = 150) {
+    super.apply(time, focus, dist);
+    const d = smooth(this.dusk), toSun = Q.euler(lerpU(25, 16, d), lerpU(232, 250, d), 0).rot(V3.forward).neg();
+    this.sun.position.set(focus.x + toSun.x * 300, toSun.y * 300, focus.z + toSun.z * 300);
+    this.sun.color.copy(tint([1.42, 1.1, 0.72], [0.36, 0.46, 0.8], d)); this.sun.intensity = lerpU(3.0, 1.5, d);
+    this.sun.shadow.radius = 4; this.sun.shadow.intensity = lerpU(0.8, 0.6, d);
+    this.hemi.color.copy(tint([0.42, 0.52, 0.74], [0.14, 0.2, 0.5], d)); this.hemi.groundColor.copy(tint([0.46, 0.37, 0.3], [0.08, 0.09, 0.24], d)); this.hemi.intensity = lerpU(6.2, 6.0, d);
+    this.scene.background = tint([0.78, 0.68, 0.52], [0.05, 0.06, 0.15], d);
+    for (const l of this.lampLights) if (l.visible) { l.intensity *= 0.85; l.distance *= 0.9; l.decay = 1.8; }
+  }
+}
 
 const ASSETS = new URL('../../town/assets/', import.meta.url).href;
 // where each of a clan's seven stands in its 3x3: [column (0 = front), row]
@@ -24,9 +43,15 @@ export class Game {
   async init(canvas, options) {
     const say = options.progress || (() => {});
     this.time = 0; this.fps = 60; this.onNote = null;
-    this.stage = new Stage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
+    this.stage = new YardStage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
-    this.rig.pitch = d => 15 + 27 * Math.min(1, Math.max(0, (d - 10) / 80));   // lower than the town's view: there are no roofs to see over
+    this.camera.fov = 2 * Math.atan(Math.tan(10 * Math.PI / 180) / LENS) * 180 / Math.PI; this.stage.ink.uniforms.uEdge.value = 0.012 / LENS;
+    this.rig.pitch = () => PITCH;
+    this.rig.place = function () {
+      const f = this.forward(), D = this.sDist * LENS, p = this.sFocus.sub(f.mul(D)), c = this.cam;
+      c.position.set(p.x, p.y, p.z); c.up.set(0, 1, 0); c.lookAt(this.sFocus.x, this.sFocus.y, this.sFocus.z);
+      c.near = Math.max(1, D - 90 - this.sDist); c.far = D + 260 + this.sDist * 2; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    };
     this.sound = createSound({ nearHeight: 15, farHeight: 120 }); this.sound.setBed('crowd', 0, 0, 0);
     say('Marking out the field');
     this.board = buildBoard(); this.scene.add(this.board.group);
@@ -49,13 +74,15 @@ export class Game {
   }
 
   // ---------- who stands where ----------
-  /** The units of a side's clan that stand on its board, and all seven of that clan. */
-  squad(side) { return this.units[side].filter(u => u.def.clan === this.clan[side] && u.cell); }
-  clanUnits(side) { return this.units[side].filter(u => u.def.clan === this.clan[side]); }
-  /** Everyone of the side's clan back on the tile its role starts on. */
+  /** The units that stand on a side's board: any clan, up to nine. */
+  squad(side) { return this.units[side].filter(u => u.cell); }
+  /** The clan most of a side's units belong to (its banner flies that colour). */
+  bannerClan(side) { const n = {}; let best = this.clan[side], top = 0; for (const u of this.squad(side)) { const c = u.def.clan, k = n[c] = (n[c] || 0) + 1; if (k > top || (k === top && c === this.clan[side])) { top = k; best = c; } } return best; }
+  flyBanners() { for (const side of [0, 1]) this.board.banners[side].setColor(CLANS.find(c => c.id === this.bannerClan(side)).banner); }
+  /** A side filled with one clan's seven, each on the tile its role starts on. */
   resetSide(side) { for (const u of this.units[side]) { const f = FORMATION[u.def.slotRole]; u.cell = u.def.clan === this.clan[side] ? { col: f[0], row: f[1] } : null; } }
   stand(u) { const c = cellAt(u.side, u.cell.col, u.cell.row); u.show(new V3(c.x, 0, c.z), u.side === 0 ? -90 : 90); }
-  changed() { if (this.onChange) this.onChange(); }
+  changed() { if (this.mode === 'battle') this.flyBanners(); if (this.onChange) this.onChange(); }
   /** Stand the chosen clans on the board, or the whole roster on the parade ground. */
   muster() {
     for (const set of this.units) for (const u of set) u.hide();
@@ -64,9 +91,9 @@ export class Game {
       this.units[0].forEach((u, i) => { const clan = Math.floor(i / 7), role = i % 7; u.show(new V3(0, 0, ROSTER_Z).add(ROSTER_RIGHT.mul((role - 3) * ROSTER_DX)).add(ROSTER_AHEAD.mul((2 - clan) * ROSTER_DZ)), ROSTER_YAW); });
     } else {
       for (const side of [0, 1]) {
-        this.board.banners[side].setColor(CLANS.find(c => c.id === this.clan[side]).banner);
         for (const u of this.squad(side)) this.stand(u);
       }
+      this.flyBanners();
     }
   }
   setClan(side, id) { this.clan[side] = id; this.resetSide(side); this.fight = 'stopped'; this.turn = 0; if (this.mode === 'battle') this.muster(); this.changed(); }
@@ -99,7 +126,7 @@ export class Game {
   }
   /** Put a unit on a tile of its own side. Whoever stands there swaps to the tile it came from, or leaves the board. */
   place(u, col, row) {
-    if (!this.canArrange || u.def.clan !== this.clan[u.side]) return false;
+    if (!this.canArrange) return false;
     const other = this.unitOn(u.side, col, row), from = u.cell;
     if (other && other !== u) { other.cell = from; if (from) this.stand(other); else other.hide(); }
     u.cell = { col, row }; this.stand(u); this.changed(); return true;
@@ -141,10 +168,11 @@ export class Game {
 
   // ---------- the turns ----------
   nextTurn() {
-    const n = this.turn++, side = n % 2, role = TURN_ORDER[Math.floor(n / 2) % 7];
-    const me = this.squad(side).find(u => u.def.slotRole === role), foes = this.squad(1 - side);
-    if (!foes.length || !this.squad(side).length) { this.stop(); return; }
-    if (!me) return;   // nobody of that role on the board: the turn passes
+    // the sides take turns; within a side its units act in order of role, then clan
+    const n = this.turn++, side = n % 2, foes = this.squad(1 - side);
+    const mine = this.squad(side).sort((a, b) => TURN_ORDER.indexOf(a.def.slotRole) - TURN_ORDER.indexOf(b.def.slotRole) || UNITS.indexOf(a.def) - UNITS.indexOf(b.def));
+    if (!foes.length || !mine.length) { this.stop(); return; }
+    const me = mine[Math.floor(n / 2) % mine.length];
     let target;
     if (me.kit.ranged) target = foes[(n * 7 + 3) % foes.length];
     else target = foes.slice().sort((a, b) => (Math.abs(a.cell.row - me.cell.row) * 10 + a.cell.col) - (Math.abs(b.cell.row - me.cell.row) * 10 + b.cell.col))[0];   // the first one in its own row
@@ -152,7 +180,7 @@ export class Game {
     const order = { target, point, onHit: (p, by) => this.impact(p, by, target), done: () => { this.active = null; this.gap = 0.5; } };
     if (!me.kit.ranged) {
       order.stand = new V3(target.home.x + sx * me.reach, 0, target.home.z);
-      const blocked = this.squad(side).some(u => u !== me && u.cell.row === me.cell.row && u.cell.col < me.cell.col);
+      const blocked = mine.some(u => u !== me && u.cell.row === me.cell.row && u.cell.col < me.cell.col);
       if (blocked) {
         const dir = target.cell.row > me.cell.row ? 1 : target.cell.row < me.cell.row ? -1 : me.cell.row === 2 ? -1 : 1, zc = me.home.z + dir * CELL / 2;
         order.via = [new V3(me.home.x, 0, zc), new V3(sx * (FRONT - CELL / 2 - 0.3), 0, zc)];
@@ -191,7 +219,7 @@ export class Game {
   note(text) { if (this.onNote) this.onNote(text); }
 
   // ---------- views and switches ----------
-  viewBoard() { this.rig.jumpTo(new V3(0, 1, 0.4), 50, 0); }
+  viewBoard() { this.rig.jumpTo(new V3(this.boardShift || 0, 1, 0.6), 54, 0); }
   viewRoster() { this.rig.jumpTo(new V3(0, 1, ROSTER_Z).add(ROSTER_AHEAD.mul(1.5)), 66, ROSTER_YAW + 180); }
   viewClose() { const u = this.active || this.shown()[0]; if (u) { this.rig.jumpTo(new V3(u.pos.x, 1, u.pos.z), 14); this.rig.tracking = () => u.pos; } }
   toggleDusk() { this.stage.toggleDusk(); this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
@@ -212,7 +240,7 @@ export class Game {
     this.fx.tick(dt, focus, stage.dusk, buffer.y / (2 * Math.tan(this.camera.fov * Math.PI / 360)));
     this.crowd.update();
     stage.update(dt, this.time, focus, rig.sDist);
-    this.sound.setDusk(stage.dusk); this.sound.setListener(focus.x, focus.z, this.camera.position.y, rig.sYaw * Math.PI / 180); this.sound.update(real);
+    this.sound.setDusk(stage.dusk); this.sound.setListener(focus.x, focus.z, this.camera.position.y / LENS, rig.sYaw * Math.PI / 180); this.sound.update(real);
     stage.render();
   }
 }

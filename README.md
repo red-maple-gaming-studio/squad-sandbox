@@ -69,8 +69,8 @@ Credits:
 
 ## Clan Battle 3D (`battle3d.html`)
 
-Two squads of up to seven face each other on two 3x3 boards, as in Clan Fields, and take turns to attack once you press **Start**. All 35 Tier 1 units
-of the five clans are there as 3D figures, each with an idle, a walk and an attack. Pick the clan on each side in the top bar;
+Two squads of up to nine face each other on two 3x3 boards, as in Clan Fields, and take turns to attack once you press **Start**. All 35 Tier 1 units
+of the five clans are there as 3D figures, each with an idle, a walk and an attack. Fill each side with a clan from the top bar, or mix clans in the Squads panel;
 **Roster** lines all 35 up, each showing its walk and its attack in turn. Same ink-and-paper look as the town.
 
 | Key | What it does |
@@ -84,10 +84,14 @@ of the five clans are there as 3D figures, each with an idle, a walk and an atta
 | `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
 | `R` | Load the page again |
 
-Arranging the squads (only while the fight is stopped): the **Squads** panel lists the seven units of each side.
-Drag a unit from the panel onto a tile of its own board, drag a unit on the board to another tile (two units swap places),
-or drag it off the board to take it out. A click on a name in the panel also puts the unit on or takes it off.
-A role with nobody on the board misses its turn; a fight needs at least one unit on each side. Picking another clan gives that side its seven in their usual places.
+Arranging the squads (only while the fight is stopped): the **Squads** panel lists all 35 units, clan by clan.
+Drag any of them onto a tile of either board, so a squad can mix clans (up to nine units a side). Drag a unit on the board to another tile
+(two units swap places), or off the board to take it out. A click on a name adds it to, or takes it off, the side picked at the top of the panel;
+a small L and R show which boards a unit is on. The Left and Right lists in the top bar fill a board with one clan's seven.
+The sides take turns; within a side the units act in order of role. A fight needs at least one unit on each side.
+
+The place is a walled drill yard (paving, a gate, houses behind the walls, weapon racks, drums, braziers), seen through a very long lens
+at a fixed angle, which gives a near-isometric view with no sky.
 
 How it is made:
 

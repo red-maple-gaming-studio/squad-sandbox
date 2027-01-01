@@ -49,12 +49,12 @@ export class Stage {
     this.ink = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uAspect: { value: 1 },
-        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 } },
+        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision highp float;
         uniform sampler2D tColor; uniform highp sampler2D tDepth; uniform sampler2D tPaper;
-        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength; varying vec2 vUv;
+        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge; varying vec2 vUv;
         float eyeDepth(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float luma(vec2 uv) { return dot(min(texture2D(tColor, uv).rgb, vec3(1.0)), vec3(0.3, 0.59, 0.11)); }
         void main() {
@@ -66,7 +66,7 @@ export class Stage {
           // outline where depth breaks (silhouettes, roof edges, people against the ground)
           float d0 = eyeDepth(uv);
           float d1 = eyeDepth(uv + uPx), d2 = eyeDepth(uv - uPx), d3 = eyeDepth(uv + uPx * vec2(1.0, -1.0)), d4 = eyeDepth(uv - uPx * vec2(1.0, -1.0));
-          float edgeD = smoothstep(0.9, 2.2, (abs(d1 - d2) + abs(d3 - d4)) / (d0 * 0.012 + 0.02));
+          float edgeD = smoothstep(0.9, 2.2, (abs(d1 - d2) + abs(d3 - d4)) / (d0 * uEdge + 0.02));
           // and a lighter line where tone changes sharply (timber on plaster, stripes on awnings)
           float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
           float ink = clamp(edgeD * 0.85 + edgeC * 0.28, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;

@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="nav.css?v=1">
 <link rel="stylesheet" href="town/town.css?v=1">
-<link rel="stylesheet" href="battle3d/battle3d.css?v=2">
+<link rel="stylesheet" href="battle3d/battle3d.css?v=3">
 <script src="nav.js?v=2" defer></script>
 </head>
 <body class="town">
@@ -19,8 +19,8 @@
   <noscript><a href="index.html">Squad Sandbox</a></noscript>
   <h1>Clan Battle</h1>
   <div class="tools" role="toolbar" aria-label="Squads, views and settings">
-    <label class="pick">Left <select id="clan-left" aria-label="Clan on the left"></select></label>
-    <label class="pick">Right <select id="clan-right" aria-label="Clan on the right"></select></label>
+    <label class="pick" title="Fill the left board with one clan's seven">Left <select id="clan-left" aria-label="Fill the left board with a clan"></select></label>
+    <label class="pick" title="Fill the right board with one clan's seven">Right <select id="clan-right" aria-label="Fill the right board with a clan"></select></label>
     <span class="gap"></span>
     <button type="button" id="b-start" data-do="start" aria-pressed="false" title="Start the fight, or go on after a pause (P)">Start</button>
     <button type="button" id="b-pause" data-do="pause" aria-pressed="false" title="Pause the fight where it is (P or Space)">Pause</button>
@@ -40,8 +40,10 @@
 <aside id="squads" class="panel squads" aria-label="Squads" hidden>
   <button type="button" id="squads-fold" class="squads-head" aria-expanded="true" aria-controls="squads-body">Squads</button>
   <div id="squads-body">
-    <div class="squads-side"><h2 id="squads-name-0"></h2><div class="chips" id="chips-0"></div></div>
-    <div class="squads-side"><h2 id="squads-name-1"></h2><div class="chips" id="chips-1"></div></div>
+    <div class="squads-top"><span id="squads-count"></span>
+      <span class="squads-pick" role="group" aria-label="A click on a name adds it to">Click adds to
+        <button type="button" id="side-0" aria-pressed="true">Left</button><button type="button" id="side-1" aria-pressed="false">Right</button></span></div>
+    <div id="squads-clans"></div>
     <p id="squads-tip"></p>
   </div>
 </aside>
@@ -55,13 +57,14 @@
 <section id="help" class="panel help" aria-label="Help" hidden>
   <h2>Clan Battle</h2>
   <h3>The battle</h3>
-  <p>Two squads of seven stand on 3 by 3 tiles. Pick a clan for each side at the top. The units take turns: fighters,
+  <p>Two squads stand on 3 by 3 tiles. Fill each side with a clan at the top, or mix them in the Squads panel. The units take turns: fighters,
      pikemen, axemen and riders walk in, strike and walk back; bowmen, novices and medics act from their tile.<br>
      <kbd>P</kbd> or <kbd>Space</kbd> start or pause · <kbd>X</kbd> stop, everyone back to their tile · <kbd>R</kbd> load the page again</p>
   <h3>The squads</h3>
-  <p>While the fight is stopped, the Squads panel lists the seven units of each side. Drag one from the panel onto a tile of its own
-     board, drag a unit on the board to another tile (two units swap), or drag it off the board to take it out. A click on a name
-     also puts the unit on or takes it off. A role with nobody on the board misses its turn.</p>
+  <p>While the fight is stopped, the Squads panel lists all 35 units, clan by clan. Drag any of them onto a tile of either board:
+     a squad can mix clans, up to nine units. Drag a unit on the board to another tile (two units swap), or off the board to take
+     it out. A click on a name adds it to, or takes it off, the side picked at the top of the panel. The small L and R show which
+     boards a unit is on. The Left and Right lists at the top fill a board with one clan's seven.</p>
   <h3>The roster</h3>
   <p><kbd>T</kbd> all 35 units on parade, each showing its walk and its attack in turn · <kbd>L</kbd> unit names</p>
   <h3>Looking about</h3>
