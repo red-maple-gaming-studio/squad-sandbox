@@ -58,7 +58,7 @@ export class Game {
     this.player = new Player(this);
     this.following = null;
     this.rig.onManual = () => { this.following = null; };
-    this.rig.jumpTo(new V3(8, 1, 22), 330, 28);
+    this.rig.jumpTo(new V3(2, 1, 4), 105, 28);   // opens close on the market; 2 shows the whole town
     this.placeSound();
     return this;
   }

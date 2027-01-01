@@ -1,6 +1,7 @@
 // The town's surface materials. Every mesh in the town gets its material here, so the painted look, the dusk glow
 // and the cloth sway are decided in one place.
 import * as THREE from '../../vendor/three.module.js';
+import { TOWN } from './palette.js';
 
 /** Values every material reads: time in seconds, and dusk from 0 (afternoon) to 1 (dusk). */
 export const shared = {
@@ -69,13 +70,64 @@ export function paint(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
     { float l = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
       float band = smoothstep(0.0, 1.0, l * 1.15);
-      outgoingLight = mix(outgoingLight * vec3(0.86, 0.9, 1.06), outgoingLight * vec3(1.05, 1.0, 0.94), band); }
+      outgoingLight = mix(outgoingLight * vec3(0.97, 0.96, 1.0), outgoingLight * vec3(1.02, 1.0, 0.97), band); }
     #include <opaque_fragment>`);
+}
+
+const rgb = c => `pow(vec3(${c.map(v => v.toFixed(3)).join(', ')}), vec3(2.2))`;
+/**
+ * The open ground, painted in one piece: olive grass, sand, packed earth and sunk cobbles run into each other with
+ * ragged, grassy edges instead of meeting along polygon sides.
+ * @param {THREE.Texture} splat  r: signed distance into trodden ground (0.5 = its edge, full range 8 m), g: how cobbled,
+ *                               b: worn earth round houses, a: scuffed ochre (the duel ground)
+ * @param {number} half          half the width in metres of the square the splat covers, centred on the town's origin
+ * @param {{grass, dirt, cobble}} tex
+ */
+export function groundSurface(splat, half, tex) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { tSplat: { value: splat }, tGrass: { value: tex.grass }, tDirt: { value: tex.dirt }, tCobble: { value: tex.cobble } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D tSplat, tGrass, tDirt, tCobble; varying vec3 vWp;
+        float gh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+        float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
+        float gf(vec2 p) { return gn(p) * 0.55 + gn(p * 2.3 + 7.1) * 0.28 + gn(p * 5.1 + 3.7) * 0.17; }
+        float gl(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 p = vWp.xz; vec4 s = texture2D(tSplat, p / ${(half * 2).toFixed(1)} + 0.5);
+          float big = gf(p * 0.045), mid = gf(p * 0.16 + 11.0), fine = gf(p * 0.9 + 5.0), tuft = gn(p * vec2(5.5, 3.2));
+          // grass: olive, going dry in patches and deeper in others
+          float bl = gl(texture2D(tGrass, p * 0.14).rgb) / 0.145;
+          vec3 grass = mix(${rgb(TOWN.grass)}, ${rgb(TOWN.grassDry)}, smoothstep(0.5, 0.72, big) * 0.55 + smoothstep(0.58, 0.75, mid) * 0.35);
+          grass = mix(grass, ${rgb(TOWN.grassDeep)}, smoothstep(0.52, 0.3, mid) * 0.55) * mix(1.0, bl, 0.34);
+          // trodden ground: sand, paler where it is driest, ochre where it is scuffed
+          float dt = gl(texture2D(tDirt, p * 0.11).rgb) / 0.2;
+          vec3 sand = mix(${rgb(TOWN.sand)}, ${rgb(TOWN.sandPale)}, smoothstep(0.45, 0.66, mid) * 0.8);
+          sand = mix(sand, ${rgb(TOWN.ochre)}, clamp(smoothstep(0.56, 0.62, gf(p * 0.23 + 31.0)) * 0.5 + smoothstep(0.35, 0.6, s.a + (fine - 0.5) * 0.5) * 0.6, 0.0, 0.8));
+          sand *= mix(1.0, dt, 0.16);
+          // cobbles half sunk in it, showing in some places and trodden over in others
+          float cb = gl(texture2D(tCobble, p * 0.3).rgb) / 0.3, show = smoothstep(0.38, 0.62, s.g * 0.72 + (mid - 0.5) * 1.3);
+          sand = mix(sand, ${rgb(TOWN.cobble)} * clamp(cb, 0.6, 1.2), show * 0.5);
+          float edge = (s.r - 0.5) * 8.0 + (gf(p * 0.42 + 3.0) - 0.5) * 2.6 + (tuft - 0.5) * 0.5;
+          float worn = smoothstep(0.3, 0.75, s.b + (gf(p * 0.5) - 0.5) * 0.9);
+          vec3 earth = mix(${rgb(TOWN.earth)}, sand, 0.28) * mix(1.0, dt, 0.3);
+          vec3 g = mix(grass, mix(grass, ${rgb(TOWN.ochre)}, 0.5), smoothstep(-2.4, -0.2, edge) * 0.7);   // thin dry turf along the edge
+          g = mix(g, earth, worn * 0.85);
+          float in1 = smoothstep(-0.25, 0.25, edge);
+          g = mix(g, mix(sand, earth, worn * 0.4), in1);
+          diffuseColor.rgb *= g; }`);
+    paint(sh);
+  };
+  m.customProgramCacheKey = () => 'ground';
+  return m;
 }
 
 /** Canal water: the geometry needs uv along the flow (u across, v along). */
 export function waterSurface() {
-  const m = new THREE.MeshLambertMaterial({ color: 0x3f6f78, transparent: true, opacity: 0.9 });
+  const m = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...TOWN.water, THREE.SRGBColorSpace), transparent: true, opacity: 0.95 });
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = shared.uTime; sh.uniforms.uDusk = shared.uDusk;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
@@ -88,8 +140,8 @@ export function waterSurface() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec2 p = vWp.xz * 0.55; float t = uTime * 0.35;
           float n = wn(p * vec2(1.0, 2.2) + vec2(t, t * 0.6)) * 0.6 + wn(p * 3.1 - vec2(t * 1.4, 0.0)) * 0.4;
-          float glint = smoothstep(0.72, 0.8, n);
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.8, diffuseColor.rgb * 1.25, n) + glint * mix(vec3(0.35, 0.32, 0.25), vec3(0.3, 0.2, 0.1), uDusk); }`);
+          float glint = smoothstep(0.76, 0.84, n) * 0.5;
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.86, diffuseColor.rgb * 1.14, n) + glint * mix(vec3(0.35, 0.32, 0.25), vec3(0.3, 0.2, 0.1), uDusk); }`);
     paint(sh);
   };
   return m;

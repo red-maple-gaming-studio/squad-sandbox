@@ -20,7 +20,7 @@ const LOOK = {
   edge: { tex: 'stone', ground: 3 }, tile: { tex: 'stone', ground: 2 }, line: { tex: 'plain', ground: 1 },
   stone: { tex: 'stone' }, brick: { tex: 'brick' }, plaster: { tex: 'plaster' }, timber: { tex: 'timber' }, planks: { tex: 'planks' },
   slate: { tex: 'slate' }, rooftile: { tex: 'tile' }, thatch: { tex: 'thatch' }, cloth: { tex: 'cloth' }, metal: { tex: 'metal' }, foliage: { tex: 'foliage' }, plain: { tex: 'plain' },
-  clothsway: { tex: 'cloth', side: THREE.DoubleSide }, glow: { tex: 'plain', glow: GLOW }, fire: { tex: 'plain', glow: FIRE, glowDay: 0.6 },
+  clothsway: { tex: 'cloth', side: THREE.DoubleSide }, pane: { tex: 'leaded', glow: GLOW }, panedark: { tex: 'leaded' }, board: { tex: 'board' }, glow: { tex: 'plain', glow: GLOW }, fire: { tex: 'plain', glow: FIRE, glowDay: 0.6 },
   banner: { tex: 'cloth', side: THREE.DoubleSide },
 };
 function looks() {

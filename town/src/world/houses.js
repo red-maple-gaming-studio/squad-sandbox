@@ -2,8 +2,8 @@
 // and the open ground floors of the workshops.
 import { TOWN } from '../render/palette.js';
 import { Rng } from '../core/rng.js';
-import { add, sub, mul, lerp3, cross, norm, len, up, lerp, cmul, clerp, WHITE, euler, trs, mmul, mpoint } from './meshbuilder.js';
-import { workshop } from './props.js';
+import { add, sub, mul, lerp3, cross, norm, len, up, lerp, cmul, clerp, WHITE, DEG, euler, trs, mmul, mpoint } from './meshbuilder.js';
+import { workshop, bush } from './props.js';
 
 const Plasters = TOWN.plasters, Paints = TOWN.paints, Roofs = TOWN.roofs;
 const ROOF_OF = { smith: 'clay' };   // the smithy sheet: fired clay over the forge
@@ -16,9 +16,10 @@ const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
  */
 export function buildHouse(w, h, feat) {
   const rng = new Rng(h.seed), open = !!OPEN[h.kind];
-  const m = mmul(trs([h.pos[0], 0, h.pos[1]], euler(0, h.yawDeg, 0)), euler(rng.range(-1.1, 1.1), 0, rng.range(-1.1, 1.1)));
+  const m = mmul(trs([h.pos[0], 0, h.pos[1]], euler(0, h.yawDeg, 0)), euler(rng.range(-0.35, 0.35), 0, rng.range(-0.35, 0.35)));
   w.place(m);
-  const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter(TOWN.oak, 0.06), paint = rng.pickFrom(Paints);
+  const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter(TOWN.oak, 0.06), paint = h.paint ?? rng.pickFrom(Paints);
+  const shutter = h.kind === 'inn' ? TOWN.innShutter : rng.jitter(TOWN.shutter, 0.05);
   const roofWant = h.roof ?? ROOF_OF[h.kind];      // a landmark may fix its roof; everything else takes what the dice give
   const roofPick = rng.pickFrom(Roofs), clay = roofWant ? roofWant === 'clay' : roofPick === 'clay', roofTint = rng.jitter(clay ? TOWN.clay : roofPick === 'clay' ? TOWN.keepRoof : roofPick, 0.03);
   const thatch = (h.kind === 'stable' || (h.storeys === 1 && rng.chance(0.5))) && !roofWant;
@@ -31,11 +32,11 @@ export function buildHouse(w, h, feat) {
   for (let s = 0; s < h.storeys; s++) {
     const H = s === 0 ? rng.range(2.9, 3.2) : rng.range(2.5, 2.8);
     const jf = 0.42 * s, js = 0.12 * s, x0 = -hw - js, x1 = hw + js, z0 = -hd, z1 = hd + jf;
-    const stoneFloor = s === 0 && (h.kind === 'inn' || h.kind === 'smith' || h.stone === true || rng.chance(0.25));
+    const stoneFloor = s === 0 && h.kind !== 'inn' && (h.kind === 'shop' || h.kind === 'smith' || h.stone === true || rng.chance(0.15));
     const FL = [x1, y, z1], FR = [x0, y, z1], BL = [x0, y, z0], BR = [x1, y, z0];
     const openFront = open && s === 0;
     if (s === 0) {
-      stone.color = [0.92, 0.9, 0.86]; stone.baseShade = 0.72;
+      stone.color = TOWN.stone; stone.baseShade = 0.8;
       if (!openFront) stone.box([0, 0.3, 0], [h.w + 0.16, 0.6, h.d + 0.16]);
       else { stone.box([0, 0.3, -hd + 0.15], [h.w + 0.16, 0.6, 0.4]); stone.box([-hw, 0.3, 0], [0.4, 0.6, h.d]); stone.box([hw, 0.3, 0], [0.4, 0.6, h.d]); }
       stone.baseShade = 1;
@@ -59,11 +60,11 @@ export function buildHouse(w, h, feat) {
         if (s === 0 && Math.abs(x - doorX) < 1.25) continue;
         if (s === 0 && h.kind === 'shop') continue;
         const ww = rng.range(0.8, 1.05), wh = rng.range(1.0, 1.3);
-        buildWindow(w, [x, y + H * 0.56, z1], 0, ww, wh, timber, paint, rng, s > 0 && rng.chance(0.3));
+        buildWindow(w, [x, y + H * 0.56, z1], 0, ww, wh, timber, shutter, rng, s > 0 && rng.chance(0.45));
       }
       if (s === 0) {
-        door(w, [doorX, 0.6, z1], timber, paint, rng, h.kind === 'inn' ? 1.5 : 1.0);
-        stone.color = [0.8, 0.78, 0.74]; stone.box([doorX, 0.2, z1 + 0.45], [1.6, 0.4, 0.8]); stone.box([doorX, 0.09, z1 + 0.95], [1.8, 0.18, 0.5]);
+        if (h.kind === 'guard') archDoor(w, [doorX, 0.4, z1], 0, 1.3, 1.75, false); else door(w, [doorX, 0.6, z1], timber, rng, h.kind === 'inn' ? 1.5 : 1.0);
+        stone.color = cmul(TOWN.stone, 0.95); stone.box([doorX, 0.2, z1 + 0.45], [1.6, 0.4, 0.8]); stone.box([doorX, 0.09, z1 + 0.95], [1.8, 0.18, 0.5]);
         if (h.kind === 'shop') shopFront(w, rng, x0, x1, doorX, z1, timber, paint);
         if (h.kind === 'inn' || rng.chance(0.45)) {
           const lp = [doorX + 0.95, 2.45, z1 + 0.35];
@@ -75,9 +76,9 @@ export function buildHouse(w, h, feat) {
     for (let side = 0; side < 2; side++)
       if (rng.chance(s === 0 ? 0.35 : 0.7)) {
         const wz = rng.range(z0 + 1.5, z1 - 1.5);
-        buildWindow(w, [side === 0 ? x0 : x1, y + H * 0.56, wz], side === 0 ? -90 : 90, 0.8, 1.05, timber, paint, rng, false);
+        buildWindow(w, [side === 0 ? x0 : x1, y + H * 0.56, wz], side === 0 ? -90 : 90, 0.8, 1.05, timber, shutter, rng, false);
       }
-    if (rng.chance(0.6)) { const wx = rng.range(x0 + 1.4, x1 - 1.4); buildWindow(w, [wx, y + H * 0.56, z0], 180, 0.8, 1.0, timber, paint, rng, false); }
+    if (rng.chance(0.6)) { const wx = rng.range(x0 + 1.4, x1 - 1.4); buildWindow(w, [wx, y + H * 0.56, z0], 180, 0.8, 1.0, timber, shutter, rng, false); }
     y += H; topW = x1; topFront = z1;
   }
 
@@ -87,8 +88,11 @@ export function buildHouse(w, h, feat) {
   const span = ridgeX ? depth : width, length = ridgeX ? width : depth;
   const rise = span * (thatch ? 0.62 : rng.range(0.58, 0.78));
   const roof = w.B(thatch ? 'thatch' : clay ? 'rooftile' : 'slate'); roof.color = thatch ? rng.jitter(WHITE, 0.04) : roofTint;
-  const rm = trs([0, y, cz], euler(0, ridgeX ? 0 : 90, 0));
-  roof.push(rm); roof.gable([0, 0, 0], length, span, rise, thatch ? 0.6 : 0.42, rng.range(0.05, 0.22)); roof.pop();
+  const rm = trs([0, y, cz], euler(0, ridgeX ? 0 : 90, 0)), over = thatch ? 0.6 : 0.42, sag = rng.range(0.02, 0.08);
+  // the covering lies a hand's breadth above the frame, so the top plate never shows through it
+  roof.push(rm); roof.gable([0, 0.16, 0], length, span, rise, over, sag); roof.pop();
+  const cap = w.B(thatch ? 'rooftile' : clay ? 'rooftile' : 'slate'); cap.color = thatch ? TOWN.clay : cmul(roofTint, 1.12);
+  cap.push(rm); cap.box([0, rise + 0.17 - sag * 0.6, 0], [length + over * 2 + 0.04, 0.13, 0.3], 1, 0.55); cap.pop();
   h.eaves = y; h.ridge = y + rise;
   // gable ends with a little framing, plus barge boards
   pl.push(rm); tb.push(rm); pl.color = plaster; tb.color = timber;
@@ -97,31 +101,42 @@ export function buildHouse(w, h, feat) {
     const gx = (e * length) * 0.5, a = [gx, 0, -span * 0.5], b = [gx, 0, span * 0.5], c = [gx, rise, 0];
     if (e > 0) pl.tri(a, c, b); else pl.tri(b, c, a);
     const o = [e * 0.05, 0, 0], o6 = [e * 0.3, 0, 0];
-    tb.beam(add(a, o), add(b, o), 0.2, 0.12); tb.beam(add([gx, 0, 0], o), add(c, o), 0.18, 0.12);
-    tb.beam(add(add(a, o6), [0, -0.1, 0]), add(c, o6), 0.1, 0.24); tb.beam(add(add(b, o6), [0, -0.1, 0]), add(c, o6), 0.1, 0.24);
+    // tie beam, king post, and struts fanning from its foot; the post starts above the window when there is one
+    const wn = rise > 2.2, P = (v, u) => add([gx, rise * v, span * 0.5 * u], o);
+    tb.beam(add(a, o), add(b, o), 0.2, 0.12); tb.beam(P(wn ? 0.62 : 0, 0), add(c, o), 0.16, 0.12);
+    for (const u of [-1, 1]) {
+      tb.beam(P(0, u * (wn ? 0.3 : 0.06)), P(0.46, u * 0.54), 0.13, 0.1);
+      if (wn) tb.beam(P(0, u * 0.3), P(0.68, u * 0.3), 0.13, 0.1);
+      if (h.storeys === 1 && !open) { tb.beam(P(0, u * 0.62), P(0.3, u * 0.7), 0.1, 0.1); }
+    }
+    if (wn) tb.beam(P(0.64, -0.36), P(0.64, 0.36), 0.12, 0.1);
+    tb.beam(add(add(a, o6), [0, -0.08, 0]), add(add(c, o6), [0, -0.06, 0]), 0.1, 0.22); tb.beam(add(add(b, o6), [0, -0.08, 0]), add(add(c, o6), [0, -0.06, 0]), 0.1, 0.22);
     if (rise > 2.2) gableWindows.push([[gx, rise * 0.36, 0], e > 0 ? 90 : -90]);
   }
   pl.pop(); tb.pop();
-  for (const [c, yaw] of gableWindows) buildWindow(w, c, yaw, 0.6, 0.75, timber, paint, rng, false, rm);
+  for (const [c, yaw] of gableWindows) buildWindow(w, c, yaw, 0.6, 0.75, timber, shutter, rng, false, rm);
 
-  // chimney: built from leaning courses so it never stands quite straight
+  // a straight stone chimney with one clay pot; the smithy's stands against the gable wall from the ground up
   if (h.kind !== 'stable') {
-    const brick = w.B(rng.chance(0.5) ? 'brick' : 'stone');
-    brick.color = rng.jitter([0.95, 0.9, 0.86], 0.05);
-    const along = rng.range(-0.3, 0.3) * length, across = rng.range(0.12, 0.3) * span * (rng.chance(0.5) ? 1 : -1);
-    const basePos = mpoint(rm, [along, 0, across]);
-    const roofY = rise * (1 - Math.abs(across) / (span * 0.5));
-    const top = y + rise + rng.range(0.7, 1.5); let cw = rng.range(0.7, 0.95);
-    let p = [basePos[0], y + roofY - 0.6, basePos[2]]; const drift = [rng.range(-0.05, 0.05), 0, rng.range(-0.05, 0.05)];
-    const courses = Math.ceil((top - p[1]) / 0.7), ch = (top - (y + roofY - 0.6)) / courses;
-    for (let i = 0; i < courses; i++) {
-      brick.pushRot(add(p, up(ch * 0.5)), euler(rng.range(-3, 3), rng.range(-6, 6), rng.range(-3, 3)));
-      brick.box([0, 0, 0], [cw, ch + 0.03, cw], 0.97, 0.97); brick.pop();
-      p = add(add(p, up(ch)), drift); cw *= 0.96;
+    const smith = h.kind === 'smith', cs = w.B('stone'), cw = smith ? 1.25 : rng.range(0.72, 0.9);
+    const along = smith ? length * 0.5 + 0.5 : rng.range(-0.3, 0.3) * length, across = smith ? 0 : rng.range(0.1, 0.24) * span * (rng.chance(0.5) ? 1 : -1);
+    const q = mpoint(rm, [along, 0, across]), y0 = smith ? 0 : y + rise * (1 - Math.abs(across) / (span * 0.5)) - 0.7, top = y + rise + rng.range(0.7, 1.1);
+    cs.color = rng.jitter(TOWN.stone, 0.04);
+    cs.box([q[0], (y0 + top) * 0.5, q[2]], [cw, top - y0, cw], 0.96, 0.96);
+    if (smith) cs.box([q[0], 1.1, q[2]], [1.7, 2.2, 1.9], 0.8, 0.75);
+    cs.color = cmul(TOWN.stone, 1.06); cs.box([q[0], top - 0.28, q[2]], [cw + 0.12, 0.12, cw + 0.12]); cs.box([q[0], top + 0.05, q[2]], [cw + 0.2, 0.14, cw + 0.2]);
+    plain.color = [0.62, 0.37, 0.27]; plain.cylinder([q[0], top + 0.11, q[2]], 0.17, 0.42, 8, 0.13, false);
+    if (rng.chance(0.62) || h.kind === 'inn' || smith) feat.chimneys.push(mpoint(m, [q[0], top + 0.6, q[2]]));
+  }
+  if (h.kind === 'stable') stableExtras(w, h, rm, length, rise, timber, hw, hd);
+  // a cottage keeps a low picket fence and bushes before its front wall
+  if (h.storeys === 1 && !open && !h.stone) {
+    const z = hd + 1.05;
+    for (const [fa, fb] of [[-hw, doorX - 0.9], [doorX + 0.9, hw]]) {
+      if (fb - fa < 0.8) continue;
+      pickets(w, [fa, 0, z], [fb, 0, z]);
+      for (let x = fa + 0.45; x < fb - 0.2; x += rng.range(0.8, 1.3)) bush(w, [x, 0, hd + 0.55], rng, rng.range(0.28, 0.4));
     }
-    brick.box(add(p, up(0.07)), [cw + 0.18, 0.14, cw + 0.18]);
-    plain.color = [0.62, 0.36, 0.26]; plain.cylinder(add(p, up(0.14)), 0.16, 0.42, 8, 0.13, false);
-    if (rng.chance(0.62) || h.kind === 'inn' || h.kind === 'smith') feat.chimneys.push(mpoint(m, add(p, up(0.6))));
   }
 
   if (h.kind === 'shop' || h.kind === 'inn' || (open && h.kind !== 'stable')) {
@@ -149,8 +164,8 @@ function face(w, a, b, H, plaster, timber, style, rng, frame, open, stoneWall) {
     }
     return;
   }
-  const wall = w.B(stoneWall ? 'stone' : 'plaster'); wall.color = stoneWall ? [0.95, 0.93, 0.9] : plaster;
-  wall.quad(a, add(a, upH), add(b, upH), b, 0.8, 1);
+  const wall = w.B(stoneWall ? 'stone' : 'plaster'); wall.color = stoneWall ? TOWN.stone : plaster;
+  wall.quad(a, add(a, upH), add(b, upH), b, 0.9, 1);
   if (stoneWall) { tb.beam(at(a, upH, o, [0, -0.1, 0]), at(b, upH, o, [0, -0.1, 0]), 0.2, 0.1); return; }
   if (!frame) return;
   const bw = 0.2;
@@ -162,22 +177,25 @@ function face(w, a, b, H, plaster, timber, style, rng, frame, open, stoneWall) {
     tb.beam(p, add(p, upH), 0.1, i === 0 || i === bays ? 0.24 : 0.15);
   }
   const bay = length / bays;
-  if (style !== 0) tb.beam(at(a, o, mul(upH, 0.42)), at(b, o, mul(upH, 0.42)), 0.14, 0.1);
+  const mid = mul(upH, 0.42); tb.beam(at(a, o, mid), at(b, o, mid), 0.13, 0.1);
   for (let i = 0; i < bays; i++) {
-    const p0 = at(a, mul(dir, i * bay), o), p1 = add(p0, mul(dir, bay)), end = i === 0 || i === bays - 1, mid = mul(upH, 0.42);
-    if (style === 0 && end) { if (i === 0) tb.beam(p0, add(p1, upH), 0.13, 0.1); else tb.beam(p1, add(p0, upH), 0.13, 0.1); }
-    else if (style === 1 && rng.chance(0.5)) { tb.beam(p0, add(p1, mid), 0.11, 0.1); tb.beam(p1, add(p0, mid), 0.11, 0.1); }
-    else if (style === 2 && end) { if (i === 0) tb.beam(add(p0, mid), add(p1, upH), 0.12, 0.1); else tb.beam(add(p1, mid), add(p0, upH), 0.12, 0.1); }
+    const p0 = at(a, mul(dir, i * bay), o), p1 = add(p0, mul(dir, bay)), end = i === 0 || i === bays - 1;
+    if (style === 1 && rng.chance(0.4)) { tb.beam(p0, add(p1, mid), 0.11, 0.1); tb.beam(p1, add(p0, mid), 0.11, 0.1); }
+    else if (end) {   // the corner posts are braced, falling outward above the rail, rising inward below it
+      const q0 = i === 0 ? p0 : p1, q1 = i === 0 ? p1 : p0;
+      if (style !== 2) tb.beam(add(q0, mid), add(q1, upH), 0.12, 0.1);
+      if (style !== 3) tb.beam(q0, add(q1, mid), 0.12, 0.1);
+    }
   }
 }
 
 /** A window with its frame, shutters and sometimes a flower box. About two in three are lit at dusk. */
 export function buildWindow(w, c, yaw, ww, wh, timber, paint, rng, flowerBox, extra = null) {
-  const glow = w.B('glow'), tb = w.B('timber'), planks = w.B('planks'), fol = w.B('foliage'), plain = w.B('plain');
-  const all = [glow, tb, planks, fol, plain], mm = trs(c, euler(0, yaw, 0));
+  const glow = w.B('pane'), dark = w.B('panedark'), tb = w.B('timber'), planks = w.B('board'), fol = w.B('foliage'), plain = w.B('plain');
+  const all = [glow, dark, tb, planks, fol, plain], mm = trs(c, euler(0, yaw, 0));
   if (extra) for (const b of all) b.push(extra);
   for (const b of all) b.push(mm);
-  const lit = rng.chance(0.62), pane = lit ? glow : plain;
+  const lit = rng.chance(0.62), pane = lit ? glow : dark;
   // by day a lit window still shows dark glass; the glow adds the light at dusk
   pane.color = lit ? clerp(Glass, clerp(GlassLit, [0.9, 0.55, 0.25], rng.value * 0.5), 0.22) : Glass;
   const hw = ww * 0.5, hh = wh * 0.5;
@@ -185,15 +203,15 @@ export function buildWindow(w, c, yaw, ww, wh, timber, paint, rng, flowerBox, ex
   tb.color = cmul(timber, 0.9);
   tb.box([0, hh + 0.05, 0.09], [ww + 0.24, 0.12, 0.14]); tb.box([0, -hh - 0.05, 0.11], [ww + 0.3, 0.12, 0.2]);
   tb.box([hw + 0.05, 0, 0.09], [0.11, wh, 0.14]); tb.box([-hw - 0.05, 0, 0.09], [0.11, wh, 0.14]);
-  tb.box([0, 0, 0.11], [0.05, wh, 0.05]); tb.box([0, hh * 0.25, 0.11], [ww, 0.05, 0.05]);
-  if (rng.chance(0.55)) {
-    planks.color = cmul(paint, rng.range(0.85, 1.1));
-    const ang = rng.range(4, 28);
+  tb.box([0, 0, 0.11], [0.06, wh, 0.05]);
+  if (rng.chance(0.7)) {
+    planks.color = cmul(paint, rng.range(0.92, 1.06));
+    const ang = rng.range(4, 18);
     planks.pushRot([hw + 0.1, 0, 0.1], euler(0, -ang, 0)); planks.box([ww * 0.26, 0, 0], [ww * 0.52, wh, 0.05]); planks.pop();
-    planks.pushRot([-hw - 0.1, 0, 0.1], euler(0, ang + rng.range(-6, 6), 0)); planks.box([-ww * 0.26, 0, 0], [ww * 0.52, wh, 0.05]); planks.pop();
+    planks.pushRot([-hw - 0.1, 0, 0.1], euler(0, ang + rng.range(-4, 4), 0)); planks.box([-ww * 0.26, 0, 0], [ww * 0.52, wh, 0.05]); planks.pop();
   }
   if (flowerBox) {
-    planks.color = [0.7, 0.6, 0.5]; planks.box([0, -hh - 0.2, 0.3], [ww + 0.1, 0.2, 0.24]);
+    planks.color = TOWN.door; planks.box([0, -hh - 0.2, 0.3], [ww + 0.1, 0.2, 0.24]);
     const petals = [[0.85, 0.25, 0.22], [0.95, 0.75, 0.25], [0.8, 0.45, 0.65], [0.95, 0.93, 0.85]];
     for (let i = 0; i < 5; i++) {
       fol.color = WHITE; fol.blob([rng.range(-hw, hw), -hh - 0.02, 0.3], [0.16, 0.14, 0.14], i + Math.trunc(c[0] * 31), 0.3, 3, 5, 0.4);
@@ -204,10 +222,10 @@ export function buildWindow(w, c, yaw, ww, wh, timber, paint, rng, flowerBox, ex
   if (extra) for (const b of all) b.pop();
 }
 
-function door(w, c, timber, paint, rng, scale) {
-  const planks = w.B('planks'), tb = w.B('timber'), metal = w.B('metal');
+function door(w, c, timber, rng, scale) {
+  const planks = w.B('board'), tb = w.B('timber'), metal = w.B('metal');
   const dw = 1.05 * scale, dh = 2.0 + 0.15 * scale;
-  planks.color = rng.chance(0.4) ? cmul(paint, 0.9) : [0.72, 0.6, 0.48];
+  planks.color = rng.jitter(TOWN.door, 0.05);
   planks.box(add(c, [0, dh * 0.5, 0.05]), [dw, dh, 0.08]);
   tb.color = cmul(timber, 0.85);
   tb.box(add(c, [dw * 0.5 + 0.08, dh * 0.5, 0.07]), [0.16, dh + 0.1, 0.16]); tb.box(add(c, [-dw * 0.5 - 0.08, dh * 0.5, 0.07]), [0.16, dh + 0.1, 0.16]);
@@ -215,6 +233,57 @@ function door(w, c, timber, paint, rng, scale) {
   metal.color = [0.3, 0.3, 0.32];
   metal.box(add(c, [0, dh * 0.75, 0.1]), [dw * 0.9, 0.06, 0.02]); metal.box(add(c, [0, dh * 0.25, 0.1]), [dw * 0.9, 0.06, 0.02]);
   metal.cylinder(add(c, [-dw * 0.32, dh * 0.48, 0.1]), 0.05, 0.06, 6);
+}
+
+/** Fill a round-headed opening, facing +z: the foot at y0, the arch springing at ys with radius r (squashed by k). */
+export function archFill(b, r, y0, ys, z, k = 1, n = 10) {
+  for (let i = 0; i < n; i++) {
+    const t0 = (i / n) * Math.PI, t1 = ((i + 1) / n) * Math.PI, x0 = Math.cos(t0) * r, x1 = Math.cos(t1) * r;
+    b.quad([x0, y0, z], [x0, ys + Math.sin(t0) * r * k, z], [x1, ys + Math.sin(t1) * r * k, z], [x1, y0, z]);
+  }
+}
+/** The ring of cut stones round an arch. */
+export function archRing(st, r, ys, z, wid, depth, k = 1, n = 9) {
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) * Math.PI, R = r + wid * 0.5, x = Math.cos(t) * R, y = Math.sin(t) * (r * k + wid * 0.5);
+    st.pushRot([x, ys + y, z], euler(0, 0, Math.atan2(y / k, x) / DEG - 90)); st.box([0, 0, 0], [(Math.PI * R) / n * 0.96, wid, depth]); st.pop();
+  }
+}
+/** A round-headed plank door in a cut stone frame, with two steps. h is the height to the springing of the arch. */
+export function archDoor(w, c, yaw, wid, h, steps = true) {
+  const pk = w.B('board'), mt = w.B('metal'), st = w.B('stone'), r = wid * 0.5;
+  for (const b of [pk, mt, st]) b.pushAt(c, yaw);
+  pk.color = TOWN.door; archFill(pk, r, 0, h, 0.07);
+  mt.color = [0.3, 0.29, 0.29]; for (const y of [0.25, 0.85]) mt.box([0, h * y, 0.09], [wid * 0.94, 0.08, 0.03]); mt.cylinder([r * 0.6, h * 0.55, 0.09], 0.05, 0.07, 6);
+  st.color = TOWN.quoin; archRing(st, r, h, 0.06, 0.26, 0.24);
+  for (const s of [-1, 1]) for (let i = 0, n = Math.round(h / 0.42); i < n; i++) st.box([s * (r + 0.13 + (i % 2) * 0.04), (i + 0.5) * h / n, 0.06], [0.26 + (i % 2) * 0.08, h / n - 0.03, 0.24]);
+  if (steps) { st.color = TOWN.stone; st.box([0, -0.02, 0.5], [wid + 0.7, 0.3, 0.9]); st.box([0, -0.12, 1.1], [wid + 1.0, 0.26, 0.5]); }
+  for (const b of [pk, mt, st]) b.pop();
+}
+/** A round-headed leaded window in a cut stone frame. c is the middle of its foot. */
+export function archWindow(w, c, yaw, wid, h) {
+  const g = w.B('pane'), st = w.B('stone'), r = wid * 0.5;
+  g.pushAt(c, yaw); st.pushAt(c, yaw);
+  g.color = TOWN.glass; archFill(g, r, 0, h - r, 0.05);
+  st.color = TOWN.quoin; archRing(st, r, h - r, 0.05, 0.16, 0.16, 1, 7);
+  for (const s of [-1, 1]) st.box([s * (r + 0.08), (h - r) * 0.5, 0.05], [0.16, h - r, 0.16]);
+  st.box([0, -0.07, 0.08], [wid + 0.45, 0.14, 0.24]);
+  g.pop(); st.pop();
+}
+function pickets(w, a, b) {
+  const pk = w.B('planks'), n = Math.max(2, Math.round((b[0] - a[0]) / 0.2));
+  pk.color = [0.86, 0.72, 0.54]; for (const y of [0.25, 0.58]) pk.box([(a[0] + b[0]) * 0.5, y, a[2] - 0.04], [b[0] - a[0], 0.06, 0.04]);
+  for (let i = 0; i <= n; i++) { const x = lerp(a[0], b[0], i / n); pk.box([x, 0.38, a[2]], [0.1, 0.76, 0.035], 0.75, 1); }
+}
+/** The hoist over the hayloft and the boarded lower walls. */
+function stableExtras(w, h, rm, length, rise, timber, hw, hd) {
+  const tb = w.B('timber'), pk = w.B('board'), mt = w.B('metal');
+  tb.push(rm); mt.push(rm); tb.color = timber; const gx = length * 0.5;
+  tb.beam([gx - 0.2, rise * 0.78, 0], [gx + 1.25, rise * 0.78, 0], 0.18, 0.18); tb.beam([gx, rise * 0.5, 0], [gx + 0.8, rise * 0.76, 0], 0.11, 0.11);
+  mt.color = [0.3, 0.29, 0.29]; mt.rod([gx + 1.1, rise * 0.76, 0], [gx + 1.1, rise * 0.25, 0], 0.02, 4); mt.pop(); tb.pop();
+  pk.color = TOWN.door;
+  for (const s of [-1, 1]) pk.box([s * (hw + 0.03), 0.95, 0], [0.1, 0.9, h.d - 0.3]);
+  pk.box([0, 0.95, -hd - 0.03], [h.w - 0.3, 0.9, 0.1]);
 }
 
 /** A wall lantern on an iron bracket; its panes light at dusk. */

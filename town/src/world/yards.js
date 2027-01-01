@@ -22,16 +22,6 @@ export function buildYard(w, plan, h) {
     return true;
   };
   const hw = h.w * 0.5, hd = h.d * 0.5, yawBack = h.yawDeg + 180;
-  // a trodden apron before the door: cobbles where the house stands on a paved street, beaten earth elsewhere
-  {
-    const f = h.world(0, 0, hd + 2.5), q = [f[0], f[2]], inTown = Math.hypot(q[0], q[1]) < 82;
-    let paved = plan._inSquare([q[0] * 0.9, q[1] * 0.9]);
-    for (const s of plan._streets) if (distToPolyline(q, s.smooth) < s.width * 0.5 + 3.5) paved = true;
-    const deep = h.kind === 'inn' ? 5 : paved ? 3.2 : 2.2, b = w.B(paved && inTown ? 'cobble' : 'dirtroad'), y = paved && inTown ? 0.03 : 0.022, e = hw + (paved ? 0.5 : -0.3);
-    b.color = paved && inTown ? [0.95, 0.92, 0.87] : [0.98, 0.94, 0.86];
-    const z0 = OPEN[h.kind] ? hd + 0.85 : hd - 0.1;
-    b.quad(h.world(-e, y, z0), h.world(-e + 0.4, y, hd + deep), h.world(e - 0.4, y, hd + deep), h.world(e, y, z0));
-  }
   // by the front door
   for (let i = 0; i < 2; i++) {
     const p = h.world(rng.range(-hw + 0.5, hw - 0.5), 0.04, hd + 0.55);
@@ -164,7 +154,7 @@ export function buildGreenery(w, plan, rng) {
     if (ok) for (const o of plan._circles) if (Math.hypot(o.x - p[0], o.z - p[1]) < o.r + 1.2) { ok = false; break; }
     if (!ok) continue;
     const q = [p[0], 0, p[1]];
-    if (rng.chance(0.72)) { const sz = rng.range(0.9, 1.6); Props.tree(w, q, rng, sz, rng.chance(0.2) ? 1 : rng.chance(0.2) ? 2 : 0); plan.addCircle(p[0], p[1], 0.4, 'tree'); }
+    if (rng.chance(0.72)) { const sz = rng.range(0.9, 1.6); Props.tree(w, q, rng, sz, rng.chance(0.08) ? 1 : rng.chance(0.05) ? 2 : 0); plan.addCircle(p[0], p[1], 0.4, 'tree'); }
     else { const sz = rng.range(0.8, 1.4); Props.bush(w, q, rng, sz); plan.addCircle(p[0], p[1], 0.7 * sz, 'tree'); }
     placed++;
   }
@@ -181,13 +171,13 @@ export function buildGreenery(w, plan, rng) {
     const a = rng.range(0, 6.283), r = rng.range(135, 200), c = [Math.sin(a) * r, Math.cos(a) * r];
     if (Math.abs(c[0] - plan.canalX(c[1])) < 30 || plan._inKeep(c, 30)) continue;
     const straw = !rng.chance(0.5), b = w.B(straw ? 'straw' : 'fields');
-    b.color = straw ? rng.jitter([0.95, 0.92, 0.7], 0.05) : rng.jitter([0.85, 0.8, 0.7], 0.05);
+    b.color = straw ? rng.jitter([0.84, 0.83, 0.74], 0.04) : rng.jitter([0.86, 0.82, 0.74], 0.04);
     b.pushAt([c[0], 0.02, c[1]], rng.range(0, 180)); const fw = rng.range(14, 26), fl = rng.range(24, 44);
     // no field under the town gate and its wall (the dice are still thrown, so the other fields stay where they were)
     const clear = plan._gate && Math.hypot(c[0] - plan._gate[0], c[1] - plan._gate[1]) < 62;
     if (!clear) b.quad([-fw, 0, -fl], [-fw, 0, fl], [fw, 0, fl], [fw, 0, -fl]);
     // furrows, so a field reads as worked land from above
-    const fur = w.B('furrows'); fur.xf = b.xf; fur.color = straw ? [0.8, 0.74, 0.5] : [0.62, 0.56, 0.46];
+    const fur = w.B('furrows'); fur.xf = b.xf; fur.color = straw ? [0.95, 0.9, 0.74] : [0.72, 0.67, 0.58];
     if (!clear) for (let x = -fw + 1; x < fw; x += 2.4) fur.quad([x, 0.004, -fl + 0.5], [x, 0.004, fl - 0.5], [x + 0.5, 0.004, fl - 0.5], [x + 0.5, 0.004, -fl + 0.5]);
     fur.xf = IDENT; b.pop();
   }

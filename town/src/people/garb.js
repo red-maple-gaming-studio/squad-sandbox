@@ -79,7 +79,7 @@ function shape(kind, o, rig, P, to) {
   const neck = to(rig.spine3, rig.neck, 1);
   switch (kind) {
     case 'skirt': return skirt(rig, { top: P(rig.pelvis).y + (o.up ?? 0.1), bottom: o.bottom ?? 0.5, r0: o.r0 ?? 0.19, r1: o.r1 ?? 0.3, ragged: o.ragged || 0, open: o.open });
-    case 'apron': return skirt(rig, { top: P(rig.pelvis).y + 0.07, bottom: o.bottom ?? 0.3, r0: o.r0 ?? 0.19, r1: o.r1 ?? 0.3, only: [2, 6], grow: 0.045 });
+    case 'apron': return skirt(rig, { top: P(rig.pelvis).y + 0.07, bottom: o.bottom ?? 0.3, r0: o.r0 ?? 0.19, r1: o.r1 ?? 0.3, only: [2, 6], grow: 0.09 });
     case 'bib': return wear(rig.spine2, m => {                      // the top of a smith's apron, and its straps
       const a = P(rig.spine2), n = P(rig.neck), c = [0, (n.y - a.y) * 0.5 - 0.06, (n.z - a.z) * 0.5 + 0.02];
       m.color = GREY(1); sweep(m, c, [[0.19, -0.2], [0.2, 0], [0.185, 0.14]], 40, 140, 6, 0.8);
@@ -108,6 +108,7 @@ function shape(kind, o, rig, P, to) {
       for (const s of [-1, 1]) m.blob([s * 0.2, neck[1] - 0.4, neck[2] + 0.04], [0.045, 0.36, 0.05], 5 + s, 0.25, 5, 6);
     });
     case 'belt': return wear(rig.pelvis, m => { m.color = GREY(1); m.lathe([0, 0.075, 0.005], [[0.212, 0], [0.217, 0.03], [0.212, 0.06]], 12, 0.78); m.color = GREY(1.5); m.box([0, 0.105, 0.17], [0.05, 0.05, 0.015]); });
+    case 'cuff': return wear(o.left ? rig.calfL : rig.calfR, m => { m.color = GREY(1); sweep(m, [0, -0.06, -0.005], [[0.078, -0.115], [0.092, 0]], 0, 360, 10, 1.05); });   // the turned-down top of a boot
     case 'rope': return wear(rig.pelvis, m => { m.color = GREY(1); m.lathe([0, 0.085, 0.005], [[0.212, 0], [0.22, 0.02], [0.212, 0.04]], 12, 0.78); m.rod([0.06, 0.1, 0.165], [0.07, -0.25, 0.18], 0.012, 4); m.rod([0.04, 0.1, 0.165], [0.03, -0.18, 0.18], 0.012, 4); });
     case 'pouch': return wear(rig.pelvis, m => { m.color = GREY(1); m.blob([-0.2, -0.03, 0.05], [0.06, 0.08, 0.07], 5, 0.2, 4, 7); m.color = GREY(0.75); m.box([-0.2, 0.03, 0.05], [0.07, 0.03, 0.12]); });
     case 'aventail': return wear(rig.spine3, m => { m.color = GREY(1); sweep(m, [neck[0], neck[1], neck[2]], [[0.215, -0.13], [0.16, -0.03], [0.095, 0.07], [0.1, 0.14]], 0, 360, 12, 0.85); });
@@ -157,11 +158,11 @@ export function wearGarb(crowd, slot, rig, sexKey, g, lin) {
 
 // ---------- who wears what ----------
 const C = {
-  cream: [0.9, 0.86, 0.74], linen: [0.82, 0.78, 0.68], red: [0.56, 0.2, 0.17], green: [0.45, 0.5, 0.3], moss: [0.36, 0.42, 0.26], brown: [0.45, 0.33, 0.22], dark: [0.33, 0.24, 0.17],
-  blue: [0.2, 0.32, 0.55], navy: [0.16, 0.19, 0.3], leather: [0.46, 0.31, 0.2], steel: [0.6, 0.62, 0.66], mail: [0.46, 0.48, 0.52], ochre: [0.7, 0.55, 0.3], slate: [0.4, 0.46, 0.55],
+  cream: [0.9, 0.86, 0.74], linen: [0.82, 0.78, 0.68], red: [0.56, 0.2, 0.17], green: [0.43, 0.52, 0.32], moss: [0.36, 0.42, 0.26], brown: [0.45, 0.33, 0.22], dark: [0.33, 0.24, 0.17],
+  plum: [0.4, 0.28, 0.38], teal: [0.25, 0.4, 0.42], blue: [0.2, 0.32, 0.55], navy: [0.16, 0.19, 0.3], leather: [0.46, 0.31, 0.2], steel: [0.6, 0.62, 0.66], mail: [0.46, 0.48, 0.52], ochre: [0.7, 0.55, 0.3], slate: [0.4, 0.46, 0.55],
   rope: [0.78, 0.68, 0.48], fur: [0.88, 0.8, 0.7], white: [0.84, 0.81, 0.74], gold: [0.8, 0.62, 0.25], wine: [0.5, 0.16, 0.18], rust: [0.6, 0.34, 0.2],
 };
-const TUNICS = [C.green, C.green, C.moss, C.ochre, C.rust, C.slate, C.brown, C.linen], DRESSES = [C.red, C.red, C.wine, C.rust, C.slate, C.moss, C.ochre];
+const TUNICS = [C.green, C.green, C.moss, C.ochre, C.rust, C.slate, C.brown, C.linen, C.plum, C.teal], DRESSES = [C.red, C.wine, C.rust, C.slate, C.moss, C.ochre, C.plum, C.teal, C.green];
 const HOODS = [C.brown, C.brown, C.dark, C.moss, C.rust];
 
 /** Which sheet a newcomer is dressed from. */
@@ -184,7 +185,7 @@ export function applyRole(l, role, rng) {
   const hem = (col, bottom = 0.64) => G('skirt', col, { bottom, r1: 0.255 });
   peasant();
   switch (role) {
-    case 'villager': { const t = rng.pickFrom(TUNICS), h = rng.pickFrom(HOODS); l.dye = { body: t, arms: t, legs: C.brown, feet: C.dark }; hem(t); G('belt', C.leather); G('pouch', C.leather); G('cape', h); l.hat = 'hood'; l.hoodCol = h; break; }
+    case 'villager': { const t = rng.pickFrom(TUNICS), h = rng.pickFrom(HOODS); l.dye = { body: t, arms: t, legs: C.brown, feet: C.leather }; hem(t, 0.6); G('belt', C.leather); G('pouch', C.leather); G('cape', h); G('cuff', C.leather, { left: true }); G('cuff', C.leather); l.hat = 'hood'; l.hoodCol = h; break; }
     case 'tunic': { const t = rng.pickFrom(TUNICS); l.dye = { body: t, arms: t, legs: rng.pick(C.brown, C.dark, C.linen), feet: C.dark }; hem(t); G('belt', C.leather); if (rng.chance(0.5)) G('pouch', C.leather);
       l.hat = rng.pick('none', 'none', 'coif', 'flatcap', 'felt', 'cap'); break; }
     case 'farmer': l.dye = { body: C.cream, arms: C.cream, legs: C.linen, feet: C.brown }; hem(C.cream, 0.6); G('rope', C.rope); G('pouch', C.leather); l.hat = 'straw'; break;
@@ -196,7 +197,7 @@ export function applyRole(l, role, rng) {
     case 'smith': l.dye = { body: C.cream, arms: C.cream, legs: C.brown, feet: C.dark }; G('apron', C.leather, { bottom: 0.42, r1: 0.26 }); G('bib', C.leather); G('belt', C.dark); l.hat = 'none'; break;
     case 'child': l.dye = { body: C.cream, arms: C.cream, legs: C.brown, feet: C.dark }; hem(C.cream, 0.6); G('rope', C.rope); G('pouch', C.leather); l.hat = rng.pick('cap', 'cap', 'none', 'coif'); l.hatColor = C.brown; break;
     case 'goodwife': case 'baker': case 'maid': {
-      const d = role === 'maid' ? rng.pickFrom(DRESSES) : C.red;
+      const d = role === 'maid' || rng.chance(0.6) ? rng.pickFrom(DRESSES) : C.red;
       l.dye = { body: d, arms: d, legs: d, feet: C.leather }; G('skirt', d, { bottom: 0.1, r1: 0.33 });
       if (role !== 'maid' || rng.chance(0.4)) G('apron', C.cream, { bottom: 0.2, r1: 0.33 });
       l.hat = role === 'baker' ? 'coif' : role === 'goodwife' ? 'kerchief' : rng.pick('kerchief', 'coif', 'none', 'kerchief'); l.hatColor = role === 'baker' ? C.white : rng.pick(C.cream, C.white, C.linen);

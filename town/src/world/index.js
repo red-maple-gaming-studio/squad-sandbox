@@ -5,11 +5,11 @@
 //   scene.add(world.group);
 import * as THREE from '../../vendor/three.module.js';
 import { Rng } from '../core/rng.js';
-import { surface, waterSurface } from '../render/materials.js';
+import { surface, waterSurface, groundSurface } from '../render/materials.js';
 import { WorldBatches, IDENT, DEG } from './meshbuilder.js';
 import { getTexture, UV_SCALE } from './textures.js';
 import { TownPlan, WATER_LEVEL } from './plan.js';
-import { buildGround, buildCanal, buildBarge } from './ground.js';
+import { buildGround, buildCanal, buildBarge, groundSplat, SPLAT_HALF } from './ground.js';
 import { buildHouse } from './houses.js';
 import { buildHall } from './halls.js';
 import { buildKeep } from './keep.js';
@@ -20,24 +20,24 @@ import { buildYard, buildSquareFurniture, buildGreenery } from './yards.js';
 /** The seed of the reference town. `buildWorld(1)` (the default) builds exactly that town. */
 const REFERENCE_SEED = 20261231;
 const SWAY = 0.12;            // metres a fully free piece of cloth moves in the wind
-const LAMP = 0xffc061, HEARTH = 0xff9038, GLOW = new THREE.Color(1.7, 1.0, 0.42), FIRE = new THREE.Color(1.5, 0.55, 0.15);
+const LAMP = 0xffa348, HEARTH = 0xff9038, GLOW = new THREE.Color(1.5, 0.68, 0.2), FIRE = new THREE.Color(1.5, 0.55, 0.15);
 
 // Which texture and behaviour each batch of geometry gets. `ground` layers lie almost flat on one another, so each
 // is pushed back a little further in depth than the one above it and none of them cast shadows.
 const LOOK = {
-  grass: { tex: 'grass', ground: 8 }, fields: { tex: 'dirt', ground: 6 }, straw: { tex: 'thatch', ground: 6 }, furrows: { tex: 'dirt', ground: 5 },
-  dirtroad: { tex: 'dirt', ground: 4 }, cobble: { tex: 'cobble', ground: 3 }, paving: { tex: 'stone', ground: 2 }, square: { tex: 'cobble', ground: 1 },
-  sawdust: { tex: 'dirt', ground: 0.01 },
+  grass: { open: true, ground: 8 }, fields: { tex: 'dirt', ground: 6 }, straw: { tex: 'thatch', ground: 6 }, furrows: { tex: 'dirt', ground: 5 },
+  dirtroad: { tex: 'dirt', ground: 4 }, cobble: { tex: 'cobble', ground: 3 },
   stone: { tex: 'stone' }, brick: { tex: 'brick' }, plaster: { tex: 'plaster' }, timber: { tex: 'timber' }, planks: { tex: 'planks' },
   slate: { tex: 'slate' }, rooftile: { tex: 'tile' }, thatch: { tex: 'thatch' }, dirt: { tex: 'dirt' }, cloth: { tex: 'cloth' }, metal: { tex: 'metal' },
   foliage: { tex: 'foliage' }, plain: { tex: 'plain' },
   clothsway: { tex: 'cloth', side: THREE.DoubleSide },
+  pane: { tex: 'leaded', glow: GLOW }, panedark: { tex: 'leaded' }, board: { tex: 'board' },
   glow: { tex: 'plain', glow: GLOW }, fire: { tex: 'plain', glow: FIRE, glowDay: 0.55 },
   water: { water: true },
 };
 const uvScaleOf = name => UV_SCALE[(LOOK[name] || {}).tex] ?? 0.5;
 
-function makeLook() {
+function makeLook(plan) {
   const cache = new Map();
   return (name, swaying) => {
     const key = name + (swaying ? '~' : ''); let l = cache.get(key);
@@ -46,7 +46,7 @@ function makeLook() {
       let material;
       if (d.water) material = waterSurface();
       else {
-        material = surface({ map: getTexture(d.tex), side: d.side, glow: d.glow, glowDay: d.glowDay, sway: swaying ? SWAY : 0 });
+        material = d.open ? groundSurface(groundSplat(plan), SPLAT_HALF, { grass: getTexture('grass'), dirt: getTexture('dirt'), cobble: getTexture('cobble') }) : surface({ map: getTexture(d.tex), side: d.side, glow: d.glow, glowDay: d.glowDay, sway: swaying ? SWAY : 0 });
         if (d.ground) { material.polygonOffset = true; material.polygonOffsetFactor = d.ground * 0.5; material.polygonOffsetUnits = d.ground * 2; }
       }
       material.name = 'town_' + name;
@@ -104,7 +104,7 @@ export function buildWorld(seed = 1, options = {}) {
   buildGreenery(w, plan, rng);
 
   const group = new THREE.Group(); group.name = 'town';
-  const look = makeLook();
+  const look = makeLook(plan);
   w.commit(group, look);
 
   // the barge that drifts down the canal and comes round again

@@ -6,11 +6,11 @@ import { TOWN } from '../render/palette.js';
 import { add, sub, mul, lerp3, cmul, IDENT, mmul, mpoint, trs, euler, DEG } from './meshbuilder.js';
 import { CANAL_HALF, WATER_LEVEL, BRIDGE_Z, BRIDGE_HALF, BRIDGE_REACH } from './plan.js';
 import * as Props from './props.js';
-import { buildHouse, lantern } from './houses.js';
+import { buildHouse, lantern, archFill, archRing, archDoor, archWindow } from './houses.js';
 import { banner } from './keep.js';
 
-const STONE = [0.93, 0.9, 0.86], SLATE = TOWN.keepRoof, OAK = cmul(TOWN.oak, 0.82), PLANK = [0.8, 0.64, 0.47], DARK = [0.42, 0.32, 0.24];
-const IRON = [0.25, 0.24, 0.24], WINDOW = [0.55, 0.5, 0.42], CANVAS = [0.93, 0.88, 0.76];
+const STONE = TOWN.stone, SLATE = TOWN.keepRoof, OAK = cmul(TOWN.oak, 0.82), PLANK = [0.8, 0.64, 0.47], DARK = [0.42, 0.32, 0.24];
+const IRON = [0.25, 0.24, 0.24], CANVAS = [0.93, 0.88, 0.76];
 
 // ---------- finding ground ----------
 /** A free lot of the given size as near `want` as the town allows, or null. It joins the plan so nothing else builds there. */
@@ -62,23 +62,12 @@ function flag(w, top, wid, length, rng) {
   cl.color = TOWN.bannerTrim; cl.quadUV(add(top, [h, -length, 0]), add(top, [-h, -length, 0]), add(top, [0, -length - wid * 0.45, 0]), add(top, [0, -length - wid * 0.45, 0]), [0, 0], [1, 0], [1, 1], [0, 1], 0.5, 0.6);
   cl.sway = [0, 0];
 }
-/** A tall narrow window of warm glass in a stone wall. yaw turns it to face out of the wall. */
-function lancet(w, c, yaw, wid, h) {
-  const g = w.B('glow'), st = w.B('stone');
-  g.pushAt(c, yaw); st.pushAt(c, yaw);
-  g.color = WINDOW; g.box([0, 0, 0.02], [wid, h, 0.06]); g.box([0, h * 0.5 + wid * 0.25, 0.02], [wid, wid * 0.5, 0.06], 0.1, 1);
-  st.color = cmul(STONE, 0.86); st.box([0, -h * 0.5 - 0.07, 0.06], [wid + 0.25, 0.14, 0.2]);
-  g.pop(); st.pop();
+/** Cut corner stones up one edge of a stone building. */
+function quoins(st, x, z, y0, y1) {
+  st.color = TOWN.quoin;
+  for (let i = 0, n = Math.round((y1 - y0) / 0.5); i < n; i++) st.box([x, y0 + (i + 0.5) * (y1 - y0) / n, z], i % 2 ? [0.68, (y1 - y0) / n - 0.04, 0.44] : [0.44, (y1 - y0) / n - 0.04, 0.68]);
 }
-function slit(w, c, yaw) { const p = w.B('plain'); p.pushAt(c, yaw); p.color = [0.1, 0.09, 0.09]; p.box([0, 0, 0.02], [0.14, 0.95, 0.06]); p.pop(); }
-function plankDoor(w, c, yaw, wid, h) {
-  const pk = w.B('planks'), mt = w.B('metal'), st = w.B('stone');
-  pk.pushAt(c, yaw); mt.pushAt(c, yaw); st.pushAt(c, yaw);
-  pk.color = [0.62, 0.45, 0.3]; pk.box([0, h * 0.5, 0.04], [wid, h, 0.1]); pk.box([0, h + wid * 0.2, 0.04], [wid, wid * 0.4, 0.1], 0.25, 1);
-  mt.color = IRON; mt.box([0, h * 0.3, 0.1], [wid * 0.92, 0.07, 0.03]); mt.box([0, h * 0.75, 0.1], [wid * 0.92, 0.07, 0.03]);
-  st.color = cmul(STONE, 0.84); st.box([-wid * 0.5 - 0.14, h * 0.5, 0.05], [0.26, h, 0.22]); st.box([wid * 0.5 + 0.14, h * 0.5, 0.05], [0.26, h, 0.22]); st.box([0, 0.08, 0.35], [wid + 0.7, 0.16, 0.6]);
-  pk.pop(); mt.pop(); st.pop();
-}
+function slit(w, c, yaw) { const p = w.B('plain'); p.pushAt(c, yaw); p.color = [0.1, 0.09, 0.09]; p.box([0, 0, 0.02], [0.14, 0.95, 0.06]); p.pop(); const st = w.B('stone'); st.pushAt(c, yaw); st.color = TOWN.quoin; for (const s of [-1, 1]) st.box([s * 0.14, 0, 0.02], [0.14, 1.05, 0.08]); st.box([0, 0.56, 0.02], [0.42, 0.14, 0.08]); st.pop(); }
 /** wattle: posts and a woven band. rail: posts and two rails. */
 function fence(w, a, b, kind = 'rail') {
   const pk = w.B('planks'), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / (kind === 'wattle' ? 0.9 : 1.8)));
@@ -149,48 +138,64 @@ function handCart(w, p, yaw, rng) {
 // ---------- buildings ----------
 function chapel(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
-  const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), pl = w.B('plain');
-  const hw = 3.1, z0 = -5.2, z1 = 3.4, H = 4.4, rise = 3.9;
-  st.color = STONE; st.baseShade = 0.75; st.box([0, H * 0.5, (z0 + z1) * 0.5], [hw * 2, H, z1 - z0]); st.baseShade = 1;
-  st.color = cmul(STONE, 0.9); st.box([0, 0.25, (z0 + z1) * 0.5], [hw * 2 + 0.3, 0.5, z1 - z0 + 0.3]);
+  const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), pl = w.B('plain'), pn = w.B('pane');
+  const cx = -1.5, hw = 3.1, z0 = -4.4, z1 = 5.6, H = 4.4, rise = 3.9, zc = (z0 + z1) * 0.5;
+  st.color = STONE; st.baseShade = 0.82; st.box([cx, H * 0.5, zc], [hw * 2, H, z1 - z0]); st.baseShade = 1;
+  st.color = cmul(STONE, 0.94); st.box([cx, 0.25, zc], [hw * 2 + 0.3, 0.5, z1 - z0 + 0.3]);
   // nave roof, ridge front to back, and its stone gables
-  sl.color = SLATE; sl.pushAt([0, H, (z0 + z1) * 0.5], 90); sl.gable([0, 0, 0], z1 - z0, hw * 2, rise, 0.35, 0.05); sl.pop();
-  st.color = STONE; st.tri([-hw, H, z1], [hw, H, z1], [0, H + rise, z1]); st.tri([hw, H, z0], [-hw, H, z0], [0, H + rise, z0]);
+  sl.color = SLATE; sl.pushAt([cx, H + 0.05, zc], 90); sl.gable([0, 0, 0], z1 - z0, hw * 2, rise, 0.2, 0.03); sl.box([0, rise + 0.02, 0], [z1 - z0 + 0.4, 0.13, 0.3], 1, 0.5); sl.pop();
+  st.color = STONE; st.tri([cx - hw, H, z1], [cx + hw, H, z1], [cx, H + rise, z1]); st.tri([cx + hw, H, z0], [cx - hw, H, z0], [cx, H + rise, z0]);
+  st.color = TOWN.quoin; for (const e of [z0 - 0.08, z1 + 0.08]) for (const s of [-1, 1]) st.beam([cx + s * (hw + 0.15), H - 0.05, e], [cx, H + rise + 0.16, e], 0.3, 0.26);   // coping up the gables
+  for (const s of [-1, 1]) for (const z of [z0, z1]) quoins(st, cx + s * (hw - 0.1), z + (z > 0 ? -0.1 : 0.1), 0.5, H);
+  // the west front: an arched door, a round window over it, a cross on the gable
+  archDoor(w, [cx, 0.3, z1], 0, 1.5, 1.9);
+  pn.pushAt([cx, H + 0.55, z1], 0); st.pushAt([cx, H + 0.55, z1], 0); pn.color = TOWN.glass; st.color = TOWN.quoin;
+  archFill(pn, 0.72, 0, 0, 0.06); pn.pushRot([0, 0, 0], euler(0, 0, 180)); archFill(pn, 0.72, 0, 0, 0.06); pn.pop();
+  archRing(st, 0.72, 0, 0.06, 0.24, 0.2); st.pushRot([0, 0, 0], euler(0, 0, 180)); archRing(st, 0.72, 0, 0.06, 0.24, 0.2); st.pop();
+  for (let i = 0; i < 3; i++) { st.pushRot([0, 0, 0.1], euler(0, 0, i * 60)); st.box([0, 0, 0], [0.07, 1.44, 0.07]); st.pop(); }
+  pn.pop(); st.pop();
+  st.color = TOWN.quoin; st.box([cx, H + rise + 0.75, z1], [0.14, 1.1, 0.14]); st.box([cx, H + rise + 0.9, z1], [0.6, 0.14, 0.14]);
   // the apse behind the altar
-  st.pushAt([0, 0, z0], 180); sl.pushAt([0, 0, z0], 180);
-  st.baseShade = 0.75; st.lathe([0, 0, 0], [[2.5, 0], [2.45, 3.5]], 8, 1, 180); st.baseShade = 1;
-  sl.lathe([0, 0, 0], [[2.75, 3.4], [0, 5.5]], 8, 1, 180);
+  st.pushAt([cx, 0, z0], 180); sl.pushAt([cx, 0, z0], 180);
+  st.color = STONE; st.baseShade = 0.82; st.lathe([0, 0, 0], [[2.5, 0], [2.45, 3.5]], 10, 1, 180); st.baseShade = 1;
+  sl.lathe([0, 0, 0], [[2.75, 3.4], [0, 5.5]], 10, 1, 180);
   st.pop(); sl.pop();
-  for (const a of [-60, 0, 60]) { const r = a * DEG; lancet(w, [Math.sin(r) * 2.48, 2.1, z0 - Math.cos(r) * 2.48], 180 + a * -1, 0.42, 1.4); }
-  // side walls: lancets between buttresses
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) lancet(w, [s * hw, 2.5, z0 + 1.7 + i * 2.5], s * 90, 0.5, 1.7);
-    st.color = cmul(STONE, 0.92);
-    for (let i = 0; i < 4; i++) { const z = z0 + 0.45 + i * 2.5; st.box([s * (hw + 0.3), 1.5, z], [0.6, 3.0, 0.7]); st.box([s * (hw + 0.18), 3.35, z], [0.36, 0.7, 0.6], 0.3, 1); }
+  for (const a of [-55, 0, 55]) { const r = a * DEG; archWindow(w, [cx + Math.sin(r) * 2.42, 1.3, z0 - Math.cos(r) * 2.42], 180 - a, 0.55, 1.7); }
+  // side walls: round-headed windows between buttresses
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const z = z0 + 1.35 + i * 2.45;
+    if (s > 0 && z > z1 - 4) continue;             // the tower stands there
+    archWindow(w, [cx + s * hw, 1.5, z], s * 90, 0.7, 2.0);
+    st.color = cmul(STONE, 0.96); st.box([cx + s * (hw + 0.25), 1.5, z + 1.22], [0.5, 3.0, 0.6]); st.box([cx + s * (hw + 0.14), 3.3, z + 1.22], [0.3, 0.6, 0.55], 0.3, 1);
   }
-  // the bell tower over the west door
-  const tz = z1 + 1.35, th = 1.5, TH = 10.2;
-  st.color = STONE; st.baseShade = 0.75; st.box([0, TH * 0.5, tz], [th * 2, TH, th * 2]); st.baseShade = 1;
-  st.color = cmul(STONE, 0.88); st.box([0, 0.3, tz], [th * 2 + 0.3, 0.6, th * 2 + 0.3]); st.box([0, 7.0, tz], [th * 2 + 0.2, 0.22, th * 2 + 0.2]); st.box([0, TH, tz], [th * 2 + 0.3, 0.26, th * 2 + 0.3]);
-  pl.color = [0.1, 0.09, 0.09];
-  for (let i = 0; i < 4; i++) { pl.pushAt([0, 8.5, tz], i * 90); pl.box([-0.36, 0, th + 0.01], [0.42, 1.5, 0.05]); pl.box([0.36, 0, th + 0.01], [0.42, 1.5, 0.05]); pl.pop(); }
-  mt.color = [0.5, 0.42, 0.25]; mt.lathe([0, 8.1, tz], [[0.36, 0], [0.3, 0.3], [0.16, 0.55], [0, 0.6]], 8);   // the bell, glimpsed through the louvres
-  sl.color = SLATE; pyramid(sl, [0, TH + 0.12, tz], th + 0.28, 4.6);
-  mt.color = IRON; mt.box([0, TH + 5.15, tz], [0.07, 1.0, 0.07]); mt.box([0, TH + 5.3, tz], [0.5, 0.07, 0.07]);
-  plankDoor(w, [0, 0.5, tz + th], 0, 1.3, 2.3);
-  lancet(w, [0, 5.2, tz + th], 0, 0.5, 1.5);
-  slit(w, [th, 4.2, tz], 90); slit(w, [-th, 4.2, tz], -90);
+  // the bell tower beside the front
+  const tx = cx + hw + 1.45, tz = z1 - 1.7, th = 1.5, BY = 7.0, TH = 9.6;
+  st.color = STONE; st.baseShade = 0.82; st.box([tx, BY * 0.5, tz], [th * 2, BY, th * 2]); st.baseShade = 1;
+  st.color = cmul(STONE, 0.94); st.box([tx, 0.3, tz], [th * 2 + 0.3, 0.6, th * 2 + 0.3]);
+  st.color = TOWN.quoin; st.box([tx, BY, tz], [th * 2 + 0.24, 0.2, th * 2 + 0.24]); st.box([tx, TH, tz], [th * 2 + 0.3, 0.24, th * 2 + 0.3]);
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) { st.color = STONE; st.box([tx + ex * (th - 0.4), (BY + TH) * 0.5, tz + ez * (th - 0.4)], [0.8, TH - BY, 0.8]); quoins(st, tx + ex * (th - 0.1), tz + ez * (th - 0.1), 0.6, BY); }
+  // open bell arches on every side: the wall above each arch, then its ring
+  for (let i = 0; i < 4; i++) {
+    st.pushAt([tx, BY + 1.45, tz], i * 90); st.color = STONE;
+    for (let k = 0; k < 8; k++) { const t0 = (k / 8) * Math.PI, t1 = ((k + 1) / 8) * Math.PI, x0 = Math.cos(t0) * 0.7, x1 = Math.cos(t1) * 0.7; st.quad([x0, Math.sin(t0) * 0.7, th - 0.05], [x0, TH - BY - 1.45, th - 0.05], [x1, TH - BY - 1.45, th - 0.05], [x1, Math.sin(t1) * 0.7, th - 0.05]); }
+    st.color = TOWN.quoin; archRing(st, 0.7, 0, th, 0.2, 0.2, 1, 7); st.pop();
+  }
+  pl.color = [0.2, 0.17, 0.15]; pl.box([tx, TH - 0.14, tz], [2.6, 0.04, 2.6]); pl.rod([tx - 1.1, BY + 1.95, tz], [tx + 1.1, BY + 1.95, tz], 0.07, 5);
+  mt.color = [0.62, 0.47, 0.24]; mt.lathe([tx, BY + 0.85, tz], [[0.52, 0], [0.42, 0.2], [0.33, 0.65], [0.18, 0.95], [0, 1.0]], 10);
+  sl.color = SLATE; sl.pushAt([tx, TH + 0.12, tz], 45); sl.lathe([0, 0, 0], [[(th + 0.38) * 1.4142, 0], [th * 1.05, 0.75], [0, 5.4]], 4); sl.pop();   // the spire, flared at its foot
+  mt.color = IRON; mt.box([tx, TH + 5.9, tz], [0.07, 1.0, 0.07]); mt.box([tx, TH + 6.05, tz], [0.5, 0.07, 0.07]);
+  slit(w, [tx, 4.4, tz + th], 0); slit(w, [tx + th, 3.2, tz], 90); slit(w, [tx + th, 5.4, tz], 90); slit(w, [tx, 4.4, tz - th], 180);
   // a few leaning headstones in the yard
-  st.color = cmul(STONE, 0.8);
-  for (let i = 0; i < 5; i++) { const x = (i % 2 ? 1 : -1) * rng.range(4.1, 4.5), z = rng.range(z0 + 1, z1); st.pushRot([x, 0, z], euler(rng.range(-8, 8), rng.range(-20, 20), rng.range(-7, 7))); st.box([0, 0.4, 0], [0.5, 0.8, 0.14], 0.8, 1); st.pop(); }
-  lantern(w, [1.1, 2.9, tz + th + 0.3]); feat.lamp(mpoint(m, [1.1, 2.6, tz + th + 0.9]), 7.5, false, 'door');
-  feat.poi(mpoint(m, [0, 9, tz]), 'chapel');
+  st.color = cmul(STONE, 0.9);
+  for (let i = 0; i < 5; i++) { const z = rng.range(z0 - 2, z0 + 3); st.pushRot([3.0 + rng.range(-0.7, 1.2), 0, z], euler(rng.range(-8, 8), rng.range(-20, 20), rng.range(-7, 7))); st.box([0, 0.4, 0], [0.5, 0.8, 0.14], 0.8, 1); st.pop(); }
+  lantern(w, [cx + 1.5, 2.9, z1 + 0.3]); feat.lamp(mpoint(m, [cx + 1.5, 2.6, z1 + 0.9]), 7.5, false, 'door');
+  feat.poi(mpoint(m, [tx, 9, tz]), 'chapel');
   lot.eaves = H; lot.ridge = H + rise; w.place(IDENT);
 }
 
 function marketHall(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
-  const st = w.B('stone'), tb = w.B('timber'), rt = w.B('rooftile'), sl = w.B('slate'), pk = w.B('planks'), pl = w.B('plain');
+  const st = w.B('stone'), tb = w.B('timber'), rt = w.B('rooftile'), sl = w.B('slate'), pl = w.B('plain');
   const hx = 6, hz = 3.5, E = 3.8, rise = 3.0;
   st.color = STONE; st.baseShade = 0.8; st.box([0, 0.2, 0], [hx * 2 + 0.8, 0.4, hz * 2 + 0.8]); st.baseShade = 1;
   tb.color = OAK;
@@ -198,8 +203,8 @@ function marketHall(w, lot, feat, rng) {
     const x = -hx + 0.3 + i * (hx * 2 - 0.6) / 4;
     for (const s of [-1, 1]) {
       const z = s * (hz - 0.3);
-      st.color = cmul(STONE, 0.9); st.box([x, 0.65, z], [0.55, 0.5, 0.55], 0.8, 0.8);
-      tb.box([x, (E + 0.9) * 0.5, z], [0.28, E - 0.9, 0.28]);
+      st.color = STONE; st.box([x, 0.6, z], [0.78, 0.4, 0.78]); st.box([x, 1.65, z], [0.58, 1.8, 0.58], 0.92, 0.92); st.color = TOWN.quoin; st.box([x, 2.6, z], [0.72, 0.18, 0.72]);
+      tb.box([x, (E + 2.65) * 0.5, z], [0.28, E - 2.65, 0.28]);
       tb.beam([x - 0.95, E - 0.1, z], [x, E - 1.05, z], 0.14, 0.16); tb.beam([x + 0.95, E - 0.1, z], [x, E - 1.05, z], 0.14, 0.16);
       tb.beam([x, E - 0.1, z - s * 0.95], [x, E - 1.05, z], 0.16, 0.14);
     }
@@ -209,13 +214,20 @@ function marketHall(w, lot, feat, rng) {
   }
   for (const s of [-1, 1]) tb.beam([-hx, E + 0.06, s * (hz - 0.3)], [hx, E + 0.06, s * (hz - 0.3)], 0.26, 0.26);
   rt.color = TOWN.clay; rt.gable([0, E + 0.2, 0], hx * 2, hz * 2, rise, 0.7, 0.1);
-  pk.color = cmul(PLANK, 0.85);
-  for (const e of [-1, 1]) { const a = [e * hx, E + 0.2, -hz], b = [e * hx, E + 0.2, hz], c = [e * hx, E + 0.2 + rise, 0]; if (e > 0) pk.tri(a, c, b); else pk.tri(b, c, a); }
-  // the clock turret astride the ridge
-  const ty = E + rise - 0.5;
-  pk.color = cmul(PLANK, 0.95); pk.box([0, ty + 1.0, 0], [1.3, 2.0, 1.3]);
-  sl.color = SLATE; pyramid(sl, [0, ty + 2.0, 0], 0.95, 1.7);
-  for (const s of [-1, 1]) { pl.color = [0.95, 0.9, 0.78]; pl.box([0, ty + 1.3, s * 0.66], [0.8, 0.8, 0.04]); pl.color = [0.15, 0.12, 0.1]; pl.box([0, ty + 1.42, s * 0.69], [0.05, 0.3, 0.02]); pl.box([0.1, ty + 1.3, s * 0.69], [0.22, 0.05, 0.02]); }
+  rt.box([0, E + 0.2 + rise, 0], [hx * 2 + 1.4, 0.14, 0.32], 1, 0.55);
+  for (const e of [-1, 1]) for (const s of [-1, 1]) { tb.beam([e * hx, E - 0.08, s * hz], [e * hx, E - 0.1 + rise, 0], 0.16, 0.2); tb.beam([e * hx, E + 0.05, 0], [e * hx, E + rise * 0.5, s * hz * 0.5], 0.13, 0.13); }   // open truss gables
+  // the clock turret stands on the ridge at one end: plaster in an oak frame under a slate cap
+  const ty = E + rise - 0.9, ux = hx - 1.3, pw = w.B('plaster');
+  pw.color = TOWN.plasters[0]; pw.box([ux, ty + 1.35, 0], [1.7, 2.7, 1.7]);
+  tb.color = OAK;
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) tb.box([ux + ex * 0.82, ty + 1.35, ez * 0.82], [0.17, 2.7, 0.17]);
+  for (const y of [1.15, 2.65]) { tb.box([ux, ty + y, 0], [1.82, 0.15, 1.82]); }
+  sl.color = SLATE; pyramid(sl, [ux, ty + 2.72, 0], 1.2, 2.0);
+  w.B('metal').color = IRON; w.B('metal').rod([ux, ty + 4.6, 0], [ux, ty + 5.4, 0], 0.03, 4);
+  for (let i = 0; i < 4; i++) {
+    pl.pushAt([ux, ty + 1.9, 0], i * 90); pl.color = [0.95, 0.9, 0.78]; pl.pushRot([0, 0, 0.86], euler(90, 0, 0)); pl.cylinder([0, 0, 0], 0.5, 0.05, 14); pl.pop();
+    pl.color = [0.2, 0.15, 0.12]; pl.box([0, 0.14, 0.93], [0.05, 0.3, 0.02]); pl.box([0.11, 0, 0.93], [0.24, 0.05, 0.02]); pl.pop();
+  }
   // trestle tables and what is sold from them
   for (let i = 0; i < 3; i++) {
     const x = -3.8 + i * 3.8; Props.table(w, [x, 0.4, i === 1 ? -0.9 : 0.8], 0, 2.4, 0.95, 0.82);
@@ -239,8 +251,10 @@ function guardhouse(w, lot, feat, rng, plan) {
     const x = rx - 0.5 + i * 0.33; pk.color = PLANK; pk.rod([x, 0.1, rz + 0.22], [x, 2.35, rz - 0.12], 0.025, 5);
     mt.color = [0.6, 0.6, 0.62]; mt.lathe([x, 2.35, rz - 0.12], [[0.045, 0], [0.05, 0.08], [0, 0.34]], 4);
   }
-  // a round shield on the wall, and the town's colours
-  mt.pushRot([-hw + 1.2, 2.0, hd + 0.1], euler(90, 0, 0)); mt.color = TOWN.burgundy; mt.lathe([0, 0, 0], [[0.5, 0], [0.46, 0.06], [0.12, 0.12], [0, 0.16]], 12); mt.pop();
+  // a shield on the wall, a lantern at the corner, and the town's colours
+  const ps = w.B('plain');   // quartered burgundy and cream, pointed below
+  for (const [a, b] of [[-1, 0], [0, 1]]) { const X = v => -hw + 1.2 + v * 0.42, z = hd + 0.12; ps.color = a ? TOWN.burgundy : TOWN.bannerTrim; ps.quad([X(b), 2.1, z], [X(b), 2.55, z], [X(a), 2.55, z], [X(a), 2.1, z]); ps.color = a ? TOWN.bannerTrim : TOWN.burgundy; ps.quad([X(b), b ? 1.75 : 1.45, z], [X(b), 2.1, z], [X(a), 2.1, z], [X(a), a ? 1.75 : 1.45, z]); }
+  lantern(w, [hw - 0.15, 2.75, hd + 0.35]); feat.lamp(mpoint(m, [hw - 0.15, 2.4, hd + 1]), 7.5, false, 'door');
   flag(w, [0, 5.3, hd + 0.75], 0.9, 1.7, rng);
   pk.color = DARK; pk.beam([0, 5.3, hd + 0.3], [0, 5.3, hd + 0.8], 0.06, 0.06);
   Props.barrel(w, [-hw + 0.6, 0, hd + 0.6], 0.9); Props.crate(w, [-hw + 1.5, 0, hd + 0.7], 0.6, 8);
@@ -261,7 +275,7 @@ function townGate(w, plan, feat, rng) {
   const p0 = road[i0], pa = road[Math.max(0, i0 - 1)], pb = road[Math.min(road.length - 1, i0 + 1)];
   const yaw = Math.atan2(pb[0] - pa[0], pb[1] - pa[1]) / DEG, m = trs([p0[0], 0, p0[1]], euler(0, yaw, 0)); w.place(m);
   plan._gate = [p0[0], p0[1]];
-  const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), pl = w.B('plain'), cl = w.B('clothsway'), pk = w.B('planks');
+  const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), cl = w.B('clothsway'), pk = w.B('planks');
   const g = 4.25, R = 2.7, tx = g + R - 0.1, TH = 9.6, WL = 13, WH = 6.2;
   const block = (x, z, r) => { const q = mpoint(m, [x, 0, z]); plan.addCircle(q[0], q[2], r, 'wall'); };
   for (const s of [-1, 1]) {
@@ -284,25 +298,30 @@ function townGate(w, plan, feat, rng) {
     st.box([ex, EH + 0.15, 0], [4.5, 0.3, 4.5]);
     for (const e of [-1, 1]) { merlonsLine(st, [ex - 2.05, EH + 0.3, e * 2.05], [ex + 2.05, EH + 0.3, e * 2.05], 1.05); merlonsLine(st, [ex + e * 2.05, EH + 0.3, -1.4], [ex + e * 2.05, EH + 0.3, 1.4], 1.05); }
     sl.color = SLATE; pyramid(sl, [ex, EH + 0.32, 0], 1.75, 3.1);
-    slit(w, [ex, 3.0, 2.0], 0); slit(w, [ex, 5.8, 2.0], 0); plankDoor(w, [ex, 0, -2.0], 180, 0.9, 1.9);
+    slit(w, [ex, 3.0, 2.0], 0); slit(w, [ex, 5.8, 2.0], 0); archDoor(w, [ex, 0.25, -2.1], 180, 1.1, 1.6);
     block(ex, 0, 2.7);
   }
-  // the gate itself: arch, chamber over it, wall walk
-  const A = 3.7, top = 5.4, D = 3.2, GT = 8.6, N = 10;
-  st.color = TOWN.keepStone;
-  for (let i = 0; i < N; i++) {
-    const xa = -g + (2 * g * i) / N, xb = -g + (2 * g * (i + 1)) / N, xm = (xa + xb) * 0.5, ya = A + (top - A) * Math.sqrt(Math.max(0, 1 - (xm / g) ** 2));
-    st.box([xm, (ya + top + 0.3) * 0.5, 0], [xb - xa + 0.01, top + 0.3 - ya, D], 1, 1, true);
+  // the gate itself: a round arch of cut stone, the chamber over it, a wall walk
+  const A = 2.7, top = 5.5, D = 3.2, GT = 8.6, N = 18, K = (top - A) / g, arc = t => [Math.cos(t) * g, A + Math.sin(t) * (top - A)];
+  for (const e of [0, 180]) {
+    st.pushAt([0, 0, 0], e); st.color = TOWN.keepStone;
+    for (let i = 0; i < N; i++) { const [xa, ya] = arc((i / N) * Math.PI), [xb, yb] = arc(((i + 1) / N) * Math.PI); st.quad([xa, ya, D * 0.5], [xa, top + 0.31, D * 0.5], [xb, top + 0.31, D * 0.5], [xb, yb, D * 0.5]); }
+    st.color = TOWN.quoin; archRing(st, g - 0.1, A, D * 0.5 + 0.06, 0.55, 0.3, K, 17); st.pop();
   }
+  st.color = cmul(TOWN.keepStone, 0.75);
+  for (let i = 0; i < N; i++) { const [xa, ya] = arc((i / N) * Math.PI), [xb, yb] = arc(((i + 1) / N) * Math.PI); st.quad([xa, ya, -D * 0.5], [xa, ya, D * 0.5], [xb, yb, D * 0.5], [xb, yb, -D * 0.5]); }
+  for (const s of [-1, 1]) { st.color = TOWN.keepStone; st.box([s * (g + 0.25), A * 0.5, 0], [0.6, A, D]); }
+  // the leaves stand open against the inside
+  for (const s of [-1, 1]) { const bd = w.B('board'); bd.color = TOWN.door; bd.box([s * (g - 0.25), 2.1, -D * 0.5 - 1.75], [0.16, 4.1, 3.4]); mt.color = IRON; for (const y of [0.8, 2.1, 3.4]) mt.box([s * (g - 0.35), y, -D * 0.5 - 1.75], [0.05, 0.12, 3.3]); }
+  st.color = TOWN.keepStone;
   st.box([0, (top + 0.3 + GT) * 0.5, 0], [2 * g + 0.6, GT - top - 0.3, D]); st.box([0, GT + 0.12, 0], [2 * g + 0.6, 0.24, D + 0.3]);
   for (const e of [-1, 1]) merlonsLine(st, [-g, GT + 0.24, e * (D * 0.5)], [g, GT + 0.24, e * (D * 0.5)], 1.2);
   slit(w, [-1.8, 7.0, D * 0.5], 0); slit(w, [1.8, 7.0, D * 0.5], 0);
-  lancet(w, [0, 7.0, -D * 0.5], 180, 0.5, 1.0);
+  archWindow(w, [0, 6.5, -D * 0.5], 180, 0.6, 1.2);
   // the portcullis, drawn half up
   mt.color = IRON;
-  for (let x = -g + 0.45; x < g; x += 0.62) { const yb = Math.max(3.55, A + (top - A) * Math.sqrt(Math.max(0, 1 - (x / g) ** 2)) - 1.7); mt.box([x, (yb + top) * 0.5, 0.95], [0.09, top - yb, 0.09]); mt.lathe([x, yb, 0.95], [[0, -0.22], [0.07, 0]], 4); }
-  mt.box([0, 4.55, 0.95], [2 * g - 1.6, 0.09, 0.07]); mt.box([0, 5.05, 0.95], [2 * g - 0.5, 0.09, 0.07]);
-  pl.color = [0.16, 0.14, 0.13]; pl.quad([-g, top + 0.02, -D * 0.5], [-g, top + 0.02, D * 0.5], [g, top + 0.02, D * 0.5], [g, top + 0.02, -D * 0.5]);
+  for (let x = -g + 0.45; x < g; x += 0.62) { const yb = Math.max(3.3, A + (top - A) * Math.sqrt(Math.max(0, 1 - (x / g) ** 2)) - 1.7); mt.box([x, (yb + top) * 0.5, 0.95], [0.09, top - yb, 0.09]); mt.lathe([x, yb, 0.95], [[0, -0.22], [0.07, 0]], 4); }
+  mt.box([0, 4.0, 0.95], [2 * g - 1.4, 0.09, 0.07]); mt.box([0, 4.7, 0.95], [2 * g - 2.9, 0.09, 0.07]);
   lantern(w, [g - 0.5, 3.3, -D * 0.5 - 0.1]); feat.lamp(mpoint(m, [0, 3.2, -D * 0.5 - 1.2]), 9, false, 'street');
   feat.poi(mpoint(m, [0, 6, 0]), 'gate');
   post(plan, m, yaw, [-3.3, -2.9], 180, 'swordsman'); post(plan, m, yaw, [3.3, -2.9], 180, 'crossbowman');
@@ -353,32 +372,38 @@ function sails(sw) {
     pk.color = DARK; pk.box([0, 2.9, 0], [0.13, 5.8, 0.11]);
     pk.color = cmul(PLANK, 0.8); pk.box([1.12, 3.45, 0], [0.06, 4.5, 0.06]); pk.box([0.56, 3.45, 0], [0.05, 4.5, 0.05]);
     for (let y = 1.2; y <= 5.71; y += 0.5) pk.box([0.56, y, 0], [1.16, 0.05, 0.05]);
-    cl.color = cmul(CANVAS, k % 2 ? 0.96 : 1); cl.quad([0.08, 1.25, -0.04], [1.1, 1.25, -0.04], [1.1, 5.65, -0.04], [0.08, 5.65, -0.04]);
+    cl.color = cmul(CANVAS, k % 2 ? 0.96 : 1); cl.quad([0.08, 2.9, -0.04], [1.1, 2.9, -0.04], [1.1, 5.65, -0.04], [0.08, 5.65, -0.04]);   // the cloth is half reefed
     pk.pop(); cl.pop();
   }
 }
 function windmill(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
-  const st = w.B('stone'), pk = w.B('planks'), sl = w.B('slate'), pl = w.B('plain');
-  st.color = STONE; st.baseShade = 0.74; st.lathe([0, 0, 0], [[3.0, 0], [2.75, 2.4], [2.9, 2.5], [2.9, 2.75]], 14, 1, 360, true); st.baseShade = 1;
-  plankDoor(w, [0, 0, 2.9], 0, 0.9, 1.8);
-  // the boarded body on its post
-  const by = 2.75, BH = 5.0, bw = 1.85, bd = 2.2, rise = 2.1;
-  pk.color = DARK; pk.box([0, by + 0.25, 0], [1.0, 0.5, 1.0]);
-  pk.color = PLANK; pk.baseShade = 0.8; pk.box([0, by + 0.5 + BH * 0.5, 0], [bw * 2, BH, bd * 2], 1, 1, true); pk.baseShade = 1;
-  pk.color = cmul(PLANK, 0.8);
-  for (let x = -bw + 0.3; x < bw; x += 0.46) { pk.box([x, by + 0.5 + BH * 0.5, bd + 0.01], [0.04, BH, 0.03]); pk.box([x, by + 0.5 + BH * 0.5, -bd - 0.01], [0.04, BH, 0.03]); }
-  for (let z = -bd + 0.3; z < bd; z += 0.46) { pk.box([bw + 0.01, by + 0.5 + BH * 0.5, z], [0.03, BH, 0.04]); pk.box([-bw - 0.01, by + 0.5 + BH * 0.5, z], [0.03, BH, 0.04]); }
+  const st = w.B('stone'), pk = w.B('planks'), sl = w.B('slate'), pl = w.B('plain'), tb = w.B('timber'), bd = w.B('plaster');
+  st.color = STONE; st.baseShade = 0.82; st.lathe([0, 0, 0], [[3.0, 0], [2.9, 0.8], [0, 0.8]], 16); st.baseShade = 1;
+  // a post mill: the body turns on one great post, held up by crossed sills and slanting quarter bars
+  const by = 3.3, BH = 5.0, bw = 1.85, bz = 2.2, rise = 2.1;
+  tb.color = OAK; tb.rod([0, 0.8, 0], [0, by + 0.5, 0], 0.36, 10);
+  for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785, x = Math.cos(a), z = Math.sin(a); tb.beam([0, 0.98, 0], [x * 2.7, 0.98, z * 2.7], 0.34, 0.34); tb.beam([x * 2.5, 1.1, z * 2.5], [x * 0.3, by, z * 0.3], 0.26, 0.26); }
+  tb.box([0, by + 0.3, 0], [bw * 2 + 0.2, 0.36, bz * 2 + 0.2], 1, 1, true);
+  bd.color = TOWN.plasters[0]; bd.box([0, by + 0.5 + BH * 0.5, 0], [bw * 2, BH, bz * 2], 1, 1, true);
+  // upright boards in an oak frame
+  pk.color = [0.86, 0.72, 0.55];
+  for (let x = -bw + 0.3; x < bw; x += 0.46) for (const e of [-1, 1]) pk.box([x, by + 0.5 + BH * 0.5, e * (bz + 0.01)], [0.035, BH, 0.03]);
+  for (let z = -bz + 0.3; z < bz; z += 0.46) for (const e of [-1, 1]) pk.box([e * (bw + 0.01), by + 0.5 + BH * 0.5, z], [0.03, BH, 0.035]);
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) tb.box([ex * bw, by + 0.5 + BH * 0.5, ez * bz], [0.24, BH, 0.24]);
+  for (const y of [0.55, 0.5 + BH * 0.5, 0.45 + BH]) tb.box([0, by + y, 0], [bw * 2 + 0.14, 0.18, bz * 2 + 0.14]);
   const ey = by + 0.5 + BH;
-  sl.color = SLATE; sl.pushAt([0, ey, 0], 90); sl.gable([0, 0, 0], bd * 2, bw * 2, rise, 0.35, 0.04); sl.pop();
-  pk.color = cmul(PLANK, 0.9); pk.tri([-bw, ey, bd], [bw, ey, bd], [0, ey + rise, bd]); pk.tri([bw, ey, -bd], [-bw, ey, -bd], [0, ey + rise, -bd]);
-  pl.color = [0.12, 0.1, 0.1]; pl.box([0.9, by + 2.2, bd + 0.02], [0.55, 0.7, 0.04]); pl.box([-bw - 0.02, by + 3.4, 0.3], [0.04, 0.7, 0.55]);
+  sl.color = SLATE; sl.pushAt([0, ey, 0], 90); sl.gable([0, 0.08, 0], bz * 2, bw * 2, rise, 0.35, 0.02); sl.box([0, rise + 0.1, 0], [bz * 2 + 0.7, 0.13, 0.28], 1, 0.5); sl.pop();
+  for (const e of [-1, 1]) { tb.lathe([0, ey + rise + 0.1, e * (bz + 0.25)], [[0.1, 0], [0.16, 0.25], [0.06, 0.4], [0.13, 0.55], [0, 0.8]], 6); for (const s of [-1, 1]) tb.beam([s * bw, ey, e * (bz + 0.03)], [0, ey + rise, e * (bz + 0.03)], 0.14, 0.14); }
+  bd.tri([-bw, ey, bz], [bw, ey, bz], [0, ey + rise, bz]); bd.tri([bw, ey, -bz], [-bw, ey, -bz], [0, ey + rise, -bz]);
+  pl.color = [0.2, 0.16, 0.14]; pl.box([0.9, by + 2.0, bz + 0.03], [0.5, 0.6, 0.04]); for (const e of [-1, 1]) pl.box([e * (bw + 0.03), by + 3.9, 0.3], [0.04, 0.6, 0.5]);
+  archDoor(w, [0, by + 0.95, -bz - 0.02], 180, 0.95, 1.5, false);
   // steps up the back, and the tail pole that turns the mill into the wind
-  Props.ladder(w, [0, 0, -5.6], [0, by + 0.9, -bd - 0.1]);
-  pk.color = DARK; pk.beam([0.9, by + 1.2, -bd], [1.6, 0.5, -6.6], 0.16, 0.16); pk.beam([1.6, 0, -6.6], [1.6, 0.9, -6.6], 0.14, 0.14);
-  pk.box([0, by + 0.95, -bd - 0.55], [1.5, 0.08, 1.1]);
+  Props.ladder(w, [0, 0, -6.2], [0, by + 0.95, -bz - 1.05]);
+  pk.color = DARK; pk.beam([0.9, by + 0.6, -bz], [1.6, 0.5, -6.6], 0.16, 0.16); pk.beam([1.6, 0, -6.6], [1.6, 0.9, -6.6], 0.14, 0.14);
+  pk.box([0, by + 0.9, -bz - 0.55], [1.5, 0.08, 1.1]);
   Props.sack(w, [2.2, 0, 2.6], 1, 3); Props.sack(w, [2.7, 0, 2.2], 0.9, 6); Props.barrel(w, [-2.4, 0, 2.5], 0.9);
-  feat.spinner(mpoint(m, [0, by + 0.5 + BH - 0.9, bd + 0.55]), lot.yawDeg, 0.42, sails);
+  feat.spinner(mpoint(m, [0, by + 0.5 + BH - 0.9, bz + 0.55]), lot.yawDeg, 0.42, sails);
   feat.poi(mpoint(m, [0, 7, 0]), 'windmill');
   lot.eaves = ey; lot.ridge = ey + rise; w.place(IDENT);
 }
@@ -428,10 +453,10 @@ export function buildLandmarks(w, plan, feat) {
   if (mk) plan.horseSpots.push({ x: mk[0], z: mk[1], yaw: 180 * DEG, ridden: true });
   w.place(IDENT);
   let lot;
-  if ((lot = site(plan, [-56, -30], 62, 8.6, 15.5))) chapel(w, lot, feat, rng);
+  if ((lot = site(plan, [-56, -30], 62, 10.4, 15.5))) chapel(w, lot, feat, rng);
   if ((lot = site(plan, [32, -62], 270, 13.4, 8.4))) marketHall(w, lot, feat, rng);
   if ((lot = site(plan, [16, 60], 270, 8, 6.5, { storeys: 2, kind: 'guard', seed: 31, stone: true, roof: 'slate' }))) guardhouse(w, lot, feat, rng, plan);
-  if ((lot = site(plan, [38, -12], 0, 9, 7.5, { storeys: 3, kind: 'shop', seed: 53, stone: true, roof: 'slate' }))) { buildHouse(w, lot, feat); w.place(IDENT); }
+  if ((lot = site(plan, [38, -12], 0, 9, 7.5, { storeys: 3, kind: 'shop', seed: 53, stone: true, roof: 'slate', paint: TOWN.burgundy }))) { buildHouse(w, lot, feat); w.place(IDENT); }
   townGate(w, plan, feat, rng);
   watermill(w, plan, feat, rng);
   if ((lot = site(plan, [-92, 52], 140, 9, 13))) {

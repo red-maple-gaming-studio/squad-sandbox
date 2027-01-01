@@ -9,7 +9,7 @@ export function barrel(w, p, s = 1, lying = false, yaw = 0) {
   const pk = w.B('planks'), mt = w.B('metal');
   const r = lying ? euler(0, yaw, 90) : euler(0, yaw, 0), o = lying ? add(p, up(0.36 * s)) : p;
   pk.pushRot(o, r); mt.pushRot(o, r);
-  pk.color = cmul(Wood, 0.92); pk.baseShade = 0.8;
+  pk.color = [0.94, 0.68, 0.44]; pk.baseShade = 0.85;
   pk.lathe([0, 0, 0], scale2([[0.27, 0], [0.35, 0.3], [0.36, 0.5], [0.33, 0.75], [0.27, 0.92]], s), 10, 1, 360, true); pk.baseShade = 1;
   mt.color = Iron;
   for (const y of [0.12, 0.8]) mt.lathe([0, 0, 0], scale2([[0.305 + (y < 0.5 ? 0.01 : 0), y], [0.31, y + 0.05]], s), 10);

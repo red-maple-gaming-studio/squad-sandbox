@@ -17,8 +17,8 @@ export class CameraRig {
     this.onManual = null;
     this.bind();
   }
-  /** Steeper from far away, so roofs never hide the square. */
-  pitch(d) { return lerpU(30, 50, invLerp(14, 260, d)); }
+  /** An oblique view of about 45 degrees, a little steeper from far away, so roofs never hide the square. */
+  pitch(d) { return lerpU(42, 50, invLerp(14, 260, d)); }
   jumpTo(f, d, y) { this.focus = f.clone(); this.dist = d; if (y !== undefined) this.yaw = y; this.tracking = null; }
   forward() { return Q.euler(this.pitch(this.sDist), this.sYaw, 0).rot(V3.forward); }
   /** Directions on the ground as the viewer sees them: `ahead` is up the screen, `right` is right. */

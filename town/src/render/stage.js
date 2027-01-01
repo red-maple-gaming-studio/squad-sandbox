@@ -50,20 +50,33 @@ export class Stage {
     this.ink = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uAspect: { value: 1 },
-        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 } },
+        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 }, uFocal: { value: 5 }, uOcc: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision highp float;
         uniform sampler2D tColor; uniform highp sampler2D tDepth; uniform sampler2D tPaper;
-        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge; varying vec2 vUv;
+        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge, uFocal, uOcc; varying vec2 vUv;
         float eyeDepth(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float luma(vec2 uv) { return dot(min(texture2D(tColor, uv).rgb, vec3(1.0)), vec3(0.3, 0.59, 0.11)); }
+        // ambient occlusion from depth alone: where both neighbours across a point stand nearer than it, it sits in a corner.
+        // Opposite samples cancel on any flat slope, so open ground and roofs stay clean.
+        float occlusion(vec2 uv) {
+          float z = eyeDepth(uv), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
+          for (int i = 0; i < 10; i++) {
+            float fi = float(i), a = (fi + turn) * 2.39996, R = 0.18 + 1.5 * (fi + 0.5) / 10.0;
+            vec2 o = vec2(cos(a), sin(a) * 1.0) * R * uFocal / (2.0 * z); o.x /= uAspect;
+            float n1 = z - eyeDepth(uv + o), n2 = z - eyeDepth(uv - o), c = (n1 + n2) * 0.5;
+            sum += smoothstep(0.03, 0.5, c / R) * (1.0 - smoothstep(1.5, 4.0, max(abs(n1), abs(n2)) / R));
+          }
+          return sum / 10.0;
+        }
         void main() {
           vec2 aspect = vec2(uAspect, 1.0);
           // a slightly unsteady hand: the line wanders by a fraction of a pixel
           vec2 wob = texture2D(tPaper, vUv * aspect * 3.1).gb - 0.5;
           vec2 uv = vUv + wob * uPx * 1.4;
           vec3 col = texture2D(tColor, vUv).rgb;
+          col *= mix(vec3(1.0), vec3(0.34, 0.27, 0.23), clamp(occlusion(vUv) * 1.9, 0.0, 1.0) * uOcc);
           // outline where depth breaks (silhouettes, roof edges, people against the ground)
           float d0 = eyeDepth(uv);
           float d1 = eyeDepth(uv + uPx), d2 = eyeDepth(uv - uPx), d3 = eyeDepth(uv + uPx * vec2(1.0, -1.0)), d4 = eyeDepth(uv - uPx * vec2(1.0, -1.0));
@@ -71,7 +84,7 @@ export class Stage {
           // and a lighter line where tone changes sharply (timber on plaster, stripes on awnings)
           float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
           float ink = clamp(edgeD * ${LIGHT.line.toFixed(3)} + edgeC * ${LIGHT.toneLine.toFixed(3)}, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
-          vec3 inkCol = mix(vec3(${LIGHT.inkDay.map(v => v.toFixed(3)).join(', ')}), vec3(0.07, 0.07, 0.13), uDusk);
+          vec3 inkCol = mix(vec3(${LIGHT.inkDay.map(v => v.toFixed(3)).join(', ')}), vec3(${LIGHT.inkDusk.map(v => v.toFixed(3)).join(', ')}), uDusk);
           // to display colour, then the paint work happens on what the eye sees
           col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
           // watercolour: pigment pools a little in the darks and the paper shows through the lights
@@ -85,7 +98,7 @@ export class Stage {
           col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, ${LIGHT.saturation.toFixed(3)});
           col = mix(col, inkCol, ink);
           // the scroll darkens softly toward its edges
-          col *= 1.0 - smoothstep(0.42, 0.95, length((vUv - 0.5) * vec2(1.0, 1.08))) * 0.3;
+          col *= 1.0 - smoothstep(0.42, 0.95, length((vUv - 0.5) * vec2(1.0, 1.08))) * 0.12;
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -100,7 +113,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr));
     this.target.setSize(W, H);
-    const k = Math.max(1, H / 1000); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uAspect.value = W / H;
+    const k = Math.max(LIGHT.lineWidth, H / 1000 * LIGHT.lineWidth); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uAspect.value = W / H;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
@@ -118,8 +131,8 @@ export class Stage {
     const elev = lerpU(LIGHT.sunHeight[0], LIGHT.sunHeight[1], d), azim = lerpU(236, 262, d), toSun = Q.euler(elev, azim, 0).rot(V3.forward).neg();
     const sunCol = mix(LIGHT.sun[0], LIGHT.sun[1], d), sky = mix(LIGHT.sky[0], LIGHT.sky[1], d), ground = mix(LIGHT.bounce[0], LIGHT.bounce[1], d), fog = mix(LIGHT.haze[0], LIGHT.haze[1], d);
     // the Unity colours are display values; the light is worked out in linear light here
-    this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.9, 2.2, d);
-    this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = lerpU(6.4, 6.6, d);
+    this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.6, 2.0, d);
+    this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = 6.6;
     this.scene.background = fog.clone().convertSRGBToLinear();
     // the shadow map covers what the camera sees: tight when zoomed in, the whole town when far
     const half = Math.min(260, Math.max(28, dist * 0.42)), cam = this.sun.shadow.camera;
@@ -141,7 +154,7 @@ export class Stage {
 
   render() {
     const r = this.renderer, u = this.ink.uniforms;
-    u.uNear.value = this.camera.near; u.uFar.value = this.camera.far;
+    u.uNear.value = this.camera.near; u.uFar.value = this.camera.far; u.uFocal.value = 1 / Math.tan(this.camera.fov * Math.PI / 360); u.uOcc.value = lerpU(LIGHT.occlusion[0], LIGHT.occlusion[1], smooth(this.dusk));
     r.info.reset(); r.setRenderTarget(this.target); r.render(this.scene, this.camera);
     r.setRenderTarget(null); r.render(this.quadScene, this.quadCamera);
   }

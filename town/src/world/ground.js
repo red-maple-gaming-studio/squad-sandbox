@@ -1,4 +1,5 @@
 // The lie of the land: grass, the cobbled square and streets, the canal with its quay, the bridge and the boats.
+import * as THREE from '../../vendor/three.module.js';
 import { TOWN } from '../render/palette.js';
 import { hash01 } from '../core/rng.js';
 import { IDENT } from './meshbuilder.js';
@@ -7,10 +8,10 @@ import * as Props from './props.js';
 
 const dir2 = (p, i) => { const a = p[Math.min(i + 1, p.length - 1)], b = p[Math.max(i - 1, 0)], x = a[0] - b[0], y = a[1] - b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 
-/** Grass, the square, the sawdust ring and the streets. */
+/** The open ground in a grid. Its paint (grass, sand, earth, cobbles) comes from `groundSplat`. */
 export function buildGround(w, plan) {
   // grass in a grid fine enough for broad washes of colour to run through it
-  const grass = w.B('grass'); grass.color = TOWN.grass; grass.washAmp = 0.3; grass.washFreq = 0.028;
+  const grass = w.B('grass'); grass.color = [1, 1, 1]; grass.washAmp = 0.08; grass.washFreq = 0.028;
   const G = 8, edgeOf = z => plan.canalX(z);
   for (let z = -260; z < 260; z += 4) {
     const c0 = edgeOf(z), c1 = edgeOf(z + 4), e = CANAL_HALF + 0.45, wEnd = Math.floor((Math.min(c0, c1) - e - 0.5) / G) * G, eStart = Math.ceil((Math.max(c0, c1) + e + 0.5) / G) * G;
@@ -19,44 +20,52 @@ export function buildGround(w, plan) {
     grass.quad([c0 + e, 0, z], [c1 + e, 0, z + 4], [eStart, 0, z + 4], [eStart, 0, z]);
     for (let x = eStart; x < 304; x += G) grass.quad([x, 0, z], [x, 0, z + 4], [x + G, 0, z + 4], [x + G, 0, z]);
   }
-  // the square, cut fine so that wear and damp can darken it in patches
-  const cob = w.B('square'); cob.color = TOWN.square; cob.washAmp = 0.26; cob.washFreq = 0.09;
-  const sq = plan._square, N = 6, fan = (a, b, i, j) => { const u = i / N, v = j / N; return [(a[0] * u + b[0] * v) * 1.06, 0.05, (a[1] * u + b[1] * v) * 1.06]; };
-  for (let k = 0; k < sq.length; k++) {
-    const a = sq[k], b = sq[(k + 1) % sq.length];
-    for (let i = 0; i < N; i++) for (let j = 0; i + j < N; j++) {
-      cob.tri(fan(a, b, i, j), fan(a, b, i + 1, j), fan(a, b, i, j + 1));
-      if (i + j < N - 1) cob.tri(fan(a, b, i + 1, j), fan(a, b, i + 1, j + 1), fan(a, b, i, j + 1));
-    }
+}
+
+/** The splat covers this far from the origin each way; beyond it everything is grass. */
+export const SPLAT_HALF = 190;
+/**
+ * Where the ground is trodden, cobbled, worn and scuffed, as one small texture the ground material reads
+ * (groundSurface in render/materials.js). Call once every building has its lot.
+ */
+export function groundSplat(plan) {
+  const N = 1024, H = SPLAT_HALF, px = (2 * H) / N, d = new Uint8Array(N * N * 4);
+  const into = new Float32Array(N * N).fill(-9), cob = new Float32Array(N * N), worn = new Float32Array(N * N), scuff = new Float32Array(N * N);
+  const ix = x => Math.max(0, Math.min(N - 1, Math.round((x + H) / px - 0.5)));
+  const each = (x0, x1, z0, z1, f) => { for (let j = ix(z0); j <= ix(z1); j++) for (let i = ix(x0); i <= ix(x1); i++) f(j * N + i, (i + 0.5) * px - H, (j + 0.5) * px - H); };
+  const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+  const band = (a, b, half, cobbled) => each(Math.min(a[0], b[0]) - half - 5, Math.max(a[0], b[0]) + half + 5, Math.min(a[1], b[1]) - half - 5, Math.max(a[1], b[1]) + half + 5, (k, x, z) => {
+    const v = half - seg(x, z, a, b); if (v > into[k]) into[k] = v; if (v > -1) cob[k] = Math.max(cob[k], cobbled * Math.min(1, 0.5 + v * 0.4));
+  });
+  for (const s of plan._streets) for (let i = 0; i + 1 < s.smooth.length; i++) {
+    const a = s.smooth[i], b = s.smooth[i + 1], far = Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    band(a, b, s.width * 0.5 + 0.7, s.name === 'Quayside' ? 1 : Math.max(0, 1 - Math.max(0, far - 62) / 25) * 0.85);
   }
-  // sawdust where the duellists fight: a ragged ring with scuffed patches kicked out round it
-  const saw = w.B('sawdust'); saw.color = TOWN.sand; saw.washAmp = 0.22; saw.washFreq = 0.5;
-  const patch = (cx, cz, r, seed, n) => {
-    for (let i = 0; i < n; i++) {
-      const a0 = (i * Math.PI * 2) / n, a1 = ((i + 1) * Math.PI * 2) / n, r0 = r * (0.78 + hash01(i, seed, 5) * 0.4), r1 = r * (0.78 + hash01((i + 1) % n, seed, 5) * 0.4), m0 = r0 * 0.55, m1 = r1 * 0.55;
-      const p = (a, q) => [cx + Math.sin(a) * q, 0.07, cz + Math.cos(a) * q];
-      saw.tri([cx, 0.07, cz], p(a0, m0), p(a1, m1)); saw.quad(p(a0, m0), p(a0, r0), p(a1, r1), p(a1, m1));
-    }
-  };
-  patch(0, 0, 4.7, 0, 36);
-  for (let i = 0; i < 26; i++) { const a = hash01(i, 1, 9) * 6.283, r = 4.6 + hash01(i, 2, 9) * 1.6; patch(Math.sin(a) * r, Math.cos(a) * r, 0.25 + hash01(i, 3, 9) * 0.5, i + 1, 7); }
-  // streets: cobbled in town, beaten earth further out; never spilling over the canal bank
-  const bank = (p, centre) => {
-    const cx = plan.canalX(p[1]), lim = CANAL_HALF + 0.45;
-    return centre[0] < plan.canalX(centre[1]) ? [Math.min(p[0], cx - lim), p[1]] : [Math.max(p[0], cx + lim), p[1]];
-  };
-  for (const s of plan._streets) {
-    const pts = s.smooth;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const d0 = dir2(pts, i), d1 = dir2(pts, i + 1), n0 = [-d0[1], d0[0]], n1 = [-d1[1], d1[0]];
-      const w0 = s.width * 0.5 + 0.5 + hash01(i, s.pts.length, 3) * 0.6, w1 = s.width * 0.5 + 0.5 + hash01(i + 1, s.pts.length, 3) * 0.6;
-      const town = Math.hypot((pts[i][0] + pts[i + 1][0]) * 0.5, (pts[i][1] + pts[i + 1][1]) * 0.5) < 82 || s.name === 'Castle Street';
-      const b = w.B(town ? 'cobble' : 'dirtroad'); b.color = town ? TOWN.street : TOWN.earth; const y = town ? 0.035 : 0.025;
-      const A = bank([pts[i][0] - n0[0] * w0, pts[i][1] - n0[1] * w0], pts[i]), B = bank([pts[i][0] + n0[0] * w0, pts[i][1] + n0[1] * w0], pts[i]);
-      const C = bank([pts[i + 1][0] + n1[0] * w1, pts[i + 1][1] + n1[1] * w1], pts[i + 1]), D = bank([pts[i + 1][0] - n1[0] * w1, pts[i + 1][1] - n1[1] * w1], pts[i + 1]);
-      b.quad([A[0], y, A[1]], [B[0], y, B[1]], [C[0], y, C[1]], [D[0], y, D[1]]);
-    }
+  // the quay runs to the water
+  const quay = plan._streets.find(s => s.name === 'Quayside').smooth;
+  for (let i = 0; i + 1 < quay.length; i++) { const e = q => [plan.canalX(q[1]) - CANAL_HALF - 2.2, q[1]]; band(e(quay[i]), e(quay[i + 1]), 2.4, 1); }
+  // the square: bare sand in the middle, cobbles left toward its rim
+  const sq = plan._square.map(q => [q[0] * 1.06, q[1] * 1.06]);
+  each(-36, 36, -36, 36, (k, x, z) => {
+    let inside = false, near = 1e9;
+    for (let i = 0, j = sq.length - 1; i < sq.length; j = i++) { const a = sq[i], b = sq[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; near = Math.min(near, seg(x, z, a, b)); }
+    const v = inside ? near : -near; if (v > into[k]) into[k] = v;
+    if (inside) { const r = Math.hypot(x, z); cob[k] = r < 8 ? 0 : Math.min(0.42, (r - 8) / 40); scuff[k] = Math.max(0, Math.min(1, (6.5 - r) / 3)); }
+  });
+  // round every house the grass is worn to earth, most before the door
+  for (const h of plan._houses) {
+    const R = Math.hypot(h.w, h.d) * 0.5 + 5, rt = h.right, f = h.forward;
+    each(h.pos[0] - R, h.pos[0] + R, h.pos[1] - R, h.pos[1] + R, (k, x, z) => {
+      const dx = x - h.pos[0], dz = z - h.pos[1], u = Math.abs(dx * rt[0] + dz * rt[1]) - h.w * 0.5, v0 = dx * f[0] + dz * f[1], v = Math.abs(v0) - h.d * 0.5;
+      const out = Math.hypot(Math.max(0, u), Math.max(0, v)), reach = v0 > 0 && v > u ? 3.6 : 1.5;
+      worn[k] = Math.max(worn[k], 1 - out / reach);
+    });
   }
+  for (let k = 0; k < N * N; k++) {
+    d[k * 4] = 255 * Math.max(0, Math.min(1, into[k] / 8 + 0.5)); d[k * 4 + 1] = 255 * Math.min(1, cob[k]); d[k * 4 + 2] = 255 * Math.max(0, worn[k]); d[k * 4 + 3] = 255 * scuff[k];
+  }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
 }
 
 /** Canal walls and water, the quay, the bridge, moored boats, cargo and the crane. */
@@ -80,18 +89,12 @@ export function buildCanal(w, plan, feat, rng) {
     water.quadUV([c0 - h, WL, z], [c1 - h, WL, z + 4], [c1 + h, WL, z + 4], [c0 + h, WL, z], [0, z], [0, z + 4], [1, z + 4], [1, z]);
   }
 
-  // quay paving on the west bank
-  const q = plan._streets.find(s => s.name === 'Quayside').smooth, pv = w.B('paving'); pv.color = [0.95, 0.93, 0.88];
-  for (let i = 0; i + 1 < q.length; i++) {
-    const e0 = plan.canalX(q[i][1]) - h - 0.4, e1 = plan.canalX(q[i + 1][1]) - h - 0.4;
-    pv.quad([q[i][0] - 3.2, 0.045, q[i][1]], [q[i + 1][0] - 3.2, 0.045, q[i + 1][1]], [e1, 0.045, q[i + 1][1]], [e0, 0.045, q[i][1]]);
-  }
 
   // bridge: a low stone hump with parapets
   const bx = plan.canalX(BRIDGE_Z), seg = 10, R = BRIDGE_REACH, BH = BRIDGE_HALF, cob = w.B('cobble');
   const deckY = u => Math.sin(u * Math.PI) * BRIDGE_RISE + 0.04;
   const archY = u => Math.min(deckY(u) - 0.3, -1.5 + 1.5 * Math.sqrt(Math.sin(Math.min(1, Math.max(0, (u - 0.17) / 0.66)) * Math.PI)));
-  cob.color = [0.95, 0.92, 0.88]; st.color = [0.93, 0.9, 0.86];
+  cob.color = TOWN.street; st.color = [0.93, 0.9, 0.86];
   for (let i = 0; i < seg; i++) {
     const u0 = i / seg, u1 = (i + 1) / seg, x0 = bx - R + 2 * R * u0, x1 = bx - R + 2 * R * u1, y0 = deckY(u0), y1 = deckY(u1), a0 = archY(u0), a1 = archY(u1);
     cob.quad([x0, y0, BRIDGE_Z - BH], [x0, y0, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z - BH]);

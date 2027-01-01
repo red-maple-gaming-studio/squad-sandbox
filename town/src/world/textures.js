@@ -9,7 +9,7 @@ const cache = new Map();
 /** Texture repeats per metre for each kind of surface. */
 export const UV_SCALE = {
   cobble: 0.4, stone: 0.3, brick: 0.45, plaster: 0.3, timber: 0.6, planks: 0.55, slate: 0.33, tile: 0.33, thatch: 0.4,
-  dirt: 0.16, grass: 0.14, cloth: 0.9, metal: 0.8, foliage: 0.5, plain: 0.5,
+  dirt: 0.16, grass: 0.14, cloth: 0.9, metal: 0.8, foliage: 0.5, plain: 0.5, leaded: 1, board: 0.45,
 };
 
 /**
@@ -60,56 +60,53 @@ function build(name) {
         const w = wash(u, v, 31, 0.3);
         const stain = Math.pow(fbm(u, v, 4, 4, 77, 3), 2.2);        // vertical rain streaks
         const crack = Math.abs(fbm(u, v, 7, 4, 91) - 0.5);
-        mix(c, [0.80, 0.74, 0.62], [1.02, 0.98, 0.88], w);
-        mix(c, c, [0.56, 0.50, 0.40], stain * 0.55);
+        mix(c, [0.88, 0.83, 0.74], [1.02, 0.99, 0.92], w);
+        mix(c, c, [0.70, 0.60, 0.46], stain * 0.45);
         scale(c, 0.9 + 0.1 * line(crack, 0.012));
       });
     case 'timber':
       return make(name, SIZE, (u, v, c) => {
         const grain = fbm(u, v, 3, 4, 5, 14), fine = fbm(u, v, 4, 3, 9, 40);
-        mix(c, [0.30, 0.20, 0.13], [0.60, 0.43, 0.28], grain * 0.7 + fine * 0.3);
+        mix(c, [0.32, 0.215, 0.145], [0.50, 0.355, 0.24], grain * 0.7 + fine * 0.3);
         const split = Math.abs(fbm(u, v, 2, 3, 15, 10) - 0.5);
-        scale(c, 0.75 + 0.25 * line(split, 0.02));
+        scale(c, 0.82 + 0.18 * line(split, 0.02));
       });
     case 'planks':
       return make(name, SIZE, (u, v, c) => {
         const n = 6, fv = v * n, row = Math.floor(fv), f = fv - row;
         const uu = frac(u + hash01(row, 3, 1));
         const grain = fbm(uu, v, 3, 4, 21 + row, 12), tone = 0.8 + hash01(row, 7, 2) * 0.4;
-        mix(c, [0.42, 0.30, 0.19], [0.74, 0.58, 0.39], grain); scale(c, tone);
+        mix(c, [0.46, 0.335, 0.225], [0.66, 0.50, 0.345], grain); scale(c, 0.5 + 0.5 * tone);
         const gap = Math.min(f, 1 - f), butt = Math.abs(frac(uu * 2) - 0.5);
         scale(c, 0.45 + 0.55 * line(gap, 0.06)); scale(c, 0.7 + 0.3 * line(0.5 - butt, 0.012));
       });
     case 'slate':
       return make(name, SIZE, (u, v, c) => {
-        const rows = 12, cols = 8, fv = v * rows, row = Math.floor(fv), f = fv - row;   // small blue-grey shingles
+        const rows = 9, cols = 5, fv = v * rows, row = Math.floor(fv), f = fv - row;   // charcoal slates, drawn with a thin line
         const fu = u * cols + (row % 2) * 0.5 + hash01(row, 0, 5) * 0.2, col = Math.floor(fu), g = fu - col;
         const tone = hash01(col % cols, row, 9), w = wash(u, v, 41, 0.2);
-        mix(c, [0.30, 0.34, 0.40], [0.50, 0.54, 0.60], tone * 0.5 + w * 0.5);
-        if (hash01(col % cols, row, 4) > 0.95) mix(c, c, [0.42, 0.46, 0.34], 0.4);      // moss
-        if (hash01(col % cols, row, 6) > 0.97) mix(c, c, [0.50, 0.42, 0.38], 0.4);      // a weathered slate
-        scale(c, 0.5 + 0.5 * line(f, 0.16));                                           // shadow under the course above
-        scale(c, 0.72 + 0.28 * line(Math.min(g, 1 - g), 0.05));
+        mix(c, [0.245, 0.25, 0.258], [0.335, 0.34, 0.348], tone * 0.45 + w * 0.55);
+        scale(c, 0.68 + 0.32 * line(f, 0.13));                                           // shadow under the course above
+        scale(c, 0.8 + 0.2 * line(Math.min(g, 1 - g), 0.035));
         scale(c, 1 + 0.12 * (1 - f));
       });
     case 'tile':   // fired roof tiles: round cover tiles in ribs down the slope (u across, v down), pan tiles between
       return make(name, SIZE, (u, v, c) => {
-        const cols = 4, rows = 4, fu = u * cols, col = Math.floor(fu), g = fu - col, fv = v * rows, row = Math.floor(fv), f = fv - row;
+        const cols = 7, rows = 6, fu = u * cols, col = Math.floor(fu), g = fu - col, fv = v * rows, row = Math.floor(fv), f = fv - row;
         const rib = Math.max(0, 1 - Math.abs(g - 0.5) / 0.24), round = Math.sqrt(Math.max(0, 1 - (1 - rib) * (1 - rib)));
         const tone = hash01(col, row, 9), w = wash(u, v, 43, 0.25);
-        mix(c, [0.40, 0.41, 0.42], [0.60, 0.59, 0.56], tone * 0.45 + w * 0.55);
-        if (hash01(col, row, 4) > 0.86) mix(c, c, [0.46, 0.5, 0.36], 0.4);              // moss
-        if (rib > 0) scale(c, 0.8 + 0.42 * round); else scale(c, 0.74 + 0.1 * Math.abs(g - 0.5));   // lit rib, shaded pan
+        mix(c, [0.45, 0.45, 0.45], [0.58, 0.58, 0.57], tone * 0.5 + w * 0.5);
+        if (rib > 0) scale(c, 0.86 + 0.2 * round); else scale(c, 0.8);   // lit rib, shaded pan
         scale(c, 0.78 + 0.22 * line(f, 0.1));                                          // the lip of each course
       });
     case 'thatch':
       return make(name, SIZE, (u, v, c) => {
         const s = fbm(u, v, 40, 2, 3, 0.08), w = wash(u, v, 55);
-        mix(c, [0.50, 0.40, 0.22], [0.86, 0.74, 0.44], s * 0.6 + w * 0.4);
+        mix(c, [0.58, 0.45, 0.25], [0.80, 0.65, 0.39], s * 0.6 + w * 0.4);
       });
     case 'cobble': return cells(name, 9, 61, [0.50, 0.46, 0.41], [0.74, 0.69, 0.60], [0.34, 0.31, 0.26], 0.6, 0.085);
-    case 'stone': return blocks(name, 5, [0.52, 0.50, 0.46], [0.78, 0.74, 0.66], [0.38, 0.36, 0.33]);
-    case 'brick': return blocks(name, 10, [0.52, 0.28, 0.20], [0.74, 0.46, 0.33], [0.46, 0.42, 0.36]);
+    case 'stone': return blocks(name, 9, [0.53, 0.505, 0.475], [0.68, 0.65, 0.61], [0.40, 0.375, 0.35]);
+    case 'brick': return blocks(name, 12, [0.50, 0.30, 0.235], [0.62, 0.395, 0.31], [0.42, 0.34, 0.29]);
     case 'dirt':
       return make(name, SIZE, (u, v, c) => {
         const w = wash(u, v, 71), p = fbm(u, v, 30, 3, 5);
@@ -120,6 +117,17 @@ function build(name) {
         const w = wash(u, v, 81), blades = fbm(u, v, 50, 2, 5, 0.25), patch = fbm(u, v, 5, 3, 33);
         mix(c, [0.27, 0.33, 0.17], [0.52, 0.55, 0.29], w * 0.6 + blades * 0.4);
         mix(c, c, [0.58, 0.55, 0.30], sstep(0.5, 0.85, patch) * 0.3);
+      });
+    case 'leaded':    // small diamond panes in lead
+      return make(name, 256, (u, v, c) => {
+        const a = (u + v) * 5, b = (u - v) * 5, i = Math.floor(a), j = Math.floor(b), e = Math.min(Math.min(frac(a), 1 - frac(a)), Math.min(frac(b), 1 - frac(b)));
+        const k = 0.82 + hash01(((i % 5) + 5) % 5, ((j % 5) + 5) % 5, 3) * 0.3; c[0] = k; c[1] = k; c[2] = k;
+        scale(c, 0.34 + 0.66 * line(e, 0.1));
+      });
+    case 'board':     // upright boards
+      return make(name, SIZE, (u, v, c) => {
+        const n = 8, fu = u * n, col = Math.floor(fu), f = fu - col, grain = fbm(u, v, 3, 4, 27 + col, 0.1), tone = 0.9 + hash01(col, 5, 2) * 0.2;
+        mix(c, [0.48, 0.35, 0.235], [0.64, 0.485, 0.335], grain); scale(c, tone * (0.6 + 0.4 * line(Math.min(f, 1 - f), 0.06)));
       });
     case 'cloth':
       return make(name, 256, (u, v, c) => {
@@ -136,7 +144,7 @@ function build(name) {
     case 'foliage':
       return make(name, 256, (u, v, c) => {
         const w = wash(u, v, 111), dab = fbm(u, v, 14, 3, 5);
-        mix(c, [0.20, 0.30, 0.13], [0.62, 0.66, 0.26], sstep(0.3, 0.75, dab) * 0.7 + w * 0.3);
+        mix(c, [0.27, 0.31, 0.15], [0.55, 0.55, 0.27], sstep(0.3, 0.75, dab) * 0.7 + w * 0.3);
       });
   }
   throw new Error('Unknown texture ' + name);
@@ -173,7 +181,7 @@ function blocks(name, rows, lo, hi, mortar) {
     const tone = hash01(col, row, 7), w = wash(u, v, 131, 0.4);
     mix(c, lo, hi, tone * 0.55 + w * 0.45);
     const moss = fbm(u, v, 4, 4, 55);
-    mix(c, c, [0.36, 0.42, 0.24], sstep(0.58, 0.78, moss) * 0.6);
+    mix(c, c, [0.36, 0.42, 0.24], sstep(0.62, 0.8, moss) * 0.3);
     const gap = Math.min(Math.min(f, 1 - f), Math.min(g, 1 - g) * (rows / cols) * 0.5);
     const chip = fbm(u, v, 24, 2, 77) * 0.05;
     mix(c, mortar, c, line(gap - chip, 0.055));
