@@ -6,6 +6,7 @@ import { V3 } from '../../town/src/core/umath.js';
 import { trs, euler } from '../../town/src/world/meshbuilder.js';
 import { rigid, RIG_BONES } from '../../town/src/people/crowd.js';
 import { piece } from '../../town/src/people/wardrobe.js';
+import { skirt } from '../../town/src/people/garb.js';
 import { GRIP_R, GRIP_L } from '../../town/src/scenes/puppet.js';
 
 const lin1 = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -110,47 +111,8 @@ function shield(m, kind, o = {}) {
   }
 }
 
-/**
- * A skirt, robe or loincloth that swings with the legs: it hangs from the pelvis and each side follows its own thigh
- * (and below the knee, its calf). The colour comes from the instance tint.
- * o: { top, bottom (heights in metres at the rest pose), r0, r1 (radius at the top and at the hem), ragged, open }
- */
 // everyone is drawn a little taller and slimmer than the base body, with a smaller head: longer, more elegant figures
 const TALL = 1.07, SLIM = 0.93;
-function skirt(rig, o) {
-  const P = rig.restWorldPos, pel = P[rig.pelvis], leftSign = Math.sign(P[rig.thighL].x) || -1, knee = P[rig.calfL].y;
-  const sides = 16, rings = 8, squash = 0.76, n = (rings + 1) * (sides + 1);
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3), sway = new Float32Array(n), idx = new Uint8Array(n * 4), wgt = new Uint8Array(n * 4), index = [];
-  let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const hem = []; for (let s = 0; s < sides; s++) hem.push(o.ragged ? rnd() : 0.5); hem.push(hem[0]);
-  for (let r = 0; r <= rings; r++) {
-    const t = r / rings;
-    for (let s = 0; s <= sides; s++) {
-      const a = (s / sides) * Math.PI * 2, cx = Math.cos(a), sz = Math.sin(a), i = r * (sides + 1) + s;
-      const drop = o.ragged ? (hem[s] - 0.5) * o.ragged * t : 0, y = o.top + (o.bottom - o.top) * t + drop * (o.top - o.bottom);
-      const rad = (o.r0 + (o.r1 - o.r0) * Math.pow(t, 0.8)) * (1 + (o.ragged ? (hem[s] - 0.5) * 0.08 * t : 0));
-      pos[i * 3] = pel.x + cx * rad; pos[i * 3 + 1] = y; pos[i * 3 + 2] = pel.z + 0.01 + sz * rad * squash;
-      nrm[i * 3] = cx; nrm[i * 3 + 1] = 0.25; nrm[i * 3 + 2] = sz; sway[i] = Math.pow(t, 1.6);   // the hem swings, the waist does not
-      const shade = 1 - 0.2 * t + (s % 2 ? 0.05 : -0.03) * t; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = shade;
-      // weights: pelvis at the waist; lower down, each side goes with its leg
-      const below = Math.max(0, Math.min(1, (pel.y - y) / (pel.y - o.bottom + 1e-4))), leg = Math.min(0.94, below * 1.15);
-      const lw = Math.max(0, Math.min(1, 0.5 + cx * leftSign * 1.3)), rw = 1 - lw;
-      const calf = y < knee ? Math.min(0.7, (knee - y) / 0.25) : 0;
-      let w;
-      if (lw > 0.98 || rw > 0.98) { const L = lw > 0.5; w = [[rig.pelvis, 1 - leg], [L ? rig.thighL : rig.thighR, leg * (1 - calf)], [L ? rig.calfL : rig.calfR, leg * calf]]; }
-      else w = [[rig.pelvis, 1 - leg], [rig.thighL, leg * lw], [rig.thighR, leg * rw]];
-      let sum = 0; w.forEach((x, k) => { idx[i * 4 + k] = x[0]; const v = Math.round(x[1] * 255); wgt[i * 4 + k] = v; sum += v; });
-      wgt[i * 4] += 255 - sum;
-      if (r < rings && s < sides && !(o.open && (s === 3 || s === 4) && r > 1)) { index.push(i, i + sides + 2, i + sides + 1, i, i + 1, i + sides + 2); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
-  g.setAttribute('boneIndex', new THREE.BufferAttribute(idx, 4)); g.setAttribute('boneWeight', new THREE.BufferAttribute(wgt, 4, true));
-  g.setIndex(index);
-  return g;
-}
 
 const cache = new Map();
 const cached = (key, make) => { let g = cache.get(key); if (g === undefined) cache.set(key, g = make()); return g; };

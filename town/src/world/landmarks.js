@@ -41,6 +41,9 @@ function spot(plan, want, r, reach = 30) {
 }
 const frame = lot => trs([lot.pos[0], 0, lot.pos[1]], euler(0, lot.yawDeg, 0));
 
+/** A place for a soldier to stand guard: x, z in the landmark's own frame, facing `turn` degrees from its front. */
+function post(plan, m, yawDeg, at, turn, kind) { const q = mpoint(m, [at[0], 0, at[1]]); plan.keep.guardPosts.push({ x: q[0], z: q[2], yaw: (yawDeg + turn) * DEG, kind }); }
+
 // ---------- small parts ----------
 function pyramid(b, c, half, h) { b.pushAt(c, 45); b.lathe([0, 0, 0], [[half * 1.4142, 0], [0, h]], 4); b.pop(); }
 function merlonsRound(st, c, r, n) {
@@ -224,7 +227,7 @@ function marketHall(w, lot, feat, rng) {
   lot.eaves = E; lot.ridge = E + rise; w.place(IDENT);
 }
 
-function guardhouse(w, lot, feat, rng) {
+function guardhouse(w, lot, feat, rng, plan) {
   buildHouse(w, lot, feat);
   const m = frame(lot); w.place(m);
   const pk = w.B('planks'), mt = w.B('metal'), hd = lot.d * 0.5, hw = lot.w * 0.5;
@@ -241,7 +244,13 @@ function guardhouse(w, lot, feat, rng) {
   flag(w, [0, 5.3, hd + 0.75], 0.9, 1.7, rng);
   pk.color = DARK; pk.beam([0, 5.3, hd + 0.3], [0, 5.3, hd + 0.8], 0.06, 0.06);
   Props.barrel(w, [-hw + 0.6, 0, hd + 0.6], 0.9); Props.crate(w, [-hw + 1.5, 0, hd + 0.7], 0.6, 8);
+  // a hitching rail beside the house, and the horse tied to it (the horse itself is scenes/mounted.js)
+  const hx = -hw - 2.0;
+  pk.color = DARK; pk.beam([hx - 1.1, 0, 2.1], [hx - 1.1, 1.1, 2.1], 0.1, 0.1); pk.beam([hx + 1.1, 0, 2.1], [hx + 1.1, 1.1, 2.1], 0.1, 0.1); pk.beam([hx - 1.3, 1.05, 2.1], [hx + 1.3, 1.05, 2.1], 0.09, 0.09);
+  Props.trough(w, [hx + 1.9, 0, 1.2], 90); Props.haystack(w, [hx - 1.6, 0, 1.0], 0.55, 4);
+  const hq = mpoint(m, [hx, 0, 0.2]); plan.addCircle(hq[0], hq[2], 1.2, 'horse'); plan.horseSpots.push({ x: hq[0], z: hq[2], yaw: lot.yawDeg * DEG, ridden: false });
   feat.poi(mpoint(m, [0, 1.5, hd + 1]), 'guardhouse');
+  post(plan, m, lot.yawDeg, [2.0, hd + 1.7], 0, 'townguard'); post(plan, m, lot.yawDeg, [-2.2, hd + 1.9], 0, 'knight'); post(plan, m, lot.yawDeg, [hw + 1.6, 0.5], 60, 'archer');
   w.place(IDENT);
 }
 
@@ -296,6 +305,7 @@ function townGate(w, plan, feat, rng) {
   pl.color = [0.16, 0.14, 0.13]; pl.quad([-g, top + 0.02, -D * 0.5], [-g, top + 0.02, D * 0.5], [g, top + 0.02, D * 0.5], [g, top + 0.02, -D * 0.5]);
   lantern(w, [g - 0.5, 3.3, -D * 0.5 - 0.1]); feat.lamp(mpoint(m, [0, 3.2, -D * 0.5 - 1.2]), 9, false, 'street');
   feat.poi(mpoint(m, [0, 6, 0]), 'gate');
+  post(plan, m, yaw, [-3.3, -2.9], 180, 'swordsman'); post(plan, m, yaw, [3.3, -2.9], 180, 'crossbowman');
   w.place(IDENT);
 }
 
@@ -412,11 +422,15 @@ function bridgeLamps(w, plan, feat) {
 // ---------- the lot of them ----------
 export function buildLandmarks(w, plan, feat) {
   const rng = new Rng(4177);
+  /** Where horses stand: {x, z, yaw (radians), ridden}. The mounted knight waits before the keep gate. */
+  plan.horseSpots = [];
+  const gate = plan.keep.gate, mk = spot(plan, [gate.x + 9.5, gate.z - 8], 1.3, 12);
+  if (mk) plan.horseSpots.push({ x: mk[0], z: mk[1], yaw: 180 * DEG, ridden: true });
   w.place(IDENT);
   let lot;
   if ((lot = site(plan, [-56, -30], 62, 8.6, 15.5))) chapel(w, lot, feat, rng);
   if ((lot = site(plan, [32, -62], 270, 13.4, 8.4))) marketHall(w, lot, feat, rng);
-  if ((lot = site(plan, [16, 60], 270, 8, 6.5, { storeys: 2, kind: 'guard', seed: 31, stone: true, roof: 'slate' }))) guardhouse(w, lot, feat, rng);
+  if ((lot = site(plan, [16, 60], 270, 8, 6.5, { storeys: 2, kind: 'guard', seed: 31, stone: true, roof: 'slate' }))) guardhouse(w, lot, feat, rng, plan);
   if ((lot = site(plan, [38, -12], 0, 9, 7.5, { storeys: 3, kind: 'shop', seed: 53, stone: true, roof: 'slate' }))) { buildHouse(w, lot, feat); w.place(IDENT); }
   townGate(w, plan, feat, rng);
   watermill(w, plan, feat, rng);

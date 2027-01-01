@@ -5,7 +5,7 @@ import { Rng } from '../core/rng.js';
 import { Actor } from './actor.js';
 import { Pose } from './rig.js';
 import { Person } from './person.js';
-import { randomLook, dress, followHang } from './wardrobe.js';
+import { randomLook, dress, followHang, applyRole } from './wardrobe.js';
 
 export const SETS = {
   yield: ['stand_a', 'talk_b', 'drink_soda', 'hold_baby', 'pass_drink_a'],
@@ -22,7 +22,7 @@ export const SETS = {
 };
 
 const WORK = {
-  smith: { clips: ['hammer_a', 'hammer_b', 'wipe'], tool: 'hammer', male: true, tweak: l => { l.torso = 1.14; l.limbs = 1.14; l.belly = 1.1; l.hat = 'none'; l.arms = 'Peasant'; l.body = 'Peasant'; } },
+  smith: { clips: ['hammer_a', 'hammer_b', 'wipe'], tool: 'hammer', male: true, tweak: (l, rng) => { applyRole(l, 'smith', rng); l.torso = 1.14; l.limbs = 1.14; l.belly = 1.1; } },
   carpenter: { clips: ['hammer_a', 'hammer_b', 'wipe', 'reach'], tool: 'hammer', male: true },
   potter: { clips: ['chop_onions', 'wipe', 'sit_eat', 'reach'], tool: 'none', male: false },
   dyer: { clips: ['reach', 'wipe', 'pickup', 'sweep_b'], tool: 'none', male: false },
@@ -81,11 +81,14 @@ export class CrowdSim {
     for (const w of plan.workshops) this.worker(w.kind, w.work.x, w.work.z, w.work.yaw * RAD, w.work.y);
     for (const w of plan.workSpots) this.worker(w.kind, w.x, w.z, w.yaw * RAD, 0);
     // guards at the keep gate
-    for (const g of plan.keep.guardPosts) {
-      const p = this.create(true, 'adult', l => { l.body = l.arms = l.legs = l.feet = 'Ranger'; l.hat = 'kettle'; l.carry = 'staff'; l.pauldron = l.belts = l.bracer = true; l.hsvBody = [0.52, 0.7, 0.9]; l.torso = 1.08; });
-      p.role = 'guard'; p.name = 'gate guard';
+    // guards at the keep gate, and wherever else the landmarks post one: each kind of soldier from its own sheet
+    const ARMS = { townguard: 'spear', pikeman: 'pike', swordsman: 'sword', crossbowman: 'crossbow', archer: 'bow', knight: 'sword' };
+    plan.keep.guardPosts.forEach((g, i) => {
+      const kind = g.kind || (i % 2 ? 'pikeman' : 'townguard');
+      const p = this.create(true, 'adult', l => { applyRole(l, kind, rng); l.carry = ARMS[kind]; l.stoop = 0; l.scale = Math.max(l.scale, 1); });
+      p.role = 'guard'; p.name = kind === 'townguard' ? 'town guard' : kind;
       p.place(g.x, g.z, g.yaw * RAD); p.stand(SETS.guard, 9999, null, true, p.homeYaw);
-    }
+    });
     // regulars at the inn's other tables
     const regulars = [[[true, 'adult'], [false, 'adult'], [true, 'elder']], [[true, 'adult'], [true, 'youth']]];
     plan.inn.tables.forEach((t, k) => t.seats.forEach((seat, i) => { const r = (regulars[k] || regulars[0])[i] || [true, 'adult']; this.sit(seat.x, seat.z, seat.yaw * RAD, r[0], r[1]); }));
@@ -104,6 +107,9 @@ export class CrowdSim {
       const p = this.create(male, age, l => {
         const r = rng.value;
         l.carry = age === 'elder' && r < 0.6 ? 'staff' : age === 'child' ? 'none' : r < 0.25 ? 'basket' : r < 0.33 ? 'bucket' : r < 0.42 ? 'bundle' : r < 0.48 ? 'jug' : 'none';
+        // what the sheets put in their hands
+        const by = { farmer: ['pitchfork', 0.45], child: ['toyhorse', 0.4], baker: ['basket', 0.8], goodwife: ['basket', 0.5], priest: ['staff', 0.7], merchant: ['book', 0.7], lady: ['book', 0.6], archer: ['bow', 0.8], lord: ['none', 1] }[l.role];
+        if (by && rng.chance(by[1])) l.carry = by[0];
       });
       p.role = 'wanderer'; p.name = age === 'child' ? 'child' : age === 'elder' ? 'elder' : age === 'youth' ? 'youth' : male ? 'townsman' : 'townswoman';
       this.wanderers.push(p);
@@ -115,7 +121,7 @@ export class CrowdSim {
 
   worker(kind, x, z, yaw, lift) {
     const w = WORK[kind]; if (!w) return null;
-    const p = this.create(w.male, 'adult', l => { l.carry = w.tool; if (w.tweak) w.tweak(l); });
+    const p = this.create(w.male, 'adult', l => { l.carry = w.tool; if (w.tweak) w.tweak(l, this.rng); });
     p.role = 'worker'; p.name = w.name || kind; p.lift = lift;
     p.place(x, z, yaw); p.stand(w.clips, 9999, null, true, yaw);
     return p;

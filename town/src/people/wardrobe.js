@@ -2,8 +2,11 @@
 // renderer. The free character pack has two outfits and one face per sex, so the variety comes from here.
 // Port of Wardrobe.cs.
 import { V3, Q, lerp } from '../core/umath.js';
-import { MeshBuilder, WorldBatches, trs, euler } from '../world/meshbuilder.js';
+import { trs, euler } from '../world/meshbuilder.js';
 import { rigid, RIG_BONES } from './crowd.js';
+import { piece, wearGarb, pickRole, applyRole } from './garb.js';
+
+export { piece, applyRole };
 
 export const AGES = ['child', 'youth', 'adult', 'elder'];
 
@@ -21,6 +24,7 @@ export function randomLook(rng, male, age) {
     hsvBody: [0, 1, 1], hsvLegs: [0, 1, 1], hsvArms: [0, 1, 1], skin: [1, 1, 1], hair: [1, 1, 1], hairTex: 0, bald: false,
     bracer: false, pauldron: false, belts: false, knee: false, hat: 'none', hatColor: [1, 1, 1], carry: 'none',
     scale: 1, torso: 1, belly: 1, limbs: 1, head: 1, stoop: 0,
+    role: 'plain', garb: [], dye: null, hoodCol: null,   // the sheet this person is dressed from (garb.js)
   };
   const P = () => (rng.chance(0.8) ? 'Peasant' : 'Ranger');
   l.body = P(); l.legs = P(); l.feet = rng.chance(0.6) ? l.legs : P(); l.arms = l.body === 'Ranger' ? 'Ranger' : P();
@@ -35,22 +39,15 @@ export function randomLook(rng, male, age) {
   if (age === 'child') { l.scale = rng.range(0.6, 0.72); l.head = 1.2; l.limbs = 1.05; l.torso = 1.02; l.belly = 1.05; l.body = l.arms = l.legs = l.feet = 'Peasant'; l.bracer = l.belts = l.knee = false; }
   else if (age === 'youth') { l.scale *= 0.92; l.head = 1.06; l.limbs *= 0.95; l.torso *= 0.94; }
   else if (age === 'elder') { l.scale *= 0.95; l.stoop = rng.range(10, 20); l.hair = [1.5, 1.5, 1.5]; l.hsvBody[1] *= 0.7; l.bald = male && rng.chance(0.35); }
-  const hats = male ? ['none', 'none', 'straw', 'coif', 'flatcap', 'felt', 'hood', 'conical'] : ['none', 'none', 'kerchief', 'kerchief', 'straw', 'coif', 'hood'];
+  const hats = male ? ['none', 'none', 'straw', 'coif', 'flatcap', 'felt', 'hood', 'cap'] : ['none', 'none', 'kerchief', 'kerchief', 'straw', 'coif', 'hood'];
   l.hat = age === 'child' ? rng.pick('none', 'none', 'coif', 'straw') : rng.pickFrom(hats);
   l.hatColor = l.hat === 'kerchief' || l.hat === 'coif' ? rng.pickFrom(LINENS) : rng.pickFrom(FELTS);
+  applyRole(l, pickRole(rng, male, age), rng);      // dressed from one of the Maple Ink sheets
+  if (l.role === 'tunic') l.hatColor = l.hat === 'coif' ? rng.pickFrom(LINENS) : rng.pickFrom(FELTS);
   return l;
 }
 
 const TEX = { Peasant: ['peasant', 'peasant_2', 'peasant_3'], Ranger: ['ranger', 'ranger_2', 'ranger_3'] };
-
-/** Builds a painted, untextured piece with the town's mesh builder. `fn(b)` draws into one builder. */
-export function piece(fn, at = null) {
-  const w = new WorldBatches(), b = new MeshBuilder(w, 'piece', 0.5);
-  b.baseShade = 1;
-  if (at) w.place(at);
-  fn(b);
-  return b.toGeometry();
-}
 
 const cache = new Map();
 const cached = (key, make) => { let g = cache.get(key); if (g === undefined) cache.set(key, g = make()); return g; };
@@ -72,7 +69,18 @@ function hatGeometry(rig, sex, hat) {
         case 'kerchief': cl.lathe([0, 0, -0.014], [[0.116, -0.03], [0.12, 0.04], [0.1, 0.095], [0.06, 0.122], [0, 0.13]], 10, 1.16);
           cl.tri([-0.1, 0, -0.12], [0, -0.2, -0.13], [0.1, 0, -0.12]); cl.tri([0.1, 0, -0.12], [0, -0.2, -0.13], [-0.1, 0, -0.12]); break;
         case 'felt': cl.lathe([0, 0, 0], [[0.2, 0.05], [0.115, 0.045], [0.105, 0.14], [0.05, 0.17], [0, 0.172]], 12, 1.1); cl.lathe([0, 0, 0], [[0.115, 0.043], [0.2, 0.048]], 12, 1.1); break;
-        case 'kettle': cl.color = [0.72, 0.72, 0.75]; cl.lathe([0, 0, 0], [[0.21, 0.01], [0.125, 0.05], [0.11, 0.11], [0.06, 0.145], [0, 0.155]], 12, 1.1); cl.lathe([0, 0, 0], [[0.125, 0.048], [0.21, 0.008]], 12, 1.1); break;
+        case 'cap': cl.lathe([0, 0, -0.01], [[0.118, 0.0], [0.13, 0.05], [0.118, 0.105], [0.06, 0.14], [0, 0.148]], 10, 1.14); cl.lathe([0, 0, -0.01], [[0.122, -0.012], [0.126, 0.02]], 10, 1.14); break;
+        case 'tonsure': cl.color = [0.62, 0.6, 0.58]; cl.lathe([0, 0, -0.012], [[0.113, -0.035], [0.12, 0.01], [0.112, 0.055], [0.098, 0.07]], 12, 1.14); break;
+        case 'sallet': cl.color = [0.42, 0.43, 0.46]; cl.lathe([0, 0, -0.005], [[0.15, -0.035], [0.14, 0.03], [0.122, 0.1], [0.06, 0.15], [0, 0.16]], 12, 1.16);
+          cl.color = [0.34, 0.35, 0.38]; cl.box([0, -0.02, -0.19], [0.16, 0.02, 0.12], 1, 0.4); cl.box([0, 0.075, 0.0], [0.012, 0.19, 0.33], 0.5, 0.7); break;
+        case 'great': cl.color = [0.33, 0.34, 0.37]; cl.lathe([0, 0, 0], [[0.142, -0.15], [0.148, 0.09], [0.11, 0.15], [0, 0.165]], 12, 1.08);
+          cl.color = [0.03, 0.03, 0.03]; cl.box([0, 0.02, 0.152], [0.2, 0.02, 0.02]); cl.color = [0.46, 0.47, 0.5]; cl.box([0, -0.03, 0.155], [0.02, 0.2, 0.02]); cl.box([0, 0.02, 0.158], [0.22, 0.012, 0.012]); break;
+        case 'veil': cl.color = [0.8, 0.78, 0.72]; cl.lathe([0, 0, -0.014], [[0.116, -0.03], [0.122, 0.04], [0.102, 0.097], [0.06, 0.124], [0, 0.132]], 10, 1.16);
+          for (let i = 0; i < 6; i++) { const a0 = (200 + i * 23.3) * Math.PI / 180, a1 = (200 + (i + 1) * 23.3) * Math.PI / 180, q = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r * 1.1 - 0.014];
+            const A = q(a0, 0.122, 0.04), B = q(a1, 0.122, 0.04), C = q(a1, 0.15, -0.2), D = q(a0, 0.15, -0.2), E = q(a1, 0.165, -0.43), F = q(a0, 0.165, -0.43);
+            cl.quad(D, A, B, C); cl.quad(C, B, A, D); cl.quad(F, D, C, E); cl.quad(E, C, D, F); }
+          cl.color = [0.8, 0.62, 0.25]; cl.lathe([0, 0, -0.012], [[0.124, 0.05], [0.126, 0.062], [0.122, 0.074]], 12, 1.15); break;
+        case 'kettle': cl.color = [0.4, 0.41, 0.44]; cl.lathe([0, 0, 0], [[0.21, 0.01], [0.125, 0.05], [0.11, 0.11], [0.06, 0.145], [0, 0.155]], 12, 1.1); cl.lathe([0, 0, 0], [[0.125, 0.048], [0.21, 0.008]], 12, 1.1); break;
       }
       cl.pop();
     }, trs([h.x, h.y, h.z]));
@@ -97,6 +105,18 @@ function carryShape(carry) {
       case 'hammer': b.color = wood; b.rod([0, 0, -0.1], [0, 0, 0.3], 0.016, 5); b.color = iron; b.box([0, 0, 0.3], [0.06, 0.15, 0.07]); break;
       case 'axe': b.color = wood; b.rod([0, 0, -0.25], [0, 0, 0.5], 0.017, 5); b.color = iron; b.box([0, -0.08, 0.47], [0.025, 0.2, 0.11], 1, 0.4); break;
       case 'spade': b.color = wood; b.rod([0, 0, -0.9], [0, 0, 0.35], 0.018, 5); b.color = iron; b.box([0, 0, -1.02], [0.2, 0.015, 0.26]); break;
+      case 'spear': case 'pike': { const L = carry === 'pike' ? 1.6 : 1.05; b.color = wood; b.rod([0, 0, -0.95], [0, 0, L], 0.016, 5); b.color = [0.5, 0.51, 0.55]; b.push(trs([0, 0, L], euler(90, 0, 0))); b.lathe([0, 0, 0], [[0.02, 0], [0.032, 0.06], [0, 0.3]], 4); b.pop(); break; }
+      case 'pitchfork': b.color = wood; b.rod([0, 0, -0.95], [0, 0, 0.55], 0.016, 5); b.color = iron; b.box([0, 0, 0.56], [0.19, 0.016, 0.02]); for (const x of [-0.09, 0, 0.09]) b.rod([x, 0, 0.56], [x, 0.015, 0.86], 0.008, 4, 0.003); break;
+      case 'sword': b.color = [0.5, 0.51, 0.55]; b.box([0, 0, 0.5], [0.012, 0.05, 0.78], 0.5, 1); b.box([0, 0, 0.91], [0.008, 0.03, 0.06], 0.2, 1);
+        b.color = [0.72, 0.58, 0.3]; b.box([0, 0, 0.1], [0.02, 0.18, 0.025]); b.blob([0, 0, -0.1], [0.024, 0.024, 0.024], 2, 0, 3, 6); b.color = wood; b.rod([0, 0, -0.09], [0, 0, 0.1], 0.014, 5); break;
+      case 'crossbow': b.color = wood; b.box([0, 0.03, 0.18], [0.045, 0.05, 0.62]); b.color = iron;
+        for (const s of [-1, 1]) { b.beam([0, 0.035, 0.45], [s * 0.2, 0.035, 0.4], 0.02, 0.03); b.beam([s * 0.2, 0.035, 0.4], [s * 0.32, 0.035, 0.28], 0.016, 0.026); }
+        b.color = [0.8, 0.76, 0.66]; b.rod([-0.32, 0.04, 0.28], [0.32, 0.04, 0.28], 0.004, 3); break;
+      case 'bow': b.color = wood; for (let i = 0; i < 8; i++) { const t0 = (i / 8 - 0.5) * 2.2, t1 = ((i + 1) / 8 - 0.5) * 2.2, q = t => [0, Math.sin(t) * 0.72, Math.cos(t) * 0.26 - 0.12]; b.rod(q(t0), q(t1), 0.012, 4); }
+        b.color = [0.85, 0.82, 0.74]; b.rod([0, -0.64, 0], [0, 0.64, 0], 0.003, 3); break;
+      case 'book': b.color = [0.5, 0.17, 0.16]; b.box([0, -0.1, 0.02], [0.05, 0.24, 0.18]); b.color = [0.9, 0.86, 0.74]; b.box([0, -0.1, 0.025], [0.038, 0.225, 0.18]); break;
+      case 'toyhorse': b.color = [0.62, 0.45, 0.3]; b.box([0, -0.12, 0.02], [0.05, 0.07, 0.17]); for (const z of [-0.05, 0.09]) b.box([0, -0.2, z], [0.04, 0.1, 0.025]);
+        b.box([0, -0.05, 0.11], [0.04, 0.12, 0.04]); b.box([0, -0.005, 0.15], [0.038, 0.045, 0.09]); b.color = [0.35, 0.26, 0.2]; b.box([0, -0.1, -0.075], [0.02, 0.09, 0.02]); break;
       case 'broom': b.color = wood; b.rod([0, 0, -1.0], [0, 0, 0.4], 0.015, 5);
         b.color = [0.9, 0.8, 0.55]; b.push(trs([0, 0, -1.0], euler(-90, 0, 0))); b.lathe([0, 0, 0], [[0.03, 0], [0.11, 0.3]], 7, 0.5); b.pop(); break;
     }
@@ -114,17 +134,24 @@ export function dress(assets, crowd, actor, l, rng) {
   const p = l.male ? 'M_' : 'F_', s = actor.slot, rig = actor.rig, parts = assets.parts, tex = assets.tex;
   actor.scale = l.scale; actor.stoop = l.stoop;
   const texOf = outfit => TEX[outfit][outfit === 'Peasant' ? l.texPeasant : l.texRanger];
-  const cloth = (id, outfit, hsv) => { const name = texOf(outfit), lift = name.endsWith('_2') ? 1.9 : 1.3; crowd.addPart(s, parts[`${p}${outfit}_${id}`], tex[name], hsv, [lift, lift, lift]); };
-  cloth('Body', l.body, l.hsvBody);
-  cloth('Legs', l.legs, l.hsvLegs);
-  cloth(l.feet === 'Ranger' ? 'Feet_Boots' : 'Feet', l.feet, [l.hsvLegs[0] * 0.3, 0.8, l.hsvLegs[2]]);
+  // a dyed piece is drained of the texture's own colour and tinted, so it comes out exactly the colour on the sheet
+  const D = l.dye || {};
+  const cloth = (id, outfit, hsv, dye = null, k = 2.3) => {
+    const part = parts[`${p}${outfit}_${id}`];
+    if (dye) { crowd.addPart(s, part, tex[outfit === 'Peasant' ? 'peasant' : 'ranger'], [0, 0.12, 1], lin(dye, k)); return; }
+    const name = texOf(outfit), lift = name.endsWith('_2') ? 1.9 : 1.3; crowd.addPart(s, part, tex[name], hsv, [lift, lift, lift]);
+  };
+  cloth('Body', l.body, l.hsvBody, D.body);
+  cloth('Legs', l.legs, l.hsvLegs, D.legs);
+  cloth(l.feet === 'Ranger' ? 'Feet_Boots' : 'Feet', l.feet, [l.hsvLegs[0] * 0.3, 0.8, l.hsvLegs[2]], D.feet, 2.0);
   // the Ranger sleeves leave the upper arm bare in the texture itself, so their hue stays put or the skin would turn with it
-  cloth('Arms', l.arms, l.arms === 'Ranger' ? [0, l.hsvArms[1], l.hsvArms[2]] : l.hsvArms);
+  cloth('Arms', l.arms, l.arms === 'Ranger' ? [0, l.hsvArms[1], l.hsvArms[2]] : l.hsvArms, D.arms);
   if (l.bracer) cloth('Arms_Bracer', 'Ranger', [0, 0.8, 1]);
   if (l.belts) cloth('Body_Belts', 'Ranger', [0, 0.8, 1]);
   if (l.knee) cloth(l.male ? 'Feet_KneePads' : 'Feet_Kneepads', 'Ranger', [0, 0.8, 1]);
   if (l.pauldron) cloth(l.male ? 'Acc_Pauldron' : 'Acc_Pauldrons', 'Ranger', [0, 0.5, 1]);
-  if (l.hat === 'hood') crowd.addPart(s, parts[p + 'Ranger_Head_Hood'], tex[texOf('Ranger')], [l.hsvBody[0], l.hsvBody[1] * 0.8, 1], [1.2, 1.2, 1.2]);
+  if (l.hat === 'hood') { if (l.hoodCol) crowd.addPart(s, parts[p + 'Ranger_Head_Hood'], tex.ranger, [0, 0.12, 1], lin(l.hoodCol, 2.2)); else crowd.addPart(s, parts[p + 'Ranger_Head_Hood'], tex[texOf('Ranger')], [l.hsvBody[0], l.hsvBody[1] * 0.8, 1], [1.2, 1.2, 1.2]); }
+  for (const g of l.garb || []) wearGarb(crowd, s, rig, p, g, lin);
 
   // Clothing never cuts through the body: only the skin an outfit leaves uncovered is drawn at all.
   const skin = lin(l.skin), one = [0, 1, 1], skinTex = tex[l.male ? 'human_male' : 'human_female'];
@@ -133,7 +160,7 @@ export function dress(assets, crowd, actor, l, rng) {
   crowd.addPart(s, parts[p + 'Eyes'], tex.eye_brown, one, [1, 1, 1]);
   const hairHsv = l.age === 'elder' ? [0, 0.1, 1] : one, hairTex = tex[l.hairTex ? 'hair_2' : 'hair_1'];
   crowd.addPart(s, parts[p + 'Brows'], hairTex, hairHsv, lin(l.hair, 0.8));
-  const covered = l.hat === 'hood' || l.hat === 'coif' || l.hat === 'kerchief' || l.hat === 'kettle';
+  const covered = ['hood', 'coif', 'kerchief', 'kettle', 'sallet', 'great', 'veil', 'cap'].includes(l.hat);
   if (!l.bald && !covered) crowd.addPart(s, parts[p + 'Hair'], hairTex, hairHsv, lin(l.hair));
 
   // build: thicken or slim each bone across its length
@@ -146,7 +173,7 @@ export function dress(assets, crowd, actor, l, rng) {
   for (let i = rig.head; i < rig.subtreeEnd[rig.head]; i++) girth[i] = [l.head, l.head, l.head];
   actor.girth = girth;
 
-  const varies = l.hat === 'coif' || l.hat === 'flatcap' || l.hat === 'kerchief' || l.hat === 'felt';
+  const varies = l.hat === 'coif' || l.hat === 'flatcap' || l.hat === 'kerchief' || l.hat === 'felt' || l.hat === 'cap';
   crowd.addPart(s, hatGeometry(rig, p, l.hat), null, one, varies ? lin(l.hatColor) : [1, 1, 1]);
 
   let hang = null;

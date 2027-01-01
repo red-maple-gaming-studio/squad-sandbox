@@ -16,11 +16,12 @@ import { buildWorld } from './world/index.js';
 import { Duel } from './scenes/duel.js';
 import { Supper } from './scenes/supper.js';
 import { Caravan } from './scenes/caravan.js';
+import { Mounted } from './scenes/mounted.js';
 
 export const SEED = 20261231;
 const ASSETS = new URL('../assets/', import.meta.url).href;
 
-const SCENES = { duel: Duel, supper: Supper, caravan: Caravan, ambient: Ambient };
+const SCENES = { duel: Duel, supper: Supper, caravan: Caravan, ambient: Ambient, mounted: Mounted };
 
 export class Game {
   /**
@@ -33,7 +34,7 @@ export class Game {
   }
 
   async init(canvas, options) {
-    const say = options.progress || (() => {}), want = options.scenes || ['duel', 'supper', 'caravan', 'ambient'];
+    const say = options.progress || (() => {}), want = options.scenes || ['duel', 'supper', 'caravan', 'ambient', 'mounted'];
     this.time = 0; this.paused = false; this.fps = 60; this.onNote = null;
     this.stage = new Stage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
@@ -103,7 +104,7 @@ export class Game {
       this.time += dt;
       this.sim.tick(dt);
       this.caravan?.tick(dt);
-      this.duel?.tick(dt); this.supper?.tick(dt);
+      this.duel?.tick(dt); this.supper?.tick(dt); this.mounted?.tick(dt);
       this.player.tick(dt);
       this.ambient?.tick(dt);
       this.world.update?.(dt, this.time);

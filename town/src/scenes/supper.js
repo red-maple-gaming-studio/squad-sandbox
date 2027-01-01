@@ -4,7 +4,7 @@
 import { V3, Q, DEG, clamp01, smoothStep, invLerp, repeat } from '../core/umath.js';
 import { trs, euler } from '../world/meshbuilder.js';
 import { mug } from '../world/props.js';
-import { piece } from '../people/wardrobe.js';
+import { piece, applyRole } from '../people/wardrobe.js';
 import { rigid } from '../people/crowd.js';
 import { Puppet, Track, GRIP_R } from './puppet.js';
 
@@ -37,7 +37,7 @@ export class Supper {
     this.seat = inn.seats.map(s => new V3(s.x, 0, s.z)); this.seatYaw = inn.seats.map(s => s.yaw * 180 / Math.PI);
 
     const cast = (name, age, tweak) => {
-      const p = game.sim.create(true, age, l => { l.carry = 'none'; l.stoop = 0; l.body = l.arms = l.legs = l.feet = 'Peasant'; l.scale = 1; tweak(l); });
+      const p = game.sim.create(true, age, l => { l.carry = 'none'; l.stoop = 0; l.body = l.arms = l.legs = l.feet = 'Peasant'; l.scale = 1; applyRole(l, 'tunic', game.sim.rng); tweak(l); });
       p.name = name; p.seated = true;
       return new Puppet(p);
     };

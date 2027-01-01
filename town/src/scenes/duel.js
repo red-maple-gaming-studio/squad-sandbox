@@ -4,7 +4,7 @@
 import { V3, Q, RAD, clamp, clamp01, repeat } from '../core/umath.js';
 import { trs, euler } from '../world/meshbuilder.js';
 import { rigid } from '../people/crowd.js';
-import { piece } from '../people/wardrobe.js';
+import { piece, applyRole } from '../people/wardrobe.js';
 import { Puppet, Track, GRIP_R, GRIP_L } from './puppet.js';
 
 export const LENGTH = 16;
@@ -198,6 +198,7 @@ export class Duel {
   fighter(sword) {
     const game = this.game, sim = game.sim, crowd = game.crowd;
     const p = sim.create(true, 'adult', l => {
+      applyRole(l, 'plain');
       l.body = l.arms = l.legs = l.feet = 'Ranger'; l.hat = 'none'; l.carry = 'none'; l.bald = true; l.stoop = 0;
       l.bracer = false; l.belts = true; l.knee = false; l.pauldron = false; l.texRanger = sword ? 0 : 2;
       l.hsvBody = sword ? [0.36, 0.95, 1.25] : [-0.08, 1.0, 1.2]; l.hsvArms = l.hsvBody.slice(); l.hsvLegs = [0, 0.4, 0.9];

@@ -7,6 +7,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { V3, DEG, RAD, clamp, clamp01, lerpU, invLerp, deltaAngle, moveTowards, smooth } from '../core/umath.js';
 import { Rng } from '../core/rng.js';
+import { applyRole } from '../people/wardrobe.js';
 import { surface } from '../render/materials.js';
 import { WorldBatches, euler, trs, mmul, cmul } from '../world/meshbuilder.js';
 import { getTexture, UV_SCALE } from '../world/textures.js';
@@ -213,7 +214,7 @@ export class Caravan {
     /** @type {{beast, cart, driver, offset:number, shown:boolean, mode:number}[]} */
     this.units = [];
     for (let i = 0; i < 3; i++) {
-      const driver = game.sim.create(i !== 1, 'adult', l => { l.carry = i === 0 ? 'staff' : 'none'; l.hat = ['straw', 'kerchief', 'felt'][i]; l.stoop = 0; });
+      const driver = game.sim.create(i !== 1, 'adult', l => { applyRole(l, ['farmer', 'goodwife', 'tunic'][i], game.sim.rng); l.carry = i === 0 ? 'staff' : 'none'; l.hat = ['straw', 'kerchief', 'felt'][i]; l.stoop = 0; });
       driver.role = 'staged'; driver.external = true; driver.name = 'carter';
       const u = { beast: makeBeast(i), cart: makeCart(1 + i, new Rng(40 + i)), driver, offset: -i * SPACING, shown: false, mode: WALK, walk: driver.actor.clips[DRIVER_WALK[i]] || driver.actor.clips.walk_a, faceYaw: 0, segmentLeft: 0, stoodFor: 0, along: 0, behind: 0 };
       this.group.add(u.beast.model.mesh, u.cart.model.mesh);
