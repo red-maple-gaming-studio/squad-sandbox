@@ -4,6 +4,7 @@
 import { V3, Q, lerp } from '../core/umath.js';
 import { trs, euler } from '../world/meshbuilder.js';
 import { rigid, RIG_BONES } from './crowd.js';
+import { tailor } from './tailor.js';
 import { piece, wearGarb, pickRole, applyRole, splitPart } from './garb.js';
 
 export { piece, applyRole };
@@ -55,7 +56,7 @@ const cached = (key, make) => { let g = cache.get(key); if (g === undefined) cac
 // Hats are modelled round the head joint: y up, z forward, skull centre about 9 cm above the joint. Colours that vary
 // from person to person are left white here and come from the instance tint.
 function hatGeometry(rig, sex, hat) {
-  if (hat === 'none' || hat === 'hood') return null;
+  if (hat === 'none' || hat === 'hood' || hat === 'veil') return null;   // the veil is draped in tailor.js
   return cached(`hat:${sex}:${hat}`, () => {
     const h = rig.restWorldPos[rig.head];
     const g = piece(cl => {
@@ -141,15 +142,18 @@ export function dress(assets, crowd, actor, l, rng) {
     if (dye) { crowd.addPart(s, part, tex[outfit === 'Peasant' ? 'peasant' : 'ranger'], [0, 0.12, 1], lin(dye, k)); return; }
     const name = texOf(outfit), lift = name.endsWith('_2') ? 1.9 : 1.3; crowd.addPart(s, part, tex[name], hsv, [lift, lift, lift]);
   };
-  if (D.armL) {          // a two-coloured coat: the wearer's right half and left half
+  const cut = l.cut && !D.armL;
+  if (cut) tailor(crowd, s, rig, parts, p, l, lin, [0.09, 0.01]);
+  else if (D.armL) {          // a two-coloured coat: the wearer's right half and left half
     const part = parts[p + l.body + '_Body'], sg = Math.sign(rig.restWorldPos[rig.thighL].x) || -1, px = part.attributes.position;
     for (const left of [false, true]) crowd.addPart(s, cached(`half:${p}:${l.body}:${left}`, () => splitPart(part, null, left, v => px.getX(v) * sg > 0)), tex.peasant, [0, 0.12, 1], lin(left ? D.armL : D.body, 2.3));
   } else cloth('Body', l.body, l.hsvBody, D.body);
-  cloth('Legs', l.legs, l.hsvLegs, D.legs);
-  cloth(l.feet === 'Ranger' ? 'Feet_Boots' : 'Feet', l.feet, [l.hsvLegs[0] * 0.3, 0.8, l.hsvLegs[2]], D.feet, 2.0);
+  if (!cut) cloth('Legs', l.legs, l.hsvLegs, D.legs);
+  if (!cut || l.garb.some(g => g[0] === 'cuff')) cloth(l.feet === 'Ranger' ? 'Feet_Boots' : 'Feet', l.feet, [l.hsvLegs[0] * 0.3, 0.8, l.hsvLegs[2]], D.feet, 2.0);
   // the Ranger sleeves leave the upper arm bare in the texture itself, so their hue stays put or the skin would turn with it
   const under = b => Array.from({ length: rig.subtreeEnd[b] - b }, (_, i) => b + i);
-  if (D.armL) {          // a two-coloured coat has a sleeve of each
+  if (cut) { /* sleeves are part of the cut */ }
+  else if (D.armL) {          // a two-coloured coat has a sleeve of each
     const part = parts[p + l.arms + '_Arms'], side = under(rig.upArmL);
     for (const left of [false, true]) crowd.addPart(s, cached(`sleeve:${p}:${l.arms}:${left}`, () => splitPart(part, side, left)), tex.peasant, [0, 0.12, 1], lin(left ? D.armL : D.arms, 2.3));
   } else if (!l.male && l.arms === 'Peasant') {   // the women's sleeves end in gloves: draw the hands bare
@@ -167,7 +171,8 @@ export function dress(assets, crowd, actor, l, rng) {
   // Clothing never cuts through the body: only the skin an outfit leaves uncovered is drawn at all.
   const skin = lin(l.skin), one = [0, 1, 1], skinTex = tex[l.male ? 'human_male' : 'human_female'];
   crowd.addPart(s, parts[p + 'Skin_Head'], skinTex, one, skin); crowd.addPart(s, parts[p + 'Skin_Chest'], skinTex, one, skin);
-  if (l.arms === 'Peasant' && l.male) { crowd.addPart(s, parts[p + 'Skin_Forearm'], skinTex, one, skin); crowd.addPart(s, parts[p + 'Skin_Hand'], skinTex, one, skin); }
+  if (cut) crowd.addPart(s, parts[p + 'Skin_Hand'], skinTex, one, skin);
+  else if (l.arms === 'Peasant' && l.male) { crowd.addPart(s, parts[p + 'Skin_Forearm'], skinTex, one, skin); crowd.addPart(s, parts[p + 'Skin_Hand'], skinTex, one, skin); }
   crowd.addPart(s, parts[p + 'Eyes'], tex.eye_brown, one, [1, 1, 1]);
   const hairHsv = l.age === 'elder' ? [0, 0.1, 1] : one, hairTex = tex[l.hairTex ? 'hair_2' : 'hair_1'];
   crowd.addPart(s, parts[p + 'Brows'], hairTex, hairHsv, lin(l.hair, 0.8));

@@ -83,7 +83,7 @@ export class Game {
   viewQuarter(id) {
     const q = this.plan.quarters.find(s => s.id === id); this.leaveWalk();
     if (q.night && this.duskBefore === undefined) this.duskBefore = this.stage.duskTarget;
-    this.rig.jumpTo(new V3(q.x, 1, q.z), this.quarters.view, q.turn + 180);
+    this.rig.jumpTo(new V3(q.x, 1, q.z), q.view || this.quarters.view, q.turn + 180, q.tilt || 0);
     if (q.night) { this.stage.duskTarget = 1; this.stage.nightTarget = 1; } else this.endNight();
     this.note(q.name);
   }

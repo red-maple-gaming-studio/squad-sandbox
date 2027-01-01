@@ -59,8 +59,15 @@ function awning(w, rng, o) {
   cl.sway = [0, 0];
   const g = o.goods, part = (cw - 0.2) / g.length; g.forEach((k, i) => heap(w, k, -hw + 0.1 + i * part, -hw + 0.05 + (i + 1) * part, top, 0.78, rng));
   // what stands round it on the ground
-  const side = [[-hw - 0.55, 1.15], [hw + 0.55, 1.1], [-hw - 0.5, 0.35], [hw + 0.5, 0.3], [-hw * 0.45, 1.75], [hw * 0.55, 1.72]];
+  const side = [[-hw - 0.55, 1.15], [hw + 0.55, 1.1], [-hw - 0.5, 0.35], [hw + 0.5, 0.3], [-hw * 0.45, 1.75], [hw * 0.55, 1.72], [-hw - 1.15, 0.9], [hw + 1.1, 0.8], [-hw - 1.0, 1.75], [hw + 0.95, 1.7]];
   (o.around || ['apples', 'barrel', 'cabbage', 'crate']).forEach((k, i) => { const q = side[i], p = [q[0], 0, q[1]]; if (k === 'barrel') Props.barrel(w, p, 0.85); else if (k === 'crate') { Props.crate(w, p, 0.55, rng.range(-15, 15)); basket(w, add(p, [0, 0.55, 0]), 0.7, 'cabbage', rng); } else if (k === 'sack') { Props.sack(w, p, 0.95, i); Props.sack(w, add(p, [0.35, 0, 0.3]), 0.85, i + 3); } else if (k) basket(w, p, 1, k, rng); });
+}
+/** By night: two lanterns under the front beam, and a rail of sausages, herbs and ladles between them. */
+function stallLights(w, cw, rng) {
+  const mt = w.B('metal'), gl = w.B('glow'), pl = w.B('plain'), y = 2.18;
+  mt.color = IRON; mt.rod([-cw * 0.5, y, 0.02], [cw * 0.5, y, 0.02], 0.02, 4);
+  for (const s of [-1, 1]) { const x = s * cw * 0.34; mt.color = IRON; mt.rod([x, y, 0.02], [x, y - 0.16, 0.02], 0.012, 3); mt.box([x, y - 0.17, 0.02], [0.17, 0.03, 0.17]); mt.box([x, y - 0.43, 0.02], [0.17, 0.03, 0.17]); gl.color = [1, 0.66, 0.34]; gl.box([x, y - 0.3, 0.02], [0.12, 0.22, 0.12]); }
+  for (let i = 0; i < 7; i++) { const x = (i - 3) * cw * 0.085, l = rng.range(0.18, 0.34); pl.color = rng.jitter(rng.pick([0.5, 0.2, 0.15], [0.42, 0.44, 0.24], [0.62, 0.42, 0.26]), 0.04); pl.blob([x, y - 0.05 - l * 0.5, 0.02], [0.045, l * 0.5, 0.045], i, 0.1, 4, 6); }
 }
 /** A straw mat with a few things for sale on it. */
 function mat(w, kinds, rng) { const th = w.B('cloth'); th.color = [0.74, 0.64, 0.47]; th.box([0, 0.02, 0], [1.9, 0.03, 1.2]); kinds.forEach((k, i) => (k === 'jugs' || k === 'cloth' || k === 'bread' ? heap(w, k, -0.8 + i * 0.85, -0.1 + i * 0.85, 0.035, 0, rng) : basket(w, [-0.5 + i * 0.85, 0.03, 0], 0.8, k, rng))); }
@@ -108,7 +115,7 @@ class Site {
   put(px, py, yaw, fn, r = 0) { const l = this.at(px, py); this.w.place(mmul(this.m, trs([l[0], 0, l[1]], euler(0, yaw, 0)))); fn(this.w); this.w.place(IDENT); if (r) { const q = this.world(l); this.plan.addCircle(q[0], q[1], r, 'prop'); } }
   lot(px, py, yaw, w, d, o) { const lot = new this.Lot({ pos: this.world(this.at(px, py)), yawDeg: yaw + this.turn, w, d, storeys: 2, kind: 'home', seed: this.seed0 + this.lots.length * 7 + 3, ...o }); this.lots.push(lot); this.plan.addBox(lot.pos[0], lot.pos[1], lot.yawDeg, w * 0.5 + 0.1, d * 0.5 + 0.1, 'house'); return lot; }
   house(px, py, yaw, w, d, o = {}) { const l = this.lot(px, py, yaw, w, d, o); buildHouse(this.w, l, this.feat); this.w.place(IDENT); return l; }
-  stall(px, py, yaw, o) { this.put(px, py, yaw, w => { awning(w, this.rng, o); if (o.lamp) { const gl = w.B('glow'); gl.color = [0.95, 0.68, 0.34]; gl.box([(o.w || 3.2) * 0.3, 1.9, 0.0], [0.15, 0.24, 0.15]); this.feat.lamp(mpoint(w.pending, [0, 1.9, 0.9]), 8, true, 'stall'); } }); const q = this.world(this.at(px, py)), yw = (yaw + this.turn) * DEG; this.plan.addBox(q[0] + Math.sin(yw) * 0.75, q[1] + Math.cos(yw) * 0.75, yaw + this.turn, (o.w || 3.2) * 0.5 + 0.2, 0.55, 'stall'); }
+  stall(px, py, yaw, o) { this.put(px, py, yaw, w => { awning(w, this.rng, o); if (o.lamp) { stallLights(w, o.w || 3.2, this.rng); this.feat.lamp(mpoint(w.pending, [0, 1.9, 0.9]), 8, true, 'stall'); } }); const q = this.world(this.at(px, py)), yw = (yaw + this.turn) * DEG; this.plan.addBox(q[0] + Math.sin(yw) * 0.75, q[1] + Math.cos(yw) * 0.75, yaw + this.turn, (o.w || 3.2) * 0.5 + 0.2, 0.55, 'stall'); }
   /** The stall from Muse's own sheet, with its gabled, scalloped canopy. */
   gabled(px, py, yaw, trade) { buildStall(this.w, { pos: this.world(this.at(px, py)), yawDeg: yaw + this.turn, trade }, this.feat, new Rng(trade * 91 + 5)); this.w.place(IDENT); const q = this.world(this.at(px, py)); this.plan.addBox(q[0], q[1], yaw + this.turn, 1.6, 0.8, 'stall'); }
   tree(px, py, size, kind = 0) { this.put(px, py, 0, w => Props.tree(w, [0, 0, 0], this.rng, size, kind), 0.45); }
@@ -192,9 +199,9 @@ function festival(s) {
   s.path(8.5, 0.75, 500, 520, 950, 600); s.path(7, 0.7, 640, 380, 900, 380); s.path(6, 0.7, 760, 760, 900, 760); s.path(3.2, 0.7, 760, 300, 745, -60, 760, -420); s.path(3.4, 0.6, 1100, 640, 1420, 420, 1700, 320); s.path(3.4, 0.6, 620, 700, 560, 1150);
   s.house(95, 310, 45, 10, 7.5, { kind: 'shop', roof: 'slate', paint: BURGUNDY }); s.house(520, 45, 45, 6.8, 6.5, { storeys: 1, roof: 'clay' }); s.house(1225, 95, -45, 15, 9, { kind: 'inn', storeys: 2, roof: 'slate' });
   s.house(150, 830, 90, 9.5, 8, { roof: 'slate' }); s.house(1310, 900, 200, 10, 7.5, { roof: 'slate' });
-  s.stall(345, 365, 45, { cloth: BURGUNDY, goods: ['bread', 'cheese', 'jugs'], around: ['cabbage', 'apples', 'crate', 'barrel', 'barrel', 'apples'], lamp: true });
-  s.stall(610, 265, 30, { cloth: TEAL, plain: true, goods: ['bread', 'jugs', 'fruit'], around: ['cabbage', 'barrel', 'sack'], lamp: true }); s.stall(895, 195, -10, { cloth: OLIVE, plain: true, goods: ['bread', 'fruit'], around: ['barrel', 'apples'], lamp: true });
-  s.stall(1260, 385, -35, { cloth: [0.52, 0.13, 0.15], plain: true, goods: ['meat', 'bread', 'meat'], around: ['barrel', 'sack', 'barrel'], lamp: true }); s.gabled(1440, 500, -45, 3);
+  s.stall(345, 365, 45, { cloth: BURGUNDY, goods: ['bread', 'cheese', 'jugs'], around: ['cabbage', 'apples', 'crate', 'barrel', 'barrel', 'apples', 'sack', 'crate', 'barrel', 'cabbage'], lamp: true });
+  s.stall(610, 265, 30, { cloth: TEAL, plain: true, goods: ['bread', 'jugs', 'fruit'], around: ['cabbage', 'barrel', 'sack', 'crate', 'apples', 'onions', 'barrel', 'crate'], lamp: true }); s.stall(895, 195, -10, { cloth: OLIVE, plain: true, goods: ['bread', 'fruit'], around: ['barrel', 'apples', 'sack', 'crate', 'onions', 'cabbage', 'crate', 'barrel'], lamp: true });
+  s.stall(1260, 385, -35, { cloth: [0.52, 0.13, 0.15], plain: true, goods: ['meat', 'bread', 'meat'], around: ['barrel', 'sack', 'barrel', 'apples', 'crate', 'onions'], lamp: true }); s.gabled(1440, 500, -45, 3);
   s.put(1000, 500, -28, x => stage(x, rng, feat)); { const q = s.world(s.at(1000, 500)); s.plan.addBox(q[0], q[1], -28 + s.turn, 3.4, 2.4, 'stage'); }
   s.put(810, 405, 60, x => handCart(x, [0, 0, 0], 0, rng), 1.2);
   for (const [x, y] of [[862, 528], [885, 545], [1100, 625]]) s.put(x, y, 0, k => Props.barrel(k, [0, 0, 0], 0.85), 0.5);
@@ -211,7 +218,8 @@ function festival(s) {
   ];
   // the crowd: loose rows turned to the stage, thinning out toward the stalls
   const ROLES = [['goodwife', 0], ['villager', 1], ['maid', 0], ['tunic', 1], ['baker', 0], ['farmer', 1], ['tunic', 1], ['goodwife', 0], ['merchant', 1], ['villager', 1]];
-  const P = [[420, 440], [475, 415], [515, 475], [548, 500], [590, 440], [630, 415], [425, 545], [468, 530], [300, 490], [568, 590], [620, 545], [655, 530], [720, 505], [762, 560], [788, 515], [685, 590], [725, 600], [495, 640], [532, 660], [648, 650], [692, 680], [602, 700], [800, 620], [835, 595], [550, 750], [790, 705], [760, 760], [838, 730], [882, 745], [925, 620], [960, 620], [925, 735], [975, 700], [1005, 690], [945, 775], [855, 790], [700, 790], [875, 590]];
+  const P = [[420, 440], [475, 415], [515, 475], [548, 500], [590, 440], [630, 415], [425, 545], [468, 530], [300, 490], [568, 590], [620, 545], [655, 530], [720, 505], [762, 560], [788, 515], [685, 590], [725, 600], [495, 640], [532, 660], [648, 650], [692, 680], [602, 700], [800, 620], [835, 595], [550, 750], [790, 705], [760, 760], [838, 730], [882, 745], [925, 620], [960, 620], [925, 735], [975, 700], [1005, 690], [945, 775], [855, 790], [700, 790], [875, 590],
+    [645, 610], [612, 625], [668, 635], [708, 640], [745, 640], [770, 665], [735, 690], [660, 715], [625, 745], [580, 660], [555, 690], [515, 690], [735, 735], [810, 760], [855, 700], [895, 705], [905, 660], [960, 655], [985, 640], [1030, 655], [1045, 700], [1015, 735], [985, 755], [915, 775], [790, 600], [815, 565], [560, 545], [505, 545], [450, 600], [410, 500], [640, 360], [690, 375], [930, 300], [965, 290], [880, 300], [845, 325]];
   P.forEach(([x, y], i) => { const [r, m] = ROLES[(i * 7) % 10]; s.cast.push([r, m, ['adult', 'adult', 'youth', 'adult', 'elder'][i % 5], x, y, 0, x < 600 ? 'chat' : 'crowd']); });
   s.focus = s.at(1000, 500);
   // on the stage: a singer, a dancer, a lute and a drum
@@ -223,7 +231,7 @@ function festival(s) {
 const LAYOUT = [
   { id: 'square', name: 'Market square', x: 78, z: -98, turn: 135, seed: 61, build: square },
   { id: 'street', name: 'Market street', x: 122, z: 84, turn: 0, seed: 67, build: street },
-  { id: 'festival', name: 'Night festival', x: -116, z: -84, turn: 0, seed: 71, build: festival, night: true },
+  { id: 'festival', name: 'Night festival', x: -116, z: -84, turn: 0, seed: 71, build: festival, night: true, view: 52, tilt: -6 },
 ];
 /** True on ground a quarter has taken (the town's own trees and fields keep off it). */
 export const inQuarter = (x, z, grow = 0) => LAYOUT.some(q => Math.hypot(x - q.x, z - q.z) < 30 + grow);

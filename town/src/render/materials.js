@@ -58,7 +58,7 @@ export function surface(o = {}) {
             if (keep < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
           }
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk) * mix(0.3, 1.0, smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk) * mix(0.06, 1.0, smoothstep(0.03, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));');
     paint(sh);
   };
   m.customProgramCacheKey = () => `surface:${sway ? 1 : 0}`;
@@ -109,8 +109,8 @@ export function groundSurface(splat, half, tex) {
           sand = mix(sand, ${rgb(TOWN.ochre)}, clamp(smoothstep(0.56, 0.62, gf(p * 0.23 + 31.0)) * 0.5 + smoothstep(0.35, 0.6, s.a + (fine - 0.5) * 0.5) * 0.6, 0.0, 0.8));
           sand *= mix(1.0, dt, 0.16);
           // cobbles half sunk in it, showing in some places and trodden over in others
-          float cb = gl(texture2D(tCobble, p * 0.3).rgb) / 0.3, show = smoothstep(0.38, 0.62, s.g * 0.72 + (mid - 0.5) * 1.3);
-          sand = mix(sand, ${rgb(TOWN.cobble)} * clamp(cb, 0.6, 1.2), show * 0.5);
+          float cb = gl(texture2D(tCobble, p * 0.44).rgb) / 0.3, show = smoothstep(0.38, 0.62, s.g * 0.72 + (mid - 0.5) * 1.3);
+          sand = mix(sand, ${rgb(TOWN.cobble)} * clamp(cb, 0.6, 1.2), show * (0.5 + 0.3 * s.g));
           float edge = (s.r - 0.5) * 8.0 + (gf(p * 0.42 + 3.0) - 0.5) * 2.6 + (tuft - 0.5) * 0.5;
           float worn = smoothstep(0.3, 0.75, s.b + (gf(p * 0.5) - 0.5) * 0.9);
           vec3 earth = mix(${rgb(TOWN.earth)}, sand, 0.28) * mix(1.0, dt, 0.3);

@@ -198,6 +198,7 @@ export function buildWindow(w, c, yaw, ww, wh, timber, paint, rng, flowerBox, ex
   const lit = rng.chance(0.62), pane = lit ? glow : dark;
   // by day a lit window still shows dark glass; the glow adds the light at dusk
   pane.color = lit ? clerp(Glass, clerp(GlassLit, [0.9, 0.55, 0.25], rng.value * 0.5), 0.22) : Glass;
+  if (lit) pane.color = cmul(pane.color, 0.72 + 0.5 * Math.abs(Math.sin(c[0] * 12.9 + c[1] * 7.3 + c[2] * 3.1)));   // some rooms are brighter than others
   const hw = ww * 0.5, hh = wh * 0.5;
   pane.quad([hw, -hh, 0.1], [hw, hh, 0.1], [-hw, hh, 0.1], [-hw, -hh, 0.1]);
   tb.color = cmul(timber, 0.9);

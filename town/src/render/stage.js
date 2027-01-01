@@ -6,8 +6,8 @@ import { shared } from './materials.js';
 import { Q, V3, smooth, moveTowards, lerpU } from '../core/umath.js';
 
 const mix = (a, b, t) => new THREE.Color(lerpU(a[0], b[0], t), lerpU(a[1], b[1], t), lerpU(a[2], b[2], t));
-const MAX_LAMPS = 16;
-const NIGHT_SKY = new THREE.Color(0.16, 0.19, 0.25);   // linear
+const MAX_LAMPS = 16, NIGHT_LAMPS = 26;   // lights at once: at dusk, and at the night festival
+const NIGHT_SKY = new THREE.Color(0.11, 0.135, 0.17), NIGHT_LAMP = new THREE.Color(1, 0.5, 0.2);   // linear
 
 /** A tiling noise texture (r: fine grain, g: blotches, b: fibres) for the paper and the wobble of the ink line. */
 function paperTexture(size = 256) {
@@ -40,7 +40,7 @@ export class Stage {
     sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = LIGHT.shadowBlur;
     this.scene.add(sun, sun.target);
     this.lampLights = [];
-    for (let i = 0; i < MAX_LAMPS; i++) { const l = new THREE.PointLight(0xffb060, 0, 10, 1.6); l.visible = false; this.scene.add(l); this.lampLights.push(l); }
+    for (let i = 0; i < NIGHT_LAMPS; i++) { const l = new THREE.PointLight(0xffb060, 0, 10, 1.6); l.visible = false; this.scene.add(l); this.lampLights.push(l); }
     /** Lamps of the town: [{ x, y, z, color, range, hearth? }] */
     this.lamps = [];
     /** Past dusk: 1 is deep blue night, when the lamps do most of the work (the festival). */
@@ -50,15 +50,31 @@ export class Stage {
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.target.texture.minFilter = this.target.texture.magFilter = THREE.LinearFilter;
     const paper = paperTexture();
+    // the halo round lamps, bulbs and lit windows: what is bright and warm, shrunk, blurred small and wide
+    const small = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.halo = [small(), small(), small(), small()];
+    this.blur = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { tSrc: { value: null }, uStep: { value: new THREE.Vector2() }, uPick: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        precision highp float; uniform sampler2D tSrc; uniform vec2 uStep; uniform float uPick; varying vec2 vUv;
+        vec3 pick(vec2 o) { vec3 c = min(texture2D(tSrc, vUv + o * uStep).rgb, vec3(4.0)); return c * smoothstep(0.7, 1.3, c.r) * step(c.b * 1.5, c.r); }
+        void main() {
+          vec3 c = vec3(0.0);
+          if (uPick > 0.5) c = (pick(vec2(-1.0)) + pick(vec2(1.0, -1.0)) + pick(vec2(-1.0, 1.0)) + pick(vec2(1.0))) * 0.25;
+          else for (int i = -6; i <= 6; i++) { float f = float(i); c += texture2D(tSrc, vUv + uStep * f).rgb * exp(-f * f / 14.0) / 6.55; }
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
     this.ink = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
       uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uAspect: { value: 1 },
-        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 }, uFocal: { value: 5 }, uOcc: { value: 0 } },
+        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 }, uFocal: { value: 5 }, uOcc: { value: 0 }, tHalo: { value: this.halo[0].texture }, tHalo2: { value: this.halo[2].texture }, uHalo: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision highp float;
         uniform sampler2D tColor; uniform highp sampler2D tDepth; uniform sampler2D tPaper;
-        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge, uFocal, uOcc; varying vec2 vUv;
+        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge, uFocal, uOcc, uHalo; uniform sampler2D tHalo, tHalo2; varying vec2 vUv;
         float eyeDepth(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float luma(vec2 uv) { return dot(min(texture2D(tColor, uv).rgb, vec3(1.0)), vec3(0.3, 0.59, 0.11)); }
         // ambient occlusion from depth alone: where both neighbours across a point stand nearer than it, it sits in a corner.
@@ -88,6 +104,7 @@ export class Stage {
           float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
           float ink = clamp(edgeD * ${LIGHT.line.toFixed(3)} + edgeC * ${LIGHT.toneLine.toFixed(3)}, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
           vec3 inkCol = mix(vec3(${LIGHT.inkDay.map(v => v.toFixed(3)).join(', ')}), vec3(${LIGHT.inkDusk.map(v => v.toFixed(3)).join(', ')}), uDusk);
+          if (uHalo > 0.0) col += (texture2D(tHalo, vUv).rgb * 0.3 + texture2D(tHalo2, vUv).rgb * 0.5) * vec3(1.0, 0.66, 0.36) * uHalo;
           // to display colour, then the paint work happens on what the eye sees
           col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
           // watercolour: pigment pools a little in the darks and the paper shows through the lights
@@ -115,7 +132,7 @@ export class Stage {
     const c = this.renderer.domElement, w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr));
-    this.target.setSize(W, H);
+    this.target.setSize(W, H); this.halo.forEach((t, i) => t.setSize(Math.max(2, W >> (i < 2 ? 2 : 4)), Math.max(2, H >> (i < 2 ? 2 : 4))));
     const k = Math.max(LIGHT.lineWidth, H / 1000 * LIGHT.lineWidth); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uAspect.value = W / H;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
@@ -136,23 +153,25 @@ export class Stage {
     // the Unity colours are display values; the light is worked out in linear light here
     this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.6, 2.0, d);
     this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = 6.6;
-    const n = smooth(this.night); if (n > 0) { this.hemi.color.lerp(NIGHT_SKY, n); this.hemi.groundColor.lerp(NIGHT_SKY, n * 0.6); this.hemi.intensity *= 1 - 0.28 * n; this.sun.intensity *= 1 - 0.8 * n; }
+    const n = smooth(this.night); if (n > 0) { this.hemi.color.lerp(NIGHT_SKY, n); this.hemi.groundColor.lerp(NIGHT_SKY, n * 0.6); this.hemi.intensity *= 1 - 0.3 * n; this.sun.intensity *= 1 - 0.9 * n; }
     this.scene.background = fog.clone().convertSRGBToLinear();
     // the shadow map covers what the camera sees: tight when zoomed in, the whole town when far
-    const half = Math.min(260, Math.max(28, dist * 0.42)), cam = this.sun.shadow.camera;
+    const half = Math.min(260, Math.max(16, dist * 0.42)), cam = this.sun.shadow.camera;
     this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.set(focus.x + toSun.x * 300, toSun.y * 300, focus.z + toSun.z * 300);
-    if (cam.right !== half) { cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 20; cam.far = 700; cam.updateProjectionMatrix(); }
+    if (cam.right !== half) { cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = Math.max(20, 250 - half * 1.25); cam.far = 350 + half * 1.25;   // kept shallow: the shadow bias grows with the depth it covers, and lifts shadows off people's feet
+      cam.updateProjectionMatrix(); }
     this.sun.shadow.intensity = lerpU(LIGHT.shadow[0], LIGHT.shadow[1], d);
 
     // the lamps nearest to where the camera looks win the limited lights
     const on = d > 0.01, L = this.lamps;
     if (on) L.sort((a, b) => ((a.x - focus.x) ** 2 + (a.z - focus.z) ** 2) / (a.range * a.range) - ((b.x - focus.x) ** 2 + (b.z - focus.z) ** 2) / (b.range * b.range));
-    for (let i = 0; i < MAX_LAMPS; i++) {
-      const l = this.lampLights[i], s = on ? L[i] : null;
+    const most = n > 0.01 ? NIGHT_LAMPS : MAX_LAMPS;
+    for (let i = 0; i < NIGHT_LAMPS; i++) {
+      const l = this.lampLights[i], s = on && i < most ? L[i] : null;
       l.visible = !!s; if (!s) continue;
       s.phase ??= i * 1.618;
       const flicker = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(time * (s.hearth ? 9 : 3.7) + s.phase * 7) * Math.sin(time * 2.3 + s.phase));
-      l.position.set(s.x, s.y, s.z); l.color.set(s.color); l.distance = s.range * 1.6; l.intensity = d * flicker * 14 * (1 - 0.5 * n) * (s.power || 1);
+      l.position.set(s.x, s.y, s.z); l.color.set(s.color); if (n > 0) l.color.lerp(NIGHT_LAMP, n * 0.7); l.distance = s.range * (1.6 - 0.25 * n); l.intensity = d * flicker * 14 * (1 - 0.52 * n) * (s.power || 1);
     }
   }
 
@@ -160,6 +179,15 @@ export class Stage {
     const r = this.renderer, u = this.ink.uniforms;
     u.uNear.value = this.camera.near; u.uFar.value = this.camera.far; u.uFocal.value = 1 / Math.tan(this.camera.fov * Math.PI / 360); u.uOcc.value = lerpU(LIGHT.occlusion[0], LIGHT.occlusion[1], smooth(this.dusk));
     r.info.reset(); r.setRenderTarget(this.target); r.render(this.scene, this.camera);
+    const glow = smooth(this.dusk) * (0.45 + 0.55 * smooth(this.night)); u.uHalo.value = glow;
+    if (glow > 0.01) {
+      const b = this.blur, v = b.uniforms, H = this.halo, go = (src, to, x, y, pick = 0) => { v.tSrc.value = src.texture; v.uStep.value.set(x, y); v.uPick.value = pick; r.setRenderTarget(to); r.render(this.quadScene, this.quadCamera); };
+      this.quad.material = b;
+      go(this.target, H[0], 1 / this.target.width, 1 / this.target.height, 1);
+      go(H[0], H[1], 1 / H[0].width, 0); go(H[1], H[0], 0, 1 / H[0].height);
+      go(H[0], H[3], 1 / H[3].width, 0); go(H[3], H[2], 0, 1 / H[3].height);
+      this.quad.material = this.ink;
+    }
     r.setRenderTarget(null); r.render(this.quadScene, this.quadCamera);
   }
 }

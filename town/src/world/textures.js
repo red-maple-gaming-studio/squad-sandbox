@@ -120,9 +120,9 @@ function build(name) {
       });
     case 'leaded':    // small diamond panes in lead
       return make(name, 256, (u, v, c) => {
-        const a = (u + v) * 5, b = (u - v) * 5, i = Math.floor(a), j = Math.floor(b), e = Math.min(Math.min(frac(a), 1 - frac(a)), Math.min(frac(b), 1 - frac(b)));
-        const k = 0.82 + hash01(((i % 5) + 5) % 5, ((j % 5) + 5) % 5, 3) * 0.3; c[0] = k; c[1] = k; c[2] = k;
-        scale(c, 0.34 + 0.66 * line(e, 0.1));
+        const a = (u + v) * 3, b = (u - v) * 3, i = Math.floor(a), j = Math.floor(b), e = Math.min(Math.min(frac(a), 1 - frac(a)), Math.min(frac(b), 1 - frac(b)));
+        const k = 0.82 + hash01(((i % 3) + 3) % 3, ((j % 3) + 3) % 3, 3) * 0.3; c[0] = k; c[1] = k; c[2] = k;
+        scale(c, 0.3 + 0.7 * line(e, 0.13));
       });
     case 'board':     // upright boards
       return make(name, SIZE, (u, v, c) => {

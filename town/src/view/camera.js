@@ -9,7 +9,7 @@ export class CameraRig {
   constructor(camera, element) {
     this.cam = camera; this.el = element;
     this.focus = new V3(0, 1, 2); this.yaw = 28; this.dist = 150;
-    this.sFocus = this.focus.clone(); this.sYaw = this.yaw; this.sDist = this.dist; this.snap = true;
+    this.sFocus = this.focus.clone(); this.sYaw = this.yaw; this.sDist = this.dist; this.snap = true; this.tilt = this.sTilt = 0;
     /** () => V3: something to keep in the middle of the view (a passer-by, the walker), or null */
     this.tracking = null; this.walkMode = false;
     this.keys = new Set(); this.pointers = new Map(); this.dragAnchor = null; this.pinch = 0;
@@ -18,8 +18,9 @@ export class CameraRig {
     this.bind();
   }
   /** An oblique view of about 45 degrees, a little steeper from far away, so roofs never hide the square. */
-  pitch(d) { return lerpU(42, 50, invLerp(14, 260, d)); }
-  jumpTo(f, d, y) { if (Math.hypot(f.x - this.sFocus.x, f.z - this.sFocus.z) > 70) this.snap = true; this.focus = f.clone(); this.dist = d; if (y !== undefined) this.yaw = y; this.tracking = null; }
+  /** How steeply the camera looks down; `tilt` lowers it for a scene that wants house fronts and faces. */
+  pitch(d) { return lerpU(42, 50, invLerp(14, 260, d)) + this.sTilt; }
+  jumpTo(f, d, y, tilt = 0) { this.tilt = tilt; if (Math.hypot(f.x - this.sFocus.x, f.z - this.sFocus.z) > 70) this.snap = true; this.focus = f.clone(); this.dist = d; if (y !== undefined) this.yaw = y; this.tracking = null; }
   forward() { return Q.euler(this.pitch(this.sDist), this.sYaw, 0).rot(V3.forward); }
   /** Directions on the ground as the viewer sees them: `ahead` is up the screen, `right` is right. */
   groundAxes() { const a = V3.heading(this.sYaw), up = new V3(0, 1, 0); return { ahead: a, right: a.cross(up) }; }
@@ -66,7 +67,7 @@ export class CameraRig {
     this.focus.x = clamp(this.focus.x, -190, 190); this.focus.z = clamp(this.focus.z, -190, 190); this.focus.y = clamp(this.focus.y, 0, 3);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * 7);
     this.sFocus = V3.lerp(this.sFocus, this.focus, this.snap ? 1 : 1 - Math.exp(-dt * (this.dragAnchor ? 30 : 6)));
-    this.sYaw = lerpAngle(this.sYaw, this.yaw, k); this.sDist = lerpU(this.sDist, this.dist, k); this.snap = false;
+    this.sYaw = lerpAngle(this.sYaw, this.yaw, k); this.sDist = lerpU(this.sDist, this.dist, k); this.sTilt = lerpU(this.sTilt, this.tilt, k); this.snap = false;
     this.place();
   }
   place() {
