@@ -5,7 +5,7 @@
 import * as THREE from '../../town/vendor/three.module.js';
 import { surface } from '../../town/src/render/materials.js';
 import { WorldBatches, trs, euler, IDENT } from '../../town/src/world/meshbuilder.js';
-import { buildHall } from '../../town/src/world/halls.js';
+import { buildHouse } from '../../town/src/world/houses.js';
 import * as Props from '../../town/src/world/props.js';
 import { getTexture, UV_SCALE } from '../../town/src/world/textures.js';
 import { Rng } from '../../town/src/core/rng.js';
@@ -167,7 +167,7 @@ export function buildBoard() {
     { seed: 71, pos: [-23, 14.5], yawDeg: 135, w: 8, d: 7, storeys: 2, kind: 'house' }, { seed: 83, pos: [23.5, 15], yawDeg: 225, w: 8, d: 7, storeys: 1, kind: 'house' },
     { seed: 97, pos: [0.5, 27], yawDeg: 180, w: 12, d: 8, storeys: 2, kind: 'house' },
   ];
-  for (const h of houses) buildHall(w, h, feat);
+  for (const h of houses) buildHouse(w, h, feat);
   w.place(IDENT);
 
   // light: braziers at the corners of the sand, torches at the middle, lanterns on the gate

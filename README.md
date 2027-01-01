@@ -67,7 +67,7 @@ Credits:
 - three.js: MIT licence.
 - Clan pikeman paintings: our own art.
 
-The houses of both 3D pages are East Asian timber halls built in code (`town/src/world/halls.js`: platform, bays between red columns, bracket blocks, a curved tiled roof; tune the numbers in `KIT`), coloured from one shared palette (`town/src/render/palette.js`). On Market Town 3D the **Old houses** button (or `?style=houses`) brings back the first, timber-framed town.
+Both 3D pages are medieval European: timber-framed houses built in code. Shared colours are collected in `town/src/render/palette.js`. On Market Town 3D the **Halls** button (or `?style=halls`) shows a trial of East Asian timber halls (`town/src/world/halls.js`); it is not the direction of the pages.
 
 Both 3D pages open with sound off; the **Sound** button or `M` turns it on.
 

@@ -8,10 +8,10 @@ let game = null, noteUntil = 0, showFps = false;
 function say(text) { note.textContent = text; note.hidden = false; noteUntil = performance.now() + 3500; }
 function setHelp(on) { help.hidden = !on; }
 
-// The building style: East Asian halls unless the address says ?style=houses (the first, timber-framed town).
-const STYLE = new URLSearchParams(location.search).get('style') === 'houses' ? 'houses' : 'halls';
+// The building style: timber-framed European houses; ?style=halls tries the East Asian halls instead.
+const STYLE = new URLSearchParams(location.search).get('style') === 'halls' ? 'halls' : 'houses';
 const actions = {
-  toggleStyle: () => { const u = new URL(location.href); u.searchParams.set('style', STYLE === 'halls' ? 'houses' : 'halls'); location.href = u.href; },
+  toggleStyle: () => { const u = new URL(location.href); if (STYLE === 'halls') u.searchParams.delete('style'); else u.searchParams.set('style', 'halls'); location.href = u.href; },
   viewDuel: g => g.viewDuel(), viewTown: g => g.viewTown(), viewFollow: g => g.viewFollow(), viewSupper: g => g.viewSupper(),
   toggleWalk: g => g.toggleWalk(), toggleDusk: g => g.toggleDusk(), toggleSound: g => { g.toggleSound(); document.getElementById('b-sound').setAttribute('aria-pressed', g.sound.muted ? 'false' : 'true'); }, help: () => setHelp(help.hidden),
 };
@@ -37,7 +37,7 @@ function onKey(e) {
 
 async function start() {
   try {
-    document.getElementById('b-style').textContent = STYLE === 'halls' ? 'Old houses' : 'Halls';
+    document.getElementById('b-style').textContent = STYLE === 'halls' ? 'Houses' : 'Halls';
     game = await Game.create(canvas, { style: STYLE, progress: t => { $('loading-text').textContent = t; } });
   } catch (err) {
     console.error(err); $('loading-text').textContent = 'The town could not be started: ' + err.message; return;
