@@ -119,7 +119,7 @@ export function buildKeep(w, plan, feat, rng) {
   for (let i = 0; i < 3; i++) { const tp = [-hx - 8 - i * 6, 0, hz + 4 - i * 9]; tree(w, tp, rng, 1.3, i === 1 ? 1 : 0); plan.addCircle(c[0] + tp[0], c[1] + tp[2], 0.4, 'tree'); }
 }
 
-function banner(cl, pk, top, a, b, rng) {
+export function banner(cl, pk, top, a, b, rng) {
   pk.color = [0.35, 0.27, 0.2]; pk.rod(add(top, [-0.75, 0, 0]), add(top, [0.75, 0, 0]), 0.04, 5);
   cl.sway = [0, rng.value];
   for (let i = 0; i < 3; i++) {

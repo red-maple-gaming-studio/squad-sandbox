@@ -13,6 +13,7 @@ import { buildGround, buildCanal, buildBarge } from './ground.js';
 import { buildHouse } from './houses.js';
 import { buildHall } from './halls.js';
 import { buildKeep } from './keep.js';
+import { buildLandmarks } from './landmarks.js';
 import { buildStall } from './stalls.js';
 import { buildYard, buildSquareFurniture, buildGreenery } from './yards.js';
 
@@ -81,10 +82,12 @@ export function buildWorld(seed = 1, options = {}) {
   const house = options.style === 'halls' ? buildHall : buildHouse;   // 'halls': East Asian halls in place of the timber-framed houses
   const t0 = performance.now(), s = seed === 1 ? REFERENCE_SEED : seed;
   const plan = new TownPlan(s), rng = plan._rng;      // one stream of random numbers lays out the plan and then builds it
-  const lamps = [], chimneys = [], steam = [], hearths = [];
+  const lamps = [], chimneys = [], steam = [], hearths = [], spinners = [];
   const feat = {
     chimneys, steam, hearths,
     lamp(p, range = 7, hearth = false, kind = 'street') { lamps.push({ x: p[0], y: p[1], z: p[2], color: hearth ? HEARTH : LAMP, range, kind }); },
+    /** Something that turns: `build(batches)` draws it about its own z axis; it stands at `pos` with that axis heading `yawDeg`. */
+    spinner(pos, yawDeg, speed, build) { spinners.push({ pos, yawDeg, speed, build }); },
     poi(p, kind) { plan.pointsOfInterest.push({ x: p[0], y: p[1], z: p[2], kind }); },
   };
 
@@ -93,6 +96,7 @@ export function buildWorld(seed = 1, options = {}) {
   buildCanal(w, plan, feat, rng);
   for (const h of plan._houses) { house(w, h, feat); w.place(IDENT); buildYard(w, plan, h); }
   w.place(IDENT);
+  if (options.style !== 'halls') buildLandmarks(w, plan, feat);
   buildKeep(w, plan, feat, rng);
   for (const st of plan._stalls) buildStall(w, st, feat, new Rng(st.trade * 131 + 7));
   w.place(IDENT);
@@ -106,8 +110,15 @@ export function buildWorld(seed = 1, options = {}) {
   // the barge that drifts down the canal and comes round again
   const bw = new WorldBatches(uvScaleOf); buildBarge(bw, new Rng(5));
   const barge = new THREE.Group(); barge.name = 'barge'; barge.rotation.order = 'YXZ'; bw.commit(barge, look); group.add(barge);
+  // mill wheel and windmill sails
+  for (const sp of spinners) {
+    const sw = new WorldBatches(uvScaleOf); sp.build(sw);
+    const holder = new THREE.Group(); holder.name = 'spinner'; holder.position.set(sp.pos[0], sp.pos[1], sp.pos[2]); holder.rotation.y = sp.yawDeg * DEG;
+    sp.wheel = new THREE.Group(); sw.commit(sp.wheel, look); holder.add(sp.wheel); group.add(holder);
+  }
   const canal = plan._canalSmooth, mid = (canal.length - 1) * 2;
   const update = (dt, time) => {
+    for (const sp of spinners) sp.wheel.rotation.z = time * sp.speed;
     const sAlong = ((time * 0.55) % 260 + 260) % 260 - 130 + mid;
     const i = Math.min(canal.length - 2, Math.max(0, Math.floor(sAlong / 4))), u = sAlong / 4 - i, a = canal[i], b = canal[i + 1];
     barge.position.set(a[0] + (b[0] - a[0]) * u + 1.4, WATER_LEVEL + Math.sin(time * 1.1) * 0.02, a[1] + (b[1] - a[1]) * u);

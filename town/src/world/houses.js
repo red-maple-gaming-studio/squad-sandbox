@@ -6,6 +6,7 @@ import { add, sub, mul, lerp3, cross, norm, len, up, lerp, cmul, clerp, WHITE, e
 import { workshop } from './props.js';
 
 const Plasters = TOWN.plasters, Paints = TOWN.paints, Roofs = TOWN.roofs;
+const ROOF_OF = { smith: 'clay' };   // the smithy sheet: fired clay over the forge
 const Glass = TOWN.glass, GlassLit = [0.95, 0.72, 0.38];
 const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
 
@@ -18,8 +19,9 @@ export function buildHouse(w, h, feat) {
   const m = mmul(trs([h.pos[0], 0, h.pos[1]], euler(0, h.yawDeg, 0)), euler(rng.range(-1.1, 1.1), 0, rng.range(-1.1, 1.1)));
   w.place(m);
   const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter(TOWN.oak, 0.06), paint = rng.pickFrom(Paints);
-  const roofPick = rng.pickFrom(Roofs), clay = roofPick === 'clay', roofTint = rng.jitter(clay ? TOWN.clay : roofPick, 0.03);
-  const thatch = h.kind === 'stable' || (h.storeys === 1 && rng.chance(0.5));
+  const roofWant = h.roof ?? ROOF_OF[h.kind];      // a landmark may fix its roof; everything else takes what the dice give
+  const roofPick = rng.pickFrom(Roofs), clay = roofWant ? roofWant === 'clay' : roofPick === 'clay', roofTint = rng.jitter(clay ? TOWN.clay : roofPick === 'clay' ? TOWN.keepRoof : roofPick, 0.03);
+  const thatch = (h.kind === 'stable' || (h.storeys === 1 && rng.chance(0.5))) && !roofWant;
   const style = rng.int(0, 3), hw = h.w * 0.5, hd = h.d * 0.5;
   let y = 0, doorX = h.kind === 'inn' ? 0 : rng.range(-hw + 1.2, hw - 1.2);
   if (h.kind === 'shop') doorX = rng.chance(0.5) ? hw - 1.1 : -hw + 1.1;
@@ -29,7 +31,7 @@ export function buildHouse(w, h, feat) {
   for (let s = 0; s < h.storeys; s++) {
     const H = s === 0 ? rng.range(2.9, 3.2) : rng.range(2.5, 2.8);
     const jf = 0.42 * s, js = 0.12 * s, x0 = -hw - js, x1 = hw + js, z0 = -hd, z1 = hd + jf;
-    const stoneFloor = s === 0 && (h.kind === 'inn' || h.kind === 'smith' || rng.chance(0.25));
+    const stoneFloor = s === 0 && (h.kind === 'inn' || h.kind === 'smith' || h.stone === true || rng.chance(0.25));
     const FL = [x1, y, z1], FR = [x0, y, z1], BL = [x0, y, z0], BR = [x1, y, z0];
     const openFront = open && s === 0;
     if (s === 0) {

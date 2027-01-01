@@ -183,10 +183,12 @@ export function buildGreenery(w, plan, rng) {
     const straw = !rng.chance(0.5), b = w.B(straw ? 'straw' : 'fields');
     b.color = straw ? rng.jitter([0.95, 0.92, 0.7], 0.05) : rng.jitter([0.85, 0.8, 0.7], 0.05);
     b.pushAt([c[0], 0.02, c[1]], rng.range(0, 180)); const fw = rng.range(14, 26), fl = rng.range(24, 44);
-    b.quad([-fw, 0, -fl], [-fw, 0, fl], [fw, 0, fl], [fw, 0, -fl]);
+    // no field under the town gate and its wall (the dice are still thrown, so the other fields stay where they were)
+    const clear = plan._gate && Math.hypot(c[0] - plan._gate[0], c[1] - plan._gate[1]) < 62;
+    if (!clear) b.quad([-fw, 0, -fl], [-fw, 0, fl], [fw, 0, fl], [fw, 0, -fl]);
     // furrows, so a field reads as worked land from above
     const fur = w.B('furrows'); fur.xf = b.xf; fur.color = straw ? [0.8, 0.74, 0.5] : [0.62, 0.56, 0.46];
-    for (let x = -fw + 1; x < fw; x += 2.4) fur.quad([x, 0.004, -fl + 0.5], [x, 0.004, fl - 0.5], [x + 0.5, 0.004, fl - 0.5], [x + 0.5, 0.004, -fl + 0.5]);
+    if (!clear) for (let x = -fw + 1; x < fw; x += 2.4) fur.quad([x, 0.004, -fl + 0.5], [x, 0.004, fl - 0.5], [x + 0.5, 0.004, fl - 0.5], [x + 0.5, 0.004, -fl + 0.5]);
     fur.xf = IDENT; b.pop();
   }
 }

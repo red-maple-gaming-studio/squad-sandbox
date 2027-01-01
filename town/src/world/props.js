@@ -180,7 +180,7 @@ export function cart(w, p, yaw, rng, load, shafts = true) {
 }
 
 export function well(w, p) {
-  const st = w.B('stone'), pk = w.B('planks'), sl = w.B('slate'), pl = w.B('plain');
+  const st = w.B('stone'), pk = w.B('planks'), sl = w.B('planks'), pl = w.B('plain');   // the well sheet: a wood-shingle roof
   st.color = WHITE; st.baseShade = 0.75;
   st.lathe(p, [[1.05, 0], [1.0, 0.85], [0.75, 0.85], [0.75, 0.2]], 12); st.baseShade = 1;
   pl.color = [0.12, 0.2, 0.24]; pl.cylinder(add(p, up(0.2)), 0.76, 0.02, 12);
@@ -188,7 +188,7 @@ export function well(w, p) {
   pk.rod(add(p, [-1.1, 1.9, 0]), add(p, [1.25, 1.9, 0]), 0.07, 7); pk.beam(add(p, [1.25, 1.9, 0]), add(p, [1.25, 1.6, 0.2]), 0.03, 0.03);
   pl.color = [0.6, 0.52, 0.36]; pl.rod(add(p, [0, 1.9, 0]), add(p, [0, 1.05, 0]), 0.015, 4);
   pk.color = Wood; pk.cylinder(add(p, [0, 0.82, 0]), 0.16, 0.26, 8, 0.19);
-  sl.color = [1, 0.95, 0.9]; sl.pushAt(add(p, up(2.5)), 0); sl.gable([0, 0, 0], 2.3, 1.5, 0.75, 0.2); sl.pop();
+  sl.color = [0.74, 0.58, 0.42]; sl.pushAt(add(p, up(2.5)), 0); sl.gable([0, 0, 0], 2.3, 1.5, 0.75, 0.2); sl.pop();
   // close the little roof's ends
   pk.color = DarkWood; for (const s of [-1, 1]) { const a = add(p, [s * 1.15, 2.5, -0.75]), b = add(p, [s * 1.15, 2.5, 0.75]), c = add(p, [s * 1.15, 3.25, 0]); if (s > 0) pk.tri(a, c, b); else pk.tri(b, c, a); }
 }
