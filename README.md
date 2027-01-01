@@ -69,19 +69,25 @@ Credits:
 
 ## Clan Battle 3D (`battle3d.html`)
 
-Two squads of seven face each other on two 3x3 boards, as in Clan Fields, and take turns to attack. All 35 Tier 1 units
+Two squads of up to seven face each other on two 3x3 boards, as in Clan Fields, and take turns to attack once you press **Start**. All 35 Tier 1 units
 of the five clans are there as 3D figures, each with an idle, a walk and an attack. Pick the clan on each side in the top bar;
 **Roster** lines all 35 up, each showing its walk and its attack in turn. Same ink-and-paper look as the town.
 
 | Key | What it does |
 |---|---|
-| `P` or `Enter` | Play or hold the battle |
+| `P`, `Enter` or `Space` | Start the fight, pause it, go on after a pause (buttons **Start** and **Pause**) |
+| `X` | Stop the fight: everyone back to their tile (button **Stop**) |
 | `T` | The roster: all 35 units on parade |
 | `L` | Unit names |
 | `1` `2` | The whole field, close to the unit whose turn it is |
 | Drag, `W A S D`, arrows, wheel, `Q` `E` | Pan, zoom, turn (one finger and pinch on a touch screen) |
 | `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
-| `Space` `R` | Pause everything, start again |
+| `R` | Load the page again |
+
+Arranging the squads (only while the fight is stopped): the **Squads** panel lists the seven units of each side.
+Drag a unit from the panel onto a tile of its own board, drag a unit on the board to another tile (two units swap places),
+or drag it off the board to take it out. A click on a name in the panel also puts the unit on or takes it off.
+A role with nobody on the board misses its turn; a fight needs at least one unit on each side. Picking another clan gives that side its seven in their usual places.
 
 How it is made:
 

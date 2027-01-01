@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="nav.css?v=1">
 <link rel="stylesheet" href="town/town.css?v=1">
-<link rel="stylesheet" href="battle3d/battle3d.css?v=1">
+<link rel="stylesheet" href="battle3d/battle3d.css?v=2">
 <script src="nav.js?v=2" defer></script>
 </head>
 <body class="town">
@@ -22,7 +22,10 @@
     <label class="pick">Left <select id="clan-left" aria-label="Clan on the left"></select></label>
     <label class="pick">Right <select id="clan-right" aria-label="Clan on the right"></select></label>
     <span class="gap"></span>
-    <button type="button" id="b-play" data-do="play" aria-pressed="true" title="Play or hold the battle (P)">Play</button>
+    <button type="button" id="b-start" data-do="start" aria-pressed="false" title="Start the fight, or go on after a pause (P)">Start</button>
+    <button type="button" id="b-pause" data-do="pause" aria-pressed="false" title="Pause the fight where it is (P or Space)">Pause</button>
+    <button type="button" id="b-stop" data-do="stop" aria-pressed="true" title="Stop the fight: everyone back to their tile (X)">Stop</button>
+    <span class="gap"></span>
     <button type="button" id="b-roster" data-do="roster" aria-pressed="false" title="All 35 units on parade (T)">Roster</button>
     <button type="button" data-do="board" title="The whole field (1)">Field</button>
     <button type="button" data-do="close" title="Close to the unit whose turn it is (2)">Close</button>
@@ -34,17 +37,31 @@
   </div>
 </header>
 
+<aside id="squads" class="panel squads" aria-label="Squads" hidden>
+  <button type="button" id="squads-fold" class="squads-head" aria-expanded="true" aria-controls="squads-body">Squads</button>
+  <div id="squads-body">
+    <div class="squads-side"><h2 id="squads-name-0"></h2><div class="chips" id="chips-0"></div></div>
+    <div class="squads-side"><h2 id="squads-name-1"></h2><div class="chips" id="chips-1"></div></div>
+    <p id="squads-tip"></p>
+  </div>
+</aside>
+<div id="ghost" class="ghost" aria-hidden="true" hidden></div>
+
 <div id="loading" class="panel loading" role="status"><b>Clan Battle</b><span id="loading-text">Loading</span></div>
 <div id="note" class="panel note" role="status" hidden></div>
 <div id="fps" class="panel fps" hidden></div>
-<div id="hint" class="panel hint" hidden>H help · P play or hold · T roster · 1 field · 2 close · L names · N dusk</div>
+<div id="hint" class="panel hint" hidden>H help · P start or pause · X stop · T roster · 1 field · 2 close · L names · N dusk</div>
 
 <section id="help" class="panel help" aria-label="Help" hidden>
   <h2>Clan Battle</h2>
   <h3>The battle</h3>
   <p>Two squads of seven stand on 3 by 3 tiles. Pick a clan for each side at the top. The units take turns: fighters,
      pikemen, axemen and riders walk in, strike and walk back; bowmen, novices and medics act from their tile.<br>
-     <kbd>P</kbd> play or hold · <kbd>Space</kbd> pause everything · <kbd>R</kbd> start again</p>
+     <kbd>P</kbd> or <kbd>Space</kbd> start or pause · <kbd>X</kbd> stop, everyone back to their tile · <kbd>R</kbd> load the page again</p>
+  <h3>The squads</h3>
+  <p>While the fight is stopped, the Squads panel lists the seven units of each side. Drag one from the panel onto a tile of its own
+     board, drag a unit on the board to another tile (two units swap), or drag it off the board to take it out. A click on a name
+     also puts the unit on or takes it off. A role with nobody on the board misses its turn.</p>
   <h3>The roster</h3>
   <p><kbd>T</kbd> all 35 units on parade, each showing its walk and its attack in turn · <kbd>L</kbd> unit names</p>
   <h3>Looking about</h3>

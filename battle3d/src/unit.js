@@ -59,6 +59,11 @@ export class Unit {
     if (this.horse) this.horse.place(this.pos, yaw); else this.nextIdle(true);
     this.hideProps();
   }
+  /** Held by the pointer while the squads are being arranged: stands wherever it is put. */
+  carry(p) {
+    this.pos = new V3(p.x, 0, p.z); this.home = this.pos.clone();
+    if (this.horse) this.horse.place(this.pos, this.yaw); else { const a = this.actor; a.position = this.pos.clone(); a.resetFeet(); }
+  }
   hide() { this.shown = false; this.game.crowd.hide(this.actor.slot); if (this.horse) this.horse.hide(); }
   hideProps() { for (let k = 0; k < 6; k++) this.game.crowd.setProp(this.actor.slot, k, new V3(0, -50, 0), Q.identity, 0); }
 

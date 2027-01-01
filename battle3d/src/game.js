@@ -23,7 +23,7 @@ export class Game {
 
   async init(canvas, options) {
     const say = options.progress || (() => {});
-    this.time = 0; this.paused = false; this.fps = 60; this.onNote = null;
+    this.time = 0; this.fps = 60; this.onNote = null;
     this.stage = new Stage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
     this.rig.pitch = d => 15 + 27 * Math.min(1, Math.max(0, (d - 10) / 80));   // lower than the town's view: there are no roofs to see over
@@ -38,30 +38,104 @@ export class Game {
     // every unit exists twice, once for each side, so any clan can face any clan (itself included)
     this.units = [0, 1].map(side => UNITS.map(d => new Unit(this, d, side)));
     this.clan = [options.left || 'ly', options.right || 'red'];
-    this.mode = 'battle'; this.playing = true; this.turn = 0; this.gap = 1.2; this.active = null; this.rosterClock = 0; this.rosterNext = 0;
+    this.mode = 'battle'; this.fight = 'stopped'; this.turn = 0; this.onChange = null;   // fight: 'stopped' | 'running' | 'paused'
+    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(CELL - 0.14, CELL - 0.14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6fd06a, transparent: true, opacity: 0.5, depthWrite: false }));
+    this.mark.visible = false; this.mark.renderOrder = 5; this.scene.add(this.mark); this.gap = 1.2; this.active = null; this.rosterClock = 0; this.rosterNext = 0;
     this.rosterOrder = UNITS.map((_, i) => i).sort((a, b) => ((a * 17) % 35) - ((b * 17) % 35));
+    this.resetSide(0); this.resetSide(1);
     this.muster();
     this.viewBoard();
     return this;
   }
 
   // ---------- who stands where ----------
-  squad(side) { return this.units[side].filter(u => u.def.clan === this.clan[side]); }
+  /** The units of a side's clan that stand on its board, and all seven of that clan. */
+  squad(side) { return this.units[side].filter(u => u.def.clan === this.clan[side] && u.cell); }
+  clanUnits(side) { return this.units[side].filter(u => u.def.clan === this.clan[side]); }
+  /** Everyone of the side's clan back on the tile its role starts on. */
+  resetSide(side) { for (const u of this.units[side]) { const f = FORMATION[u.def.slotRole]; u.cell = u.def.clan === this.clan[side] ? { col: f[0], row: f[1] } : null; } }
+  stand(u) { const c = cellAt(u.side, u.cell.col, u.cell.row); u.show(new V3(c.x, 0, c.z), u.side === 0 ? -90 : 90); }
+  changed() { if (this.onChange) this.onChange(); }
   /** Stand the chosen clans on the board, or the whole roster on the parade ground. */
   muster() {
     for (const set of this.units) for (const u of set) u.hide();
     this.active = null; this.gap = 1.2;
     if (this.mode === 'roster') {
-      this.units[0].forEach((u, i) => { const clan = Math.floor(i / 7), role = i % 7; u.show(new V3(0, 0, ROSTER_Z).add(ROSTER_RIGHT.mul((role - 3) * ROSTER_DX)).add(ROSTER_AHEAD.mul((2 - clan) * ROSTER_DZ)), ROSTER_YAW); u.cell = null; });
+      this.units[0].forEach((u, i) => { const clan = Math.floor(i / 7), role = i % 7; u.show(new V3(0, 0, ROSTER_Z).add(ROSTER_RIGHT.mul((role - 3) * ROSTER_DX)).add(ROSTER_AHEAD.mul((2 - clan) * ROSTER_DZ)), ROSTER_YAW); });
     } else {
       for (const side of [0, 1]) {
         this.board.banners[side].setColor(CLANS.find(c => c.id === this.clan[side]).banner);
-        for (const u of this.squad(side)) { const [col, row] = FORMATION[u.def.slotRole], c = cellAt(side, col, row); u.cell = { col, row }; u.show(new V3(c.x, 0, c.z), side === 0 ? -90 : 90); }
+        for (const u of this.squad(side)) this.stand(u);
       }
     }
   }
-  setClan(side, id) { this.clan[side] = id; if (this.mode === 'battle') this.muster(); }
-  setMode(mode) { this.mode = mode; this.muster(); if (mode === 'roster') this.viewRoster(); else this.viewBoard(); }
+  setClan(side, id) { this.clan[side] = id; this.resetSide(side); this.fight = 'stopped'; this.turn = 0; if (this.mode === 'battle') this.muster(); this.changed(); }
+
+  // ---------- arranging the squads (only while the fight is stopped) ----------
+  get canArrange() { return this.mode === 'battle' && this.fight === 'stopped'; }
+  /** Where the pointer's ray meets the ground. */
+  groundAt(px, py) {
+    const r = this.stage.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1, 0.5).unproject(this.camera);
+    const o = this.camera.position, dy = v.y - o.y; if (dy > -1e-6) return null;
+    const t = -o.y / dy; return new V3(o.x + (v.x - o.x) * t, 0, o.z + (v.z - o.z) * t);
+  }
+  /** The tile under a point on the ground: { side, col, row } or null. */
+  tileAt(p) {
+    if (!p) return null;
+    const side = p.x > 0 ? 0 : 1, col = Math.round((Math.abs(p.x) - FRONT) / CELL), row = Math.round(p.z / CELL) + 1;
+    return col >= 0 && col <= 2 && row >= 0 && row <= 2 ? { side, col, row } : null;
+  }
+  unitOn(side, col, row) { return this.squad(side).find(u => u.cell.col === col && u.cell.row === row) || null; }
+  /** The unit drawn under a point of the screen, if any. */
+  unitAtScreen(px, py) {
+    const r = this.stage.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(), at = (x, y, z) => { v.set(x, y, z).project(this.camera); return [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top]; };
+    let best = null, bestD = 1e9;
+    for (const u of this.shown()) {
+      const top = u.horse ? 2.3 : 1.8 * u.scale, [x0, y0] = at(u.pos.x, 0, u.pos.z), [x1, y1] = at(u.pos.x, top, u.pos.z), h = Math.max(14, y0 - y1), w = h * (u.horse ? 0.6 : 0.3);
+      if (px < Math.min(x0, x1) - w || px > Math.max(x0, x1) + w || py < y1 - h * 0.1 || py > y0 + h * 0.1) continue;
+      const d = Math.hypot(px - (x0 + x1) / 2, py - (y0 + y1) / 2) - u.pos.z * 0.01; if (d < bestD) { bestD = d; best = u; }
+    }
+    return best;
+  }
+  /** Put a unit on a tile of its own side. Whoever stands there swaps to the tile it came from, or leaves the board. */
+  place(u, col, row) {
+    if (!this.canArrange || u.def.clan !== this.clan[u.side]) return false;
+    const other = this.unitOn(u.side, col, row), from = u.cell;
+    if (other && other !== u) { other.cell = from; if (from) this.stand(other); else other.hide(); }
+    u.cell = { col, row }; this.stand(u); this.changed(); return true;
+  }
+  /** Take a unit off the board. */
+  remove(u) { if (!this.canArrange || !u.cell) return false; u.cell = null; u.hide(); this.changed(); return true; }
+  /** The first empty tile of a side, its role's own tile if that is free. */
+  freeTile(u) {
+    const f = FORMATION[u.def.slotRole], list = [[f[0], f[1]]];
+    for (let col = 0; col < 3; col++) for (let row = 0; row < 3; row++) list.push([col, row]);
+    const t = list.find(([c, r]) => !this.unitOn(u.side, c, r)); return t ? { col: t[0], row: t[1] } : null;
+  }
+  /** Light a tile up while something is dragged over it (null to put it out). */
+  markTile(tile, ok = true) {
+    this.mark.visible = !!tile; if (!tile) return;
+    const c = cellAt(tile.side, tile.col, tile.row); this.mark.position.set(c.x, 0.075, c.z); this.mark.material.color.set(ok ? 0x6fd06a : 0xd05a4a);
+  }
+
+  // ---------- start, pause, stop ----------
+  start() {
+    if (this.mode !== 'battle') return;
+    if (this.fight === 'stopped') {
+      if (!this.squad(0).length || !this.squad(1).length) { this.note('Each side needs at least one unit on its board'); return; }
+      this.turn = 0; this.gap = 0.6; this.active = null; this.note('The fight begins');
+    } else if (this.fight === 'paused') this.note('The fight goes on');
+    this.fight = 'running'; this.changed();
+  }
+  pause() { if (this.fight !== 'running') return; this.fight = 'paused'; this.note('Paused'); this.changed(); }
+  /** End the fight: everyone back on their tile, ready to be arranged again. */
+  stop() {
+    if (this.mode !== 'battle') return;
+    const was = this.fight; this.fight = 'stopped'; this.turn = 0; this.active = null;
+    if (was !== 'stopped') { for (const side of [0, 1]) for (const u of this.squad(side)) this.stand(u); this.note('Stopped: drag units to arrange the squads'); }
+    this.changed();
+  }
+  setMode(mode) { this.fight = 'stopped'; this.turn = 0; this.mode = mode; this.markTile(null); this.muster(); this.changed(); if (mode === 'roster') this.viewRoster(); else this.viewBoard(); }
   /** Everything on the field: [{ unit, x, y, z }] for the name labels. */
   shown() { return (this.mode === 'roster' ? this.units[0] : [...this.squad(0), ...this.squad(1)]).filter(u => u.shown); }
 
@@ -69,7 +143,8 @@ export class Game {
   nextTurn() {
     const n = this.turn++, side = n % 2, role = TURN_ORDER[Math.floor(n / 2) % 7];
     const me = this.squad(side).find(u => u.def.slotRole === role), foes = this.squad(1 - side);
-    if (!me || !foes.length) return;
+    if (!foes.length || !this.squad(side).length) { this.stop(); return; }
+    if (!me) return;   // nobody of that role on the board: the turn passes
     let target;
     if (me.kit.ranged) target = foes[(n * 7 + 3) % foes.length];
     else target = foes.slice().sort((a, b) => (Math.abs(a.cell.row - me.cell.row) * 10 + a.cell.col) - (Math.abs(b.cell.row - me.cell.row) * 10 + b.cell.col))[0];   // the first one in its own row
@@ -119,19 +194,17 @@ export class Game {
   viewBoard() { this.rig.jumpTo(new V3(0, 1, 0.4), 50, 0); }
   viewRoster() { this.rig.jumpTo(new V3(0, 1, ROSTER_Z).add(ROSTER_AHEAD.mul(1.5)), 66, ROSTER_YAW + 180); }
   viewClose() { const u = this.active || this.shown()[0]; if (u) { this.rig.jumpTo(new V3(u.pos.x, 1, u.pos.z), 14); this.rig.tracking = () => u.pos; } }
-  togglePlay() { this.playing = !this.playing; this.note(this.playing ? 'The battle goes on' : 'Holding: units stand until Play'); }
   toggleDusk() { this.stage.toggleDusk(); this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
   toggleSound() { this.sound.start(); this.sound.setMuted(!this.sound.muted); this.note(this.sound.muted ? 'Sound off' : 'Sound on'); }
-  togglePause() { this.paused = !this.paused; this.note(this.paused ? 'Paused' : 'Running'); }
 
   // ---------- frame ----------
   frame(real) {
     real = Math.min(real, 0.1); this.fps += (1 / Math.max(1e-4, real) - this.fps) * 0.05;
-    const dt = this.paused ? 0 : Math.min(real, 0.05), rig = this.rig, stage = this.stage;
+    const dt = this.fight === 'paused' ? 0 : Math.min(real, 0.05), rig = this.rig, stage = this.stage;
     if (dt > 0) {
       this.time += dt;
       if (this.mode === 'roster') this.rosterDemo(dt);
-      else if (this.playing && !this.active) { this.gap -= dt; if (this.gap <= 0) this.nextTurn(); }
+      else if (this.fight === 'running' && !this.active) { this.gap -= dt; if (this.gap <= 0) this.nextTurn(); }
       for (const set of this.units) for (const u of set) u.tick(dt);
     }
     rig.tick(Math.min(real, 0.05));

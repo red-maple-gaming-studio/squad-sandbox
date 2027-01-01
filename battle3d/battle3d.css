@@ -4,4 +4,29 @@
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; padding: 0 6px; font-size: 11px; line-height: 1.5; white-space: nowrap; color: var(--ink);
   background: rgba(237, 222, 189, 0.85); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); will-change: transform; }
-@media (max-width: 900px), (max-height: 480px) { .pick { font-size: 12px; padding: 2px 5px; } .label { font-size: 10px; } }
+.tools button:disabled { opacity: 0.45; cursor: default; }
+.squads { position: fixed; left: 8px; top: 56px; width: 236px; z-index: 4; box-sizing: border-box; max-height: calc(100% - 108px); overflow: auto; user-select: none; -webkit-user-select: none; }
+.squads-head { display: block; width: 100%; font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); background: none; border: 0; padding: 4px 10px; text-align: left; cursor: pointer; }
+.squads-head::after { content: '▾'; float: right; }
+.squads-head[aria-expanded="false"]::after { content: '▸'; }
+#squads-body { padding: 0 8px 6px; }
+.squads-side h2 { margin: 4px 0 3px; font-size: 12px; font-weight: 700; border-top: 1px solid var(--rule); padding-top: 4px; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.chip { font: inherit; font-size: 12px; line-height: 1.5; color: var(--ink); background: transparent; border: 1px dashed var(--rule); border-radius: 2px; padding: 1px 4px; cursor: grab; touch-action: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; opacity: 0.7; }
+.chip::before { content: '○ '; }
+.chip.on { background: #f6ebd0; border-style: solid; opacity: 1; }
+.chip.on::before { content: '● '; }
+.chip:disabled { cursor: default; opacity: 0.5; }
+.chip:focus-visible { outline: 2px solid #8a3b24; }
+#squads-tip { margin: 6px 0 0; font-size: 11px; line-height: 1.35; color: #6b5744; }
+.ghost { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; padding: 1px 8px; font-size: 12px; white-space: nowrap; color: #f6ebd0; background: #5a3d28; border-radius: 2px; will-change: transform; }
+/* small screens: the panel is a strip along the bottom, so it does not cover the boards */
+@media (max-width: 900px), (max-height: 480px) {
+  .squads { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; max-height: 45%; }
+  .squads-head { padding: 1px 10px; font-size: 13px; }
+  #squads-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding-bottom: 4px; }
+  .squads-side h2 { margin: 0 0 2px; padding-top: 2px; }
+  .chips { grid-template-columns: repeat(4, 1fr); } .chip { font-size: 11px; padding: 1px 2px; } .chip::before { content: ''; } .chip.on::before { content: ''; }
+  #squads-tip { display: none; }
+  .pick { font-size: 12px; padding: 2px 5px; } .label { font-size: 10px; } }
