@@ -11,6 +11,11 @@ const SKIN_PARS = `
   uniform highp sampler2D uBones;
   attribute vec4 boneIndex; attribute vec4 boneWeight;
   attribute float aSlot; attribute vec3 aHsv; attribute vec3 aTint;
+  uniform float uTime; attribute float aSway;   // aSway: how freely a vertex of loose cloth moves (0 where a part has none)
+  vec3 swayed(vec3 p) {
+    if (aSway > 0.0) { float ph = p.x * 2.1 + p.z * 1.7 + aSlot * 1.3; p.xz += vec2(sin(uTime * 2.2 + ph), cos(uTime * 1.7 + ph * 1.3)) * (0.04 * aSway); }
+    return p;
+  }
   varying vec3 vHsv; varying vec3 vTint;
   mat4 boneMatrix(float bone) {
     int x = int(bone) * 3, y = int(aSlot);
@@ -22,11 +27,11 @@ const SKIN_PARS = `
   }`;
 
 function patchVertex(sh, uBones) {
-  sh.uniforms.uBones = uBones;
+  sh.uniforms.uBones = uBones; sh.uniforms.uTime = shared.uTime;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\n' + SKIN_PARS)
     .replace('#include <beginnormal_vertex>', 'mat4 skinM = skinMatrix();\n vec3 objectNormal = normalize(mat3(skinM) * normal);\n vHsv = aHsv; vTint = aTint;')
-    .replace('#include <begin_vertex>', 'vec3 transformed = (skinM * vec4(position, 1.0)).xyz;');
+    .replace('#include <begin_vertex>', 'vec3 transformed = swayed((skinM * vec4(position, 1.0)).xyz);');
 }
 
 export class Crowd {
@@ -42,9 +47,9 @@ export class Crowd {
     // the depth pass (shadows, and the ink outline's depth) skins the same way
     this.depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     this.depthMaterial.onBeforeCompile = sh => {
-      sh.uniforms.uBones = this.uBones;
+      sh.uniforms.uBones = this.uBones; sh.uniforms.uTime = shared.uTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_PARS)
-        .replace('#include <begin_vertex>', 'vec3 transformed = (skinMatrix() * vec4(position, 1.0)).xyz;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = swayed((skinMatrix() * vec4(position, 1.0)).xyz);');
     };
   }
 

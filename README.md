@@ -102,6 +102,8 @@ How it is made:
 - Idle and walk of the units on foot are recorded motion (the town's CMU takes). The arms that hold a weapon or shield are placed by IK on top of it.
 - Attacks are keyed by hand, one per kit: sword, axe, pike, bow, staff, throw, smash and the rider's lance. Each has wind-up, contact, recoil and recovery, and the weapon is snapped onto the point it hits.
 - The horse is built and animated in code (no horse model or recorded horse motion): hooves are planted and stepped by gait, legs solved by IK. The rider's seat is posed by hand.
+- The yard (`board.js`) is built in code from the town's houses, props and materials. Six yard guards stand along the walls; skirts and banners sway in the vertex shader.
+- Everyone is drawn about 7% taller and slimmer than the base body, with a smaller head.
 - Arrows, magic orbs and thrown pouches fly as small props; sparks, dust and sound are made in code.
 - The battle is a show: targets are picked by simple rules and nobody takes damage or falls.
 

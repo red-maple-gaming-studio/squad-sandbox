@@ -62,6 +62,10 @@ export class Game {
     this.fx = new Particles({}); this.scene.add(this.fx.group);
     // every unit exists twice, once for each side, so any clan can face any clan (itself included)
     this.units = [0, 1].map(side => UNITS.map(d => new Unit(this, d, side)));
+    // a few soldiers of the yard stand along the walls and watch
+    const guard = (from, i) => { const d = UNITS.find(u => u.id === from); return { ...d, id: 'guard-' + i, name: 'Yard guard', cloth: { ...d.cloth, body: [0.5, 0.46, 0.4], arms: [0.62, 0.56, 0.46] } }; };
+    this.watchers = [['frost-pikeman', 2.85, 7.75, 180], ['jade-pikeman', -2.85, 7.75, 180], ['red-fighter', 13.3, -3.1, -90], ['jade-bowman', 13.35, 3.3, -90], ['ly-axeman', -13.3, 2.9, 90], ['frost-fighter', -13.35, -3.4, 90]]
+      .map(([from, x, z, yaw], i) => { const u = new Unit(this, guard(from, i), 0); u.show(new V3(x, 0, z), yaw); return u; });
     this.clan = [options.left || 'ly', options.right || 'red'];
     this.mode = 'battle'; this.fight = 'stopped'; this.turn = 0; this.onChange = null;   // fight: 'stopped' | 'running' | 'paused'
     this.mark = new THREE.Mesh(new THREE.PlaneGeometry(CELL - 0.14, CELL - 0.14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6fd06a, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -220,7 +224,7 @@ export class Game {
 
   // ---------- views and switches ----------
   viewBoard() { this.rig.jumpTo(new V3(this.boardShift || 0, 1, 0.6), 54, 0); }
-  viewRoster() { this.rig.jumpTo(new V3(0, 1, ROSTER_Z).add(ROSTER_AHEAD.mul(1.5)), 66, ROSTER_YAW + 180); }
+  viewRoster() { this.rig.jumpTo(new V3(0, 1, ROSTER_Z).add(ROSTER_AHEAD.mul(1.5)), 54, ROSTER_YAW + 180); }
   viewClose() { const u = this.active || this.shown()[0]; if (u) { this.rig.jumpTo(new V3(u.pos.x, 1, u.pos.z), 14); this.rig.tracking = () => u.pos; } }
   toggleDusk() { this.stage.toggleDusk(); this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
   toggleSound() { this.sound.start(); this.sound.setMuted(!this.sound.muted); this.note(this.sound.muted ? 'Sound off' : 'Sound on'); }
@@ -234,6 +238,7 @@ export class Game {
       if (this.mode === 'roster') this.rosterDemo(dt);
       else if (this.fight === 'running' && !this.active) { this.gap -= dt; if (this.gap <= 0) this.nextTurn(); }
       for (const set of this.units) for (const u of set) u.tick(dt);
+      for (const u of this.watchers) u.tick(dt);
     }
     rig.tick(Math.min(real, 0.05));
     const focus = rig.sFocus, buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());

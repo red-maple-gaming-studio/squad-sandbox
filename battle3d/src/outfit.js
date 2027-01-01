@@ -115,10 +115,12 @@ function shield(m, kind, o = {}) {
  * (and below the knee, its calf). The colour comes from the instance tint.
  * o: { top, bottom (heights in metres at the rest pose), r0, r1 (radius at the top and at the hem), ragged, open }
  */
+// everyone is drawn a little taller and slimmer than the base body, with a smaller head: longer, more elegant figures
+const TALL = 1.07, SLIM = 0.93;
 function skirt(rig, o) {
   const P = rig.restWorldPos, pel = P[rig.pelvis], leftSign = Math.sign(P[rig.thighL].x) || -1, knee = P[rig.calfL].y;
   const sides = 16, rings = 8, squash = 0.76, n = (rings + 1) * (sides + 1);
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = new Uint8Array(n * 4), wgt = new Uint8Array(n * 4), index = [];
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3), sway = new Float32Array(n), idx = new Uint8Array(n * 4), wgt = new Uint8Array(n * 4), index = [];
   let seed = 7; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const hem = []; for (let s = 0; s < sides; s++) hem.push(o.ragged ? rnd() : 0.5); hem.push(hem[0]);
   for (let r = 0; r <= rings; r++) {
@@ -128,7 +130,7 @@ function skirt(rig, o) {
       const drop = o.ragged ? (hem[s] - 0.5) * o.ragged * t : 0, y = o.top + (o.bottom - o.top) * t + drop * (o.top - o.bottom);
       const rad = (o.r0 + (o.r1 - o.r0) * Math.pow(t, 0.8)) * (1 + (o.ragged ? (hem[s] - 0.5) * 0.08 * t : 0));
       pos[i * 3] = pel.x + cx * rad; pos[i * 3 + 1] = y; pos[i * 3 + 2] = pel.z + 0.01 + sz * rad * squash;
-      nrm[i * 3] = cx; nrm[i * 3 + 1] = 0.25; nrm[i * 3 + 2] = sz;
+      nrm[i * 3] = cx; nrm[i * 3 + 1] = 0.25; nrm[i * 3 + 2] = sz; sway[i] = Math.pow(t, 1.6);   // the hem swings, the waist does not
       const shade = 1 - 0.2 * t + (s % 2 ? 0.05 : -0.03) * t; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = shade;
       // weights: pelvis at the waist; lower down, each side goes with its leg
       const below = Math.max(0, Math.min(1, (pel.y - y) / (pel.y - o.bottom + 1e-4))), leg = Math.min(0.94, below * 1.15);
@@ -144,7 +146,7 @@ function skirt(rig, o) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
   g.setAttribute('boneIndex', new THREE.BufferAttribute(idx, 4)); g.setAttribute('boneWeight', new THREE.BufferAttribute(wgt, 4, true));
   g.setIndex(index);
   return g;
@@ -181,7 +183,7 @@ const pouchPiece = () => cached('pouch', () => rigid(piece(m => { m.color = COL.
 export function dressUnit(assets, crowd, actor, d) {
   const p = d.female ? 'F_' : 'M_', s = actor.slot, rig = actor.rig, parts = assets.parts, tex = assets.tex, P = b => rig.restWorldPos[b];
   const one = [0, 1, 1], B = d.build || {};
-  actor.scale = B.scale ?? 1; actor.stoop = B.stoop ?? 0;
+  actor.scale = (B.scale ?? 1) * TALL; actor.stoop = B.stoop ?? 0;
 
   // clothes: the pack's textures are drained of colour and tinted, so every clan gets exactly its own colours
   const cloth = (part, t, col, k = 2.3, sat = 0.12) => { if (parts[p + part]) crowd.addPart(s, parts[p + part], tex[t], [0, sat, 1], lin(col, k)); };
@@ -213,7 +215,7 @@ export function dressUnit(assets, crowd, actor, d) {
 
   // build: thicken or slim each bone across its length
   const girth = []; for (let i = 0; i < rig.count; i++) girth.push([1, 1, 1]);
-  const G = (bone, f) => { girth[bone] = [f, 1, f]; }, torso = B.torso ?? 1, belly = B.belly ?? 1, limbs = B.limbs ?? 1, head = B.head ?? 1;
+  const G = (bone, f) => { girth[bone] = [f, 1, f]; }, torso = (B.torso ?? 1) * SLIM, belly = B.belly ?? 1, limbs = (B.limbs ?? 1) * SLIM, head = (B.head ?? 1) * 0.93;
   G(rig.pelvis, torso * (1 + (belly - 1) * 0.6)); G(rig.spine1, torso * belly); G(rig.spine2, torso * (1 + (belly - 1) * 0.7)); G(rig.spine3, torso); G(rig.neck, 1 + (torso - 1) * 0.5);
   for (const b of [rig.upArmL, rig.upArmR, rig.loArmL, rig.loArmR, rig.calfL, rig.calfR]) G(b, limbs);
   G(rig.thighL, limbs * (1 + (belly - 1) * 0.3)); G(rig.thighR, limbs * (1 + (belly - 1) * 0.3));
