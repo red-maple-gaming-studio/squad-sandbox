@@ -98,48 +98,54 @@ export function mug(b, c, s = 1) {
   b.beam(mul([0.045, 0.09, 0], s), mul([0.078, 0.085, 0], s), 0.012 * s, 0.012 * s); b.beam(mul([0.078, 0.09, 0], s), mul([0.078, 0.03, 0], s), 0.012 * s, 0.012 * s); b.beam(mul([0.078, 0.03, 0], s), mul([0.044, 0.03, 0], s), 0.012 * s, 0.012 * s);
 }
 
-/** kind 0: green broadleaf, 1: turning gold, 2: grey-green willow. */
+/** After the tree sheets. kind 0: a broad olive oak, 1: the same turning gold, 2: a dark pine on a red trunk. */
 export function tree(w, p, rng, size = 1, kind = 0) {
-  const tb = w.B('timber'), fol = w.B('foliage');
-  const h = rng.range(3.2, 5) * size, lean = [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)];
-  tb.color = rng.jitter([0.62, 0.52, 0.42], 0.06); tb.baseShade = 0.7;
-  const mid = add(add(p, up(h * 0.5)), mul(lean, 0.3)), top = add(add(p, up(h)), lean);
-  // the sheets: an oak has a short, thick, flaring trunk; a pine a straight reddish one
-  const girth = kind === 2 ? 0.8 : 1.45; if (kind === 2) tb.color = [tb.color[0] * 1.2, tb.color[1] * 0.86, tb.color[2] * 0.74];
-  tb.lathe(p, [[0.62 * size * girth, 0], [0.4 * size * girth, 0.22 * size], [0.3 * size * girth, 0.7 * size]], 8);
-  tb.rod(p, mid, 0.3 * size * girth, 8, 0.22 * size * girth); tb.baseShade = 1; tb.rod(mid, top, 0.22 * size * girth, 7, 0.12 * size * girth);
-  const leaf = kind === 1 ? rng.jitter(TOWN.autumnLeaf, 0.08) : kind === 2 ? rng.jitter(TOWN.pineLeaf, 0.05) : rng.jitter(TOWN.oakLeaf, 0.07);
+  const tb = w.B('timber'), fol = w.B('foliage'), h = rng.range(3.2, 4.4) * size, turn = rng.range(0, 6.283);
+  const around = (a, r, y) => add(p, [Math.cos(a) * r * size, y, Math.sin(a) * r * size]);
+  const roots = (r, n) => { for (let i = 0; i < n; i++) { const a = turn + (i / n) * 6.283 + rng.range(-0.3, 0.3); tb.rod(around(a, r * 0.7, 0.42 * size), around(a, r * rng.range(1.9, 2.5), -0.03), 0.17 * size, 5, 0.05 * size); } };
   if (kind === 2) {
-    // a pine: a narrow cone of drooping tiers on a straight trunk
-    const ph = h * 1.75, tiers = 7; fol.baseShade = 0.5;
-    tb.rod(top, add(p, up(ph)), 0.1 * size, 5, 0.03);
+    const leaf = rng.jitter(TOWN.pineLeaf, 0.04), H = h * 1.95, y0 = h * 0.5, tiers = 9;
+    tb.color = rng.jitter([1.25, 0.78, 0.56], 0.04); tb.baseShade = 0.8;
+    tb.lathe(p, [[0.5 * size, 0], [0.34 * size, 0.35 * size], [0.27 * size, 1.0 * size], [0.2 * size, H * 0.5], [0.03, H * 0.95]], 9); tb.baseShade = 1; roots(0.34, 5);
+    tb.rod(around(turn, 0.2, y0 * 0.75), around(turn, 1.0, y0 * 0.85), 0.05 * size, 4, 0.03 * size); tb.rod(around(turn, 0.8, y0 * 0.83), around(turn + 0.2, 1.3, y0 * 1.05), 0.03 * size, 4, 0.01);
+    // drooping tiers, each a ring of pointed boughs; the lower ones are the darker
     for (let i = 0; i < tiers; i++) {
-      const t = i / tiers, y0 = h * 0.4 + (ph - h * 0.4) * t, r = (1.7 - 1.4 * t) * size, th = (ph - h * 0.4) / tiers * 1.7;
-      fol.color = cmul(leaf, rng.range(0.85, 1.08)); fol.sway = [0, rng.value];
-      fol.lathe(add(p, [lean[0] * t * 0.4, y0, lean[2] * t * 0.4]), [[r * 0.5, -0.1 * size], [r, -0.22 * size], [r * 0.45, th * 0.45], [0.04, th]], 9);
+      const t = i / tiers, r = 1.95 * Math.pow(1 - t, 0.85) + 0.16, y = y0 + (H - y0) * t, th = (H - y0) / tiers, n = Math.max(7, Math.round(15 - t * 8)), off = rng.range(0, 6.283);
+      const top = add(p, [0, y + th * 1.75, 0]), under = add(p, [0, y + th * 0.25, 0]);
+      fol.sway = [0, rng.value];
+      for (let k = 0; k < n; k++) {
+        const a = off + (k / n) * 6.283, d = Math.PI / n, R = r * rng.range(0.88, 1.1), tip = around(a, R, y - 0.16 * size), l = around(a - d, r * 0.66, y + th * 0.3), q = around(a + d, r * 0.66, y + th * 0.3);
+        fol.color = cmul(leaf, (0.8 + t * 0.4) * rng.range(0.88, 1.12)); fol.tri(top, tip, l); fol.tri(top, q, tip);
+        fol.color = cmul(leaf, 0.45); fol.tri(under, l, tip); fol.tri(under, tip, q);
+      }
     }
-    fol.sway = [0, 0]; fol.baseShade = 1; return;
+    fol.sway = [0, 0]; return;
   }
-  // an oak: one big rounded crown with smaller clumps round it
-  fol.color = leaf; fol.sway = [0, rng.value]; fol.baseShade = 0.58;
-  fol.blob(add(top, up(0.45 * size)), mul([1.85, 1.2, 1.85], size), rng.int(0, 999), 0.24, 6, 10, 0.5);
-  const clumps = rng.int(5, 8);
-  for (let i = 0; i < clumps; i++) {
-    const c = add(top, mul([rng.range(-1.3, 1.3) * 1.3, rng.range(-0.5, 1.3) * 0.8, rng.range(-1.3, 1.3) * 1.3], size));
-    tb.rod(add(mid, mul(sub(top, mid), rng.range(0.3, 0.9))), c, 0.14 * size, 5, 0.04);
-    fol.color = cmul(leaf, rng.range(0.82, 1.12)); fol.sway = [0, rng.value]; fol.baseShade = 0.62;
-    const radii = mul([rng.range(1.0, 1.6), rng.range(0.8, 1.2), rng.range(1.0, 1.6)], size);
-    fol.blob(c, radii, rng.int(0, 999), 0.28, 5, 8, 0.5);
-  }
+  const leaf = kind === 1 ? rng.jitter(TOWN.autumnLeaf, 0.05) : rng.jitter(TOWN.oakLeaf, 0.05), fork = h * 0.5, cy = h * 1.12;
+  // a short heavy trunk, flaring into roots, that forks into spreading limbs
+  tb.color = rng.jitter([1.12, 1.24, 1.34], 0.04); tb.baseShade = 0.8;
+  tb.lathe(p, [[0.72 * size, 0], [0.5 * size, 0.28 * size], [0.38 * size, 0.8 * size], [0.36 * size, fork], [0.2 * size, fork + 0.3 * size], [0, fork + 0.35 * size]], 9); tb.baseShade = 1; roots(0.5, 6);
+  const puff = (c, r, k, blue = 0) => {
+    fol.color = [leaf[0] * k * (1 - blue * 0.35), leaf[1] * k * (1 - blue * 0.08), leaf[2] * k * (1 + blue * 0.45)]; fol.baseShade = 0.55; fol.sway = [0, rng.value];
+    fol.blob(c, [r, r * 0.72, r], rng.int(0, 999), 0.13, 6, 9, 0.4);
+  };
+  for (let i = 0; i < 5; i++) { const a = turn + i * 1.2566, e = around(a, 1.25, cy - 0.25 * size); tb.rod(around(a, 0.14, fork - 0.1), e, 0.2 * size, 6, 0.08 * size); }
+  // the crown: cool shaded foliage inside, a ring of round clumps, a second ring above it and a cap
+  puff(add(p, up(cy + 0.1 * size)), 1.75 * size, 0.62, 1);
+  for (let i = 0; i < 7; i++) puff(around(turn + 0.4 + i * 0.8976, rng.range(1.6, 1.95), cy + rng.range(-0.15, 0.2) * size), rng.range(0.82, 1.02) * size, rng.range(0.86, 0.98));
+  for (let i = 0; i < 5; i++) puff(around(turn + i * 1.2566, rng.range(0.9, 1.1), cy + rng.range(0.75, 0.95) * size), rng.range(0.85, 1.0) * size, rng.range(1.0, 1.1));
+  puff(add(p, up(cy + 1.35 * size)), 0.95 * size, 1.14);
+  // one low bough to the side
+  const a = turn + 0.5, e = around(a, 2.1, fork + 0.35 * size); tb.rod(around(a, 0.2, fork * 0.8), e, 0.13 * size, 5, 0.05 * size); puff(add(e, [0, 0.1, 0]), 0.62 * size, 0.92);
   fol.sway = [0, 0]; fol.baseShade = 1;
 }
 
 export function bush(w, p, rng, s = 1) {
   const fol = w.B('foliage'); fol.baseShade = 0.6;
   for (let i = 0; i < 3; i++) {
-    fol.color = rng.jitter([0.85, 0.95, 0.7], 0.1); fol.sway = [0, rng.value];
+    fol.color = rng.jitter(TOWN.oakLeaf, 0.08); fol.sway = [0, rng.value];
     const c = add(p, mul([rng.range(-0.5, 0.5), 0.4, rng.range(-0.5, 0.5)], s));
-    fol.blob(c, mul([0.7, 0.55, 0.7], s * rng.range(0.7, 1.1)), rng.int(0, 999), 0.3, 4, 7, 0.25);
+    fol.blob(c, mul([0.7, 0.55, 0.7], s * rng.range(0.7, 1.1)), rng.int(0, 999), 0.16, 5, 9, 0.25);
   }
   fol.sway = [0, 0]; fol.baseShade = 1;
 }

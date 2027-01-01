@@ -144,7 +144,7 @@ function build(name) {
     case 'foliage':
       return make(name, 256, (u, v, c) => {
         const w = wash(u, v, 111), dab = fbm(u, v, 14, 3, 5);
-        mix(c, [0.27, 0.31, 0.15], [0.55, 0.55, 0.27], sstep(0.3, 0.75, dab) * 0.7 + w * 0.3);
+        mix(c, [0.37, 0.41, 0.2], [0.55, 0.56, 0.29], sstep(0.3, 0.75, dab) * 0.7 + w * 0.3);
       });
   }
   throw new Error('Unknown texture ' + name);

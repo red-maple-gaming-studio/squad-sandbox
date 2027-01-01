@@ -47,7 +47,7 @@ export const TOWN = {
   burgundy: [0.52, 0.13, 0.15], bannerTrim: [0.85, 0.72, 0.5],
   keepStone: [0.86, 0.84, 0.81],
   keepRoof: [1, 1.01, 1.05],
-  oakLeaf: [0.86, 0.84, 0.66], autumnLeaf: [0.98, 0.84, 0.56], pineLeaf: [0.5, 0.62, 0.56],
+  oakLeaf: [1.02, 0.98, 0.76], autumnLeaf: [0.98, 0.84, 0.56], pineLeaf: [0.56, 0.62, 0.5],
 };
 /** Daylight and dusk, [day, dusk]. Day is soft and even, mostly sky; dusk stays warm, with small amber lantern points. */
 export const LIGHT = {
