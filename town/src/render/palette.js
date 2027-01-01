@@ -36,13 +36,16 @@ export const TOWN = {
   square: [1.05, 0.98, 0.86],       // sandy cobbles
   street: [1.03, 0.97, 0.87],
   earth: [1.04, 0.97, 0.85],
+  burgundy: [0.52, 0.13, 0.16], bannerTrim: [0.9, 0.78, 0.42],
+  keepRoof: [1.04, 1.0, 0.95],
+  oakLeaf: [0.86, 0.93, 0.72], autumnLeaf: [1.2, 0.92, 0.5], pineLeaf: [0.6, 0.78, 0.66],
 };
 /** Daylight and dusk. Shadows are soft, short and warm grey-brown, never black; dusk is blue-violet with amber lamps. */
 export const LIGHT = {
   sun: [[1.36, 1.14, 0.84], [0.62, 0.3, 0.2]],
-  sky: [[0.58, 0.53, 0.47], [0.2, 0.19, 0.42]],
-  bounce: [[0.48, 0.42, 0.36], [0.15, 0.12, 0.22]],
-  haze: [[0.93, 0.85, 0.7], [0.27, 0.22, 0.38]],
+  sky: [[0.58, 0.53, 0.47], [0.3, 0.28, 0.58]],
+  bounce: [[0.48, 0.42, 0.36], [0.2, 0.17, 0.32]],
+  haze: [[0.93, 0.85, 0.7], [0.3, 0.25, 0.44]],
   sunHeight: [38, 10],              // degrees above the horizon: afternoon, dusk
   shadow: [0.6, 0.62],              // how dark a cast shadow is, 0..1
   shadowBlur: 5,

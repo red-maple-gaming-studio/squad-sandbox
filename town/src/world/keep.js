@@ -1,4 +1,5 @@
 // The stone keep: curtain wall, round towers, a gatehouse with a real passage, the donjon, banners and pennants.
+import { TOWN } from '../render/palette.js';
 import { add, mul, len, sub, up, down, lerp, cmul, WHITE, euler, lookRotation, translate, mpoint, DEG } from './meshbuilder.js';
 import { haystack, barrel, crate, tree } from './props.js';
 
@@ -37,7 +38,7 @@ export function buildKeep(w, plan, feat, rng) {
     st.lathe(p, [[r + 0.5, 0], [r, 1.6], [r, th], [r + 0.45, th + 0.5], [r + 0.45, th + 1.3], [r + 0.05, th + 1.3], [r + 0.05, th + 0.5], [0, th + 0.5]], 16); st.baseShade = 1;
     for (let i = 0; i < 10; i++) { const a = (i * Math.PI * 2) / 10; st.pushRot(add(add(p, mul([Math.cos(a), 0, Math.sin(a)], r + 0.25)), up(th + 1.7)), euler(0, -a / DEG, 0)); st.box([0, 0, 0], [0.44, 0.8, 1.25]); st.pop(); }
     if (ti % 2 === 0) {
-      sl.color = [0.86, 0.9, 1.02]; sl.lathe(p, [[r + 0.1, th + 0.9], [r * 0.5, th + 4.2], [0, th + 7.2]], 14);
+      sl.color = TOWN.keepRoof; sl.lathe(p, [[r + 0.1, th + 0.9], [r * 0.5, th + 4.2], [0, th + 7.2]], 14);
       pk.color = [0.4, 0.3, 0.22]; pk.rod(add(p, up(th + 7)), add(p, up(th + 9.6)), 0.05, 5);
       pennant(cl, add(p, up(th + 9.5)), ti === 0 ? [0.2, 0.3, 0.62] : [0.68, 0.16, 0.14], rng, 2.4);
       feat.poi(mpoint(m, add(p, up(th + 9))), 'pennant');
@@ -65,8 +66,8 @@ export function buildKeep(w, plan, feat, rng) {
   pk.pushRot([-gate, 0, -hz - 3.3], euler(0, 105, 0)); pk.box([1.0, 2.1, 0], [2.0, 4.2, 0.14]); pk.pop();
   pk.pushRot([gate, 0, -hz - 3.3], euler(0, -105, 0)); pk.box([-1.0, 2.1, 0], [2.0, 4.2, 0.14]); pk.pop();
   // long banners either side of the gate
-  banner(cl, pk, [-gate - 1.7, 9.8, -hz - 3.45], [0.2, 0.3, 0.62], [0.9, 0.78, 0.35], rng);
-  banner(cl, pk, [gate + 1.7, 9.8, -hz - 3.45], [0.68, 0.16, 0.14], [0.9, 0.78, 0.35], rng);
+  banner(cl, pk, [-gate - 1.7, 9.8, -hz - 3.45], TOWN.burgundy, TOWN.bannerTrim, rng);
+  banner(cl, pk, [gate + 1.7, 9.8, -hz - 3.45], TOWN.burgundy, TOWN.bannerTrim, rng);
   feat.poi(mpoint(m, [0, 7.5, -hz - 3.5]), 'banner'); feat.poi(mpoint(m, [0, 2, -hz - 3.5]), 'gate');
   for (const x of [-gate - 0.2, gate + 0.2]) {
     const tp = [x, 3.0, -hz - 3.5]; mt.color = [0.2, 0.2, 0.2]; mt.rod(tp, add(tp, [0, 0.5, -0.3]), 0.03, 5);
@@ -92,7 +93,7 @@ export function buildKeep(w, plan, feat, rng) {
   pk.color = [0.4, 0.3, 0.22]; pk.rod([2, 20.8, dz], [2, 27.5, dz], 0.09, 6);
   pennant(cl, [2, 27.3, dz], [0.72, 0.18, 0.15], rng, 4.2, [0.92, 0.8, 0.36]);
   feat.poi(mpoint(m, [3.5, 26.5, dz + 1]), 'pennant');
-  sl.color = [0.9, 0.92, 1]; sl.pushAt([2, 20.8, dz], 0); sl.gable([0, 0, 0], 9, 8, 3.4, 0.3); sl.pop();
+  sl.color = TOWN.keepRoof; sl.pushAt([2, 20.8, dz], 0); sl.gable([0, 0, 0], 9, 8, 3.4, 0.3); sl.pop();
   st.color = cmul(Stone, 0.9);
   for (const e of [-1, 1]) { const a = [2 + e * 4.5, 20.8, dz - 4], b = [2 + e * 4.5, 20.8, dz + 4], t = [2 + e * 4.5, 24.2, dz]; if (e > 0) st.tri(a, t, b); else st.tri(b, t, a); }
 

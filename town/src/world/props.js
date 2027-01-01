@@ -1,4 +1,5 @@
 // Everyday objects: barrels, crates, firewood, laundry, carts, trees, boats, and the workshops' furniture.
+import { TOWN } from '../render/palette.js';
 import { v3, add, sub, mul, lerp3, cross, norm, len, up, down, cmul, WHITE, euler, trs, mmul, mpoint, translate, fromTo } from './meshbuilder.js';
 
 export const Wood = [0.78, 0.64, 0.46], DarkWood = [0.5, 0.38, 0.27], Iron = [0.28, 0.28, 0.3];
@@ -104,7 +105,21 @@ export function tree(w, p, rng, size = 1, kind = 0) {
   tb.color = rng.jitter([0.62, 0.52, 0.42], 0.06); tb.baseShade = 0.7;
   const mid = add(add(p, up(h * 0.5)), mul(lean, 0.3)), top = add(add(p, up(h)), lean);
   tb.rod(p, mid, 0.3 * size, 7, 0.2 * size); tb.baseShade = 1; tb.rod(mid, top, 0.2 * size, 7, 0.1 * size);
-  const leaf = kind === 1 ? rng.jitter([1.25, 0.95, 0.45], 0.08) : kind === 2 ? rng.jitter([0.75, 0.95, 0.85], 0.06) : rng.jitter([0.95, 1.0, 0.8], 0.08);
+  const leaf = kind === 1 ? rng.jitter(TOWN.autumnLeaf, 0.08) : kind === 2 ? rng.jitter(TOWN.pineLeaf, 0.05) : rng.jitter(TOWN.oakLeaf, 0.07);
+  if (kind === 2) {
+    // a pine: a narrow cone of drooping tiers on a straight trunk
+    const ph = h * 1.75, tiers = 5; fol.baseShade = 0.55;
+    tb.rod(top, add(p, up(ph)), 0.1 * size, 5, 0.03);
+    for (let i = 0; i < tiers; i++) {
+      const t = i / tiers, y0 = h * 0.45 + (ph - h * 0.45) * t, r = (1.55 - 1.2 * t) * size, th = (ph - h * 0.45) / tiers * 1.5;
+      fol.color = cmul(leaf, rng.range(0.85, 1.08)); fol.sway = [0, rng.value];
+      fol.lathe(add(p, [lean[0] * t * 0.4, y0, lean[2] * t * 0.4]), [[r * 0.55, -0.12 * size], [r, 0], [r * 0.5, th * 0.5], [0.04, th]], 8);
+    }
+    fol.sway = [0, 0]; fol.baseShade = 1; return;
+  }
+  // an oak: one big rounded crown with smaller clumps round it
+  fol.color = leaf; fol.sway = [0, rng.value]; fol.baseShade = 0.58;
+  fol.blob(add(top, up(0.5 * size)), mul([2.0, 1.55, 2.0], size), rng.int(0, 999), 0.22, 6, 9, 0.5);
   const clumps = rng.int(5, 8);
   for (let i = 0; i < clumps; i++) {
     const c = add(top, mul([rng.range(-1.3, 1.3), rng.range(-0.5, 1.3), rng.range(-1.3, 1.3)], size));
