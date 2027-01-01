@@ -58,9 +58,9 @@ export class Game {
     for (const l of this.board.lamps) this.stage.lamps.push(l);
     say('Mustering the clans');
     this.assets = await loadCharacterAssets(ASSETS);
-    this.crowd = new Crowd(96); this.scene.add(this.crowd.group);
+    this.crowd = new Crowd(220); this.scene.add(this.crowd.group);   // room for extra copies of a unit, made when one is put on a board more than once
     this.fx = new Particles({}); this.scene.add(this.fx.group);
-    // every unit exists twice, once for each side, so any clan can face any clan (itself included)
+    // every unit exists once for each side to begin with (entries 0..34, in roster order); copies are added after them
     this.units = [0, 1].map(side => UNITS.map(d => new Unit(this, d, side)));
     // a few soldiers of the yard stand along the walls and watch
     const guard = (from, i) => { const d = UNITS.find(u => u.id === from); return { ...d, id: 'guard-' + i, name: 'Yard guard', cloth: { ...d.cloth, body: [0.5, 0.46, 0.4], arms: [0.62, 0.56, 0.46] } }; };
@@ -84,7 +84,17 @@ export class Game {
   bannerClan(side) { const n = {}; let best = this.clan[side], top = 0; for (const u of this.squad(side)) { const c = u.def.clan, k = n[c] = (n[c] || 0) + 1; if (k > top || (k === top && c === this.clan[side])) { top = k; best = c; } } return best; }
   flyBanners() { for (const side of [0, 1]) this.board.banners[side].setColor(CLANS.find(c => c.id === this.bannerClan(side)).banner); }
   /** A side filled with one clan's seven, each on the tile its role starts on. */
-  resetSide(side) { for (const u of this.units[side]) { const f = FORMATION[u.def.slotRole]; u.cell = u.def.clan === this.clan[side] ? { col: f[0], row: f[1] } : null; } }
+  resetSide(side) { this.units[side].forEach((u, i) => { const f = FORMATION[u.def.slotRole]; u.cell = i < 35 && u.def.clan === this.clan[side] ? { col: f[0], row: f[1] } : null; }); }
+  /** Take everyone off a side's board. */
+  clearSide(side) { if (!this.canArrange) return; for (const u of this.squad(side)) { u.cell = null; u.hide(); } this.changed(); }
+  /** How many of roster unit `index` stand on a side's board. */
+  count(side, index) { const d = UNITS[index]; let n = 0; for (const u of this.units[side]) if (u.def === d && u.cell) n++; return n; }
+  /** One of roster unit `index` for a side that is not on the board yet: a spare one, or a new copy. Null when no more can be made. */
+  spare(side, index) {
+    const d = UNITS[index], free = this.units[side].find(u => u.def === d && !u.cell); if (free) return free;
+    if (this.crowd.people + (d.mount ? 2 : 1) > this.crowd.capacity) return null;
+    const u = new Unit(this, d, side); this.units[side].push(u); return u;
+  }
   stand(u) { const c = cellAt(u.side, u.cell.col, u.cell.row); u.show(new V3(c.x, 0, c.z), u.side === 0 ? -90 : 90); }
   changed() { if (this.mode === 'battle') this.flyBanners(); if (this.onChange) this.onChange(); }
   /** Stand the chosen clans on the board, or the whole roster on the parade ground. */
@@ -92,7 +102,7 @@ export class Game {
     for (const set of this.units) for (const u of set) u.hide();
     this.active = null; this.gap = 1.2;
     if (this.mode === 'roster') {
-      this.units[0].forEach((u, i) => { const clan = Math.floor(i / 7), role = i % 7; u.show(new V3(0, 0, ROSTER_Z).add(ROSTER_RIGHT.mul((role - 3) * ROSTER_DX)).add(ROSTER_AHEAD.mul((2 - clan) * ROSTER_DZ)), ROSTER_YAW); });
+      this.units[0].slice(0, 35).forEach((u, i) => { const clan = Math.floor(i / 7), role = i % 7; u.show(new V3(0, 0, ROSTER_Z).add(ROSTER_RIGHT.mul((role - 3) * ROSTER_DX)).add(ROSTER_AHEAD.mul((2 - clan) * ROSTER_DZ)), ROSTER_YAW); });
     } else {
       for (const side of [0, 1]) {
         for (const u of this.squad(side)) this.stand(u);
@@ -168,7 +178,7 @@ export class Game {
   }
   setMode(mode) { this.fight = 'stopped'; this.turn = 0; this.mode = mode; this.markTile(null); this.muster(); this.changed(); if (mode === 'roster') this.viewRoster(); else this.viewBoard(); }
   /** Everything on the field: [{ unit, x, y, z }] for the name labels. */
-  shown() { return (this.mode === 'roster' ? this.units[0] : [...this.squad(0), ...this.squad(1)]).filter(u => u.shown); }
+  shown() { return (this.mode === 'roster' ? this.units[0].slice(0, 35) : [...this.squad(0), ...this.squad(1)]).filter(u => u.shown); }
 
   // ---------- the turns ----------
   nextTurn() {

@@ -63,17 +63,25 @@ function drawPanel() {
   $('squads-count').textContent = `Left ${g.squad(0).length} · Right ${g.squad(1).length} (up to 9 each)`;
   press('side-0', clickSide === 0); press('side-1', clickSide === 1);
   for (const b of panel.querySelectorAll('.chip')) {
-    const l = g.units[0][b.index], r = g.units[1][b.index];
-    b.classList.toggle('on', !!(l.cell || r.cell)); b.classList.toggle('on-l', !!l.cell); b.classList.toggle('on-r', !!r.cell); b.disabled = !g.canArrange;
-    b.title = g.canArrange ? `${l.name}: ${l.cell && r.cell ? 'on both boards' : l.cell ? 'on the left board' : r.cell ? 'on the right board' : 'not on a board'}. Drag it onto a tile, or click` : 'Stop the fight to change the squads';
+    const l = g.count(0, b.index), r = g.count(1, b.index), name = g.units[0][b.index].name;
+    b.classList.toggle('on', l + r > 0); b.classList.toggle('on-l', l > 0); b.classList.toggle('on-r', r > 0); b.disabled = !g.canArrange;
+    b.children[1].textContent = l > 1 ? 'L' + l : 'L'; b.children[2].textContent = r > 1 ? 'R' + r : 'R';
+    b.title = g.canArrange ? `${name}: ${l} on the left board, ${r} on the right. Drag onto a tile or click to add another; right-click takes one off` : 'Stop the fight to change the squads';
   }
-  for (const s of [0, 1]) { const sq = g.squad(s), one = sq.length === 7 && sq.every(u => u.def.clan === sq[0].def.clan) ? sq[0].def.clan : ''; const sel = $(s === 0 ? 'clan-left' : 'clan-right'); if (!one) { if (!sel.querySelector('option[value=""]')) sel.add(new Option('Mixed', ''), 0); sel.value = ''; } else { sel.value = one; const m = sel.querySelector('option[value=""]'); if (m) m.remove(); } }
-  $('squads-tip').textContent = g.canArrange ? 'Drag any unit onto a tile of either board, or off the board to take it out. Clans can be mixed.' : 'Stop the fight to change the squads.';
+  for (const s of [0, 1]) { const sq = g.squad(s), one = !sq.length ? 'none' : sq.length === 7 && new Set(sq.map(u => u.def)).size === 7 && sq.every(u => u.def.clan === sq[0].def.clan) ? sq[0].def.clan : ''; const sel = $(s === 0 ? 'clan-left' : 'clan-right'); if (!one) { if (!sel.querySelector('option[value=""]')) sel.add(new Option('Mixed', ''), 0); sel.value = ''; } else { sel.value = one; const m = sel.querySelector('option[value=""]'); if (m) m.remove(); } }
+  $('squads-tip').textContent = g.canArrange ? 'Drag any unit onto a tile of either board, as many times as you like; drag one off the board to take it out. Clans can be mixed.' : 'Stop the fight to change the squads.';
 }
 function clickChip(index) {
   if (!game.canArrange) return;
-  const u = game.units[clickSide][index];
-  if (u.cell) game.remove(u); else { const t = game.freeTile(u); if (t) game.place(u, t.col, t.row); else say(`The ${clickSide === 0 ? 'left' : 'right'} board is full`); }
+  // a click adds one more of that unit to the picked side
+  const t = game.freeTile(game.units[clickSide][index]); if (!t) { say(`The ${clickSide === 0 ? 'left' : 'right'} board is full`); return; }
+  const u = game.spare(clickSide, index); if (u) game.place(u, t.col, t.row); else say('No more copies can be made: load the page again');
+}
+/** Take one of a unit off the picked side (the last one put on). */
+function unclickChip(index) {
+  if (!game.canArrange) return;
+  const d = game.units[0][index].def, on = game.units[clickSide].filter(u => u.def === d && u.cell);
+  if (on.length) game.remove(on[on.length - 1]);
 }
 /** The tile a drag is over, if the dragged unit may stand there. */
 function dropTile(x, y, d = drag) {
@@ -82,7 +90,7 @@ function dropTile(x, y, d = drag) {
   // from the panel a unit joins whichever board it is dropped on; one already on a board stays on its side
   return { tile, ok: !!tile && (d.from === 'panel' || tile.side === d.unit.side), off: !tile };
 }
-const dragUnit = (d, tile) => (d.from === 'panel' ? game.units[tile ? tile.side : 0][d.index] : d.unit);
+const dragUnit = (d, tile) => (d.from === 'panel' ? game.units[tile ? tile.side : 0][d.index] : d.unit);   // for a panel drag: the unit the name stands for
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
@@ -90,7 +98,7 @@ function dragMove(e) {
   drag.moved = true; e.preventDefault();
   const d = dropTile(e.clientX, e.clientY); game.markTile(d.tile, d.ok);
   const du = dragUnit(drag, d.tile), there = d.ok ? game.unitOn(d.tile.side, d.tile.col, d.tile.row) : null;
-  ghost.hidden = false; ghost.textContent = du.name + (d.ok ? (there && there !== du ? (du.cell ? ' · swap' : ` · replaces ${ROLE(there)}`) : '') : d.tile ? ' · not its board' : drag.from === 'board' ? ' · take off the board' : '');
+  ghost.hidden = false; ghost.textContent = du.name + (d.ok ? (there && there !== du ? (drag.from === 'board' ? ' · swap' : ` · replaces ${ROLE(there)}`) : '') : d.tile ? ' · not its board' : drag.from === 'board' ? ' · take off the board' : '');
   ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
   if (drag.from === 'board') { const p = game.groundAt(e.clientX, e.clientY); if (p && document.elementFromPoint(e.clientX, e.clientY) === canvas) drag.unit.carry(p); }
 }
@@ -101,7 +109,8 @@ function dragEnd(e, cancel = false) {
   if (!d.moved) { if (d.from === 'panel' && !cancel) clickChip(d.index); return; }
   const back = () => { if (u && u.cell) game.stand(u); };
   if (cancel || !game.canArrange) { back(); return; }
-  const t = dropTile(e.clientX, e.clientY, d); u = dragUnit(d, t.tile);
+  const t = dropTile(e.clientX, e.clientY, d);
+  if (d.from === 'panel') { u = t.ok ? game.spare(t.tile.side, d.index) : null; if (t.ok && !u) say('No more copies can be made: load the page again'); if (u) game.place(u, t.tile.col, t.tile.row); return; }
   if (t.ok) game.place(u, t.tile.col, t.tile.row);
   else if (t.off && d.from === 'board') { game.remove(u); say(`${u.name} leaves the board`); }
   else { back(); if (t.tile) say('A unit can only stand on its own side'); }
@@ -128,7 +137,7 @@ function foldPanel(open) { $('squads-body').hidden = !open; $('squads-fold').set
 
 async function start() {
   const pick = [$('clan-left'), $('clan-right')];
-  pick.forEach((s, i) => { for (const c of CLANS) s.add(new Option(c.name, c.id)); s.value = i === 0 ? 'ly' : 'red'; });
+  pick.forEach((s, i) => { for (const c of CLANS) s.add(new Option(c.name, c.id)); s.add(new Option('Empty', 'none')); s.value = i === 0 ? 'ly' : 'red'; });
   try {
     game = await Game.create(canvas, { left: pick[0].value, right: pick[1].value, progress: t => { $('loading-text').textContent = t; } });
   } catch (err) { console.error(err); $('loading-text').textContent = 'The battle could not be started: ' + err.message; return; }
@@ -138,7 +147,7 @@ async function start() {
   game.onNote = say; game.onChange = drawPanel; buildPanel(); drawPanel();
   loading.hidden = true; hint.hidden = false;
   // on screen the left-hand squad is the one at +x (side 0)
-  pick.forEach((s, i) => s.addEventListener('change', () => { game.sound.start(); if (s.value) game.setClan(i, s.value); s.blur(); }));
+  pick.forEach((s, i) => s.addEventListener('change', () => { game.sound.start(); if (s.value === 'none') game.clearSide(i); else if (s.value) game.setClan(i, s.value); s.blur(); }));
 
   addEventListener('keydown', onKey);
   addEventListener('keyup', e => game.rig.keys.delete(e.code));
@@ -152,6 +161,7 @@ async function start() {
   }, true);
   canvas.addEventListener('pointermove', e => { if (!drag && e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = game.canArrange && game.unitAtScreen(e.clientX, e.clientY) ? 'pointer' : ''; });
   panel.addEventListener('pointerdown', e => { const b = e.target.closest('.chip'); if (!b || drag || e.button > 0) return; game.sound.start(); if (!game.canArrange) { say('Stop the fight to change the squads'); return; } e.preventDefault(); dragStart(e, null, 'panel', b.index); });
+  panel.addEventListener('contextmenu', e => { const b = e.target.closest('.chip'); if (b) { e.preventDefault(); unclickChip(b.index); } });
   panel.addEventListener('keydown', e => { const b = e.target.closest('.chip'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickChip(b.index); } });
   $('squads-fold').addEventListener('click', () => foldPanel($('squads-body').hidden));
   canvas.addEventListener('pointerdown', () => { game.sound.start(); if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur(); });

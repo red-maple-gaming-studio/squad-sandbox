@@ -87,9 +87,10 @@ of the five clans are there as 3D figures, each with an idle, a walk and an atta
 | `R` | Load the page again |
 
 Arranging the squads (only while the fight is stopped): the **Squads** panel lists all 35 units, clan by clan.
-Drag any of them onto a tile of either board, so a squad can mix clans (up to nine units a side). Drag a unit on the board to another tile
-(two units swap places), or off the board to take it out. A click on a name adds it to, or takes it off, the side picked at the top of the panel;
-a small L and R show which boards a unit is on. The Left and Right lists in the top bar fill a board with one clan's seven.
+Drag any of them onto a tile of either board, as many times as you like: a squad can mix clans and hold several of the same unit
+(up to nine units a side). Drag a unit on the board to another tile (two units swap places), or off the board to take it out.
+A click on a name adds one more to the side picked at the top of the panel, a right-click takes one off; a small L and R show how many
+are on each board. The Left and Right lists in the top bar fill a board with one clan's seven, or empty it.
 The sides take turns; within a side the units act in order of role. A fight needs at least one unit on each side.
 
 The place is a walled drill yard (paving, a gate, houses behind the walls, weapon racks, drums, braziers), seen through a very long lens

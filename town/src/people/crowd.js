@@ -109,6 +109,7 @@ export class Crowd {
     b.geometry.setAttribute('aSlot', b.aSlot = new THREE.InstancedBufferAttribute(slot, 1));
     b.geometry.setAttribute('aHsv', b.aHsv = new THREE.InstancedBufferAttribute(hsv, 3));
     b.geometry.setAttribute('aTint', b.aTint = new THREE.InstancedBufferAttribute(tint, 3));
+    b.geometry._maxInstanceCount = undefined;   // three.js remembers the old size once a batch has been drawn; growing one later must clear it
   }
 
   /** Write a person's skinning matrices from a solved pose. girth: per-bone [x, y, z] thickness, or null. */
