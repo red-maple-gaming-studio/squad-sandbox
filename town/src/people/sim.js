@@ -61,7 +61,7 @@ export class CrowdSim {
     const sex = male ? 'M' : 'F', actor = new Actor(this.assets.rigs[sex], this.assets.clips[sex].clips);
     actor.slot = this.crowd.addPerson();
     const p = new Person(this, actor, look, new Rng(rng.int(1, 999999)));
-    actor.headLift = 16;
+    actor.headLift = look.headLift ?? 22; actor.settle = true;
     p.hang = dress(this.assets, this.crowd, actor, look, rng).hang;
     p.pace = age === 'child' ? rng.range(1.05, 1.2) : age === 'elder' ? rng.range(0.8, 0.92) : rng.range(0.8, 1.0);
     this.people.push(p);
@@ -130,7 +130,7 @@ export class CrowdSim {
 
   sit(x, z, yaw, male, age) {
     const p = this.create(male, age, l => { l.carry = 'none'; l.stoop = 0; });
-    p.role = 'seated'; p.name = 'inn guest'; p.seated = true; p.actor.footLock = false; p.lift = 0.02;
+    p.role = 'seated'; p.name = 'inn guest'; p.seated = true; p.actor.footLock = false; p.actor.settle = false; p.lift = 0.02;
     p.place(x, z, yaw);
     const across = new V3(x, 0, z).add(Q.yaw(yaw).rot(new V3(0, 1.15, 1.3)));
     p.stand(SETS.seated, 9999, across, false, yaw);

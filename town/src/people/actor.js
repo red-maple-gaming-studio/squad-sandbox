@@ -25,6 +25,8 @@ export class Actor {
     this.footLock = true; this.groundY = 0; this.stoop = 0;
     /** Degrees to raise the head by: the recorded takes, moved onto this rig, all carry it too low. */
     this.headLift = 0;
+    /** Bring the body down until its soles touch: on this rig the standing and walking takes hang 10 to 15 cm in the air. */
+    this.settle = false;
     this.curlL = 0.28; this.curlR = 0.28; this.visible = true;
     this.clip = null; this.clipTime = 0; this.prev = null; this.prevTime = 0; this.fade = 1; this.fadeDur = 0.3;
     this.lookTarget = new V3(); this.lookWeightTarget = 0; this.lookWeight = 0; this.lookYaw = 0; this.lookPitch = 0; this.lookYawVel = { v: 0 }; this.lookPitchVel = { v: 0 };
@@ -44,6 +46,14 @@ export class Actor {
     c.sample(t, this.scratch);
     const f = this.scratch.local[0].mul(this.scratch.local[rig.pelvis]).mul(rig.restWorldRot[rig.pelvis].inverse).rot(V3.forward);
     return { facing: Math.atan2(f.x, f.z) * RAD, off: new V3(this.scratch.hips.x, 0, this.scratch.hips.z) };
+  }
+
+  /** How far above the ground a take carries the lower foot, in metres for a grown body (the middle of a few samples). */
+  hover(c) {
+    if (c.hover !== undefined) return c.hover;
+    const rig = this.rig, P = this.scratch ||= new Pose(rig), lows = [];
+    for (let i = 0; i < 25; i++) { c.sample(c.length * i / 25, P); P.solveWorld(new V3(), Q.identity, 1); lows.push(Math.min(P.wpos[rig.footL].y, P.wpos[rig.footR].y) - rig.ankleHeight); }
+    return c.hover = Math.max(0, lows.sort((a, b) => a - b)[10]);
   }
 
   play(clip, fadeTime = 0.35, startTime = 0) {
@@ -88,7 +98,9 @@ export class Actor {
       bend(rig.spine2, lean); bend(rig.spine3, lean); bend(rig.neck, Q.angleAxis(-this.stoop * 0.45, V3.right));
     }
     const bw = blending ? smooth(this.fade) : 1, rootRot = Q.yaw(this.yaw - lerpAngle(this.pYaw, this.aYaw, bw));
-    pose.solveWorld(this.position.sub(rootRot.rot(V3.lerp(this.pOff, this.aOff, bw).mul(this.scale))), rootRot, this.scale);
+    const root = this.position.sub(rootRot.rot(V3.lerp(this.pOff, this.aOff, bw).mul(this.scale)));
+    if (this.settle) root.y -= (blending ? lerp(this.hover(this.prev), this.hover(this.clip), bw) : this.hover(this.clip)) * this.scale;
+    pose.solveWorld(root, rootRot, this.scale);
     this.solveLook(dt);
     if (this.footLock) {
       this.pinFoot(this.footL, (contacts & 1) !== 0, rig.thighL, rig.calfL, rig.footL, dt);

@@ -124,6 +124,13 @@ function carryShape(carry) {
   };
 }
 
+/** The pack's brows slant down in a scowl: lay them nearly level. */
+function calmBrows(part) {
+  const g = part.clone(), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) - (Math.abs(P.getX(i)) - 0.033) * 0.3);
+  return g;
+}
+
 /** Where a fist grips, relative to the hand joint, in model space at the rest pose. */
 export const gripOffset = left => new V3(left ? -0.085 : 0.085, -0.03, 0.01);
 
@@ -175,7 +182,7 @@ export function dress(assets, crowd, actor, l, rng) {
   else if (l.arms === 'Peasant' && l.male) { crowd.addPart(s, parts[p + 'Skin_Forearm'], skinTex, one, skin); crowd.addPart(s, parts[p + 'Skin_Hand'], skinTex, one, skin); }
   crowd.addPart(s, parts[p + 'Eyes'], tex.eye_brown, one, [1, 1, 1]);
   const hairHsv = l.age === 'elder' ? [0, 0.1, 1] : one, hairTex = tex[l.hairTex ? 'hair_2' : 'hair_1'];
-  crowd.addPart(s, parts[p + 'Brows'], hairTex, hairHsv, lin(l.hair, 0.8));
+  crowd.addPart(s, cut ? cached('brows:' + p, () => calmBrows(parts[p + 'Brows'])) : parts[p + 'Brows'], hairTex, hairHsv, lin(l.hair, 0.8));
   const covered = ['hood', 'coif', 'kerchief', 'kettle', 'sallet', 'great', 'veil', 'cap'].includes(l.hat);
   if (!l.bald && !covered) crowd.addPart(s, parts[p + 'Hair'], hairTex, hairHsv, lin(l.hair));
 
@@ -183,7 +190,7 @@ export function dress(assets, crowd, actor, l, rng) {
   const girth = []; for (let i = 0; i < rig.count; i++) girth.push([1, 1, 1]);
   const G = (bone, f) => { girth[bone] = [f, 1, f]; };
   G(rig.pelvis, l.torso * lerp(1, l.belly, 0.6)); G(rig.spine1, l.torso * l.belly); G(rig.spine2, l.torso * lerp(1, l.belly, 0.7)); G(rig.spine3, l.torso);
-  G(rig.upArmL, l.limbs); G(rig.upArmR, l.limbs); G(rig.loArmL, l.limbs); G(rig.loArmR, l.limbs);
+  const arm = l.limbs * (cut && l.male ? 0.88 : 1); G(rig.upArmL, arm); G(rig.upArmR, arm);   // the pack's men have a wrestler's shoulders G(rig.loArmL, l.limbs); G(rig.loArmR, l.limbs);
   G(rig.thighL, l.limbs * lerp(1, l.belly, 0.3)); G(rig.thighR, l.limbs * lerp(1, l.belly, 0.3)); G(rig.calfL, l.limbs); G(rig.calfR, l.limbs);
   G(rig.neck, lerp(1, l.torso, 0.5));
   for (let i = rig.head; i < rig.subtreeEnd[rig.head]; i++) girth[i] = [l.head, l.head, l.head];

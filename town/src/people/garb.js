@@ -108,7 +108,7 @@ function shape(kind, o, rig, P, to) {
       m.color = GREY(1); m.blob(ch, [0.222, 0.25, 0.18], 3, 0.02, 8, 16);
       if (o.quilt) { m.color = GREY(0.74); for (const x of [-0.12, -0.06, 0, 0.06, 0.12]) m.box([x, ch[1], ch[2]], [0.008, 0.4 * (1 - Math.abs(x) * 1.9), 0.362 * (1 - Math.abs(x) * 1.25)]); }
     }); return o.halves ? halved(v, ...o.halves, Math.sign(P(rig.thighL).x) || -1) : v; }
-    case 'beard': return wear(rig.head, m => { m.color = GREY(1); m.blob([0, -0.014, 0.076], [0.058, 0.056, 0.042], 4, 0.14, 5, 9); m.color = GREY(0.9); m.blob([0, 0.045, 0.115], [0.034, 0.012, 0.014], 2, 0.1, 3, 6); });
+    case 'beard': return wear(rig.head, m => { m.color = GREY(1); m.blob([0, -0.014, 0.076], [0.058, 0.056, 0.042], 4, 0.14, 5, 9); for (const s of [-1, 1]) m.blob([s * 0.05, 0.018, 0.05], [0.022, 0.05, 0.036], 6 + s, 0.1, 4, 7); m.color = GREY(0.9); m.blob([0, 0.045, 0.115], [0.034, 0.012, 0.014], 2, 0.1, 3, 6); });
     case 'pauldron': return wear(o.left ? rig.upArmL : rig.upArmR, m => { const s = Math.sign(P(o.left ? rig.upArmL : rig.upArmR).x) || 1; m.color = GREY(1); m.blob([s * 0.05, 0.02, 0], [0.1, 0.085, 0.095], 3, 0, 5, 10); m.color = GREY(0.85); m.blob([s * 0.1, 0.01, 0], [0.075, 0.078, 0.084], 3, 0, 5, 10); });
     case 'pendant': return wear(rig.spine2, m => { const a = P(rig.spine2), n = P(rig.neck), y = (n.y - a.y) * 0.5 - 0.08, z = (n.z - a.z) * 0.5 + 0.155; m.color = [0.5, 0.36, 0.22]; m.box([0, y, z], [0.018, 0.12, 0.012]); m.box([0, y + 0.02, z], [0.07, 0.018, 0.012]); for (const s of [-1, 1]) m.rod([0, y + 0.06, z], [s * 0.07, y + 0.22, z - 0.06], 0.005, 3); });
     case 'hipquiver': return wear(rig.pelvis, m => { const s = -(Math.sign(P(rig.thighL).x) || -1); m.push(trs([s * 0.22, -0.1, -0.03], euler(14, 0, s * -10))); m.color = [0.42, 0.28, 0.18]; m.lathe([0, -0.22, 0], [[0.045, 0], [0.06, 0.4]], 8, 1, 360, true); for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * 0.025, z = (i % 2) * 0.03 - 0.015; m.color = [0.78, 0.72, 0.6]; m.box([x, 0.22, z], [0.022, 0.09, 0.005]); } m.pop(); });
@@ -222,7 +222,7 @@ export function applyRole(l, role, rng) {
       l.hat = 'flatcap'; l.hatColor = C.brown; l.torso = 1.14; l.belly = 1.36; l.limbs = 1.08; break;
     case 'archer': l.dye = { body: C.brown, arms: C.cream, legs: C.brown, feet: C.leather }; hem(C.brown); G('belt', C.leather); G('cape', C.green); G('quiver'); cuffs(); l.hat = 'hood'; l.hoodCol = C.green; l.bracer = true; break;
     case 'priest': l.dye = { body: C.brown, arms: C.brown, legs: C.brown, feet: C.leather }; G('skirt', C.brown, { bottom: 0.11, r1: 0.31 }); G('rope', C.rope); G('pendant'); l.hat = 'tonsure'; l.bald = true; break;
-    case 'lord': beard(); l.dye = { body: C.royal, arms: C.royal, legs: C.navy, feet: C.leather }; G('belt', C.leather); l.hat = 'none'; l.skin = [1, 1, 1]; l.torso = 1.03; l.belly = 1.04; l.limbs = 1; break;
+    case 'lord': beard(); l.dye = { body: C.royal, arms: C.royal, legs: C.navy, feet: C.leather }; G('belt', C.leather); l.hat = 'none'; l.skin = [1, 1, 1]; l.torso = 1.0; l.belly = 1.02; l.limbs = 0.96; l.headLift = 30; break;
     case 'smith': beard([0.2, 0.15, 0.12]); l.dye = { body: C.cream, arms: C.cream, legs: C.brown, feet: C.dark }; G('apron', C.leather, { bottom: 0.42, r1: 0.26 }); G('bib', C.leather); G('belt', C.dark); l.hat = 'none'; break;
     case 'child': l.dye = { body: C.cream, arms: C.cream, legs: C.brown, feet: C.dark }; hem(C.cream, 0.6); G('rope', C.rope); G('pouch', C.leather); l.hat = rng.pick('cap', 'cap', 'none', 'coif'); l.hatColor = C.brown; break;
     case 'goodwife': case 'baker': case 'maid': {
@@ -231,7 +231,7 @@ export function applyRole(l, role, rng) {
       if (role !== 'maid' || rng.chance(0.4)) G('apron', C.cream, { bottom: 0.2, r1: 0.33 });
       l.hat = role === 'baker' ? 'coif' : role === 'goodwife' ? 'kerchief' : rng.pick('kerchief', 'coif', 'none', 'kerchief'); l.hatColor = role === 'baker' ? C.white : rng.pick(C.cream, C.white, C.linen);
       break; }
-    case 'lady': l.dye = { body: C.wine, arms: C.wine, legs: C.wine, feet: C.leather }; l.hat = 'veil'; l.skin = [1.06, 1, 0.95]; l.torso = l.belly = l.limbs = 1; break;
+    case 'lady': l.dye = { body: C.wine, arms: C.wine, legs: C.wine, feet: C.leather }; l.hat = 'veil'; l.skin = [1.06, 1, 0.95]; l.torso = l.belly = l.limbs = 1; l.headLift = 30; break;
     // soldiers
     case 'townguard': { beard(); const h = [C.cream, [0.62, 0.18, 0.16]]; l.dye = { body: C.cream, arms: C.cream, armL: h[1], legs: C.brown, feet: C.leather }; G('vest', C.one, { quilt: true, halves: h }); G('skirt', C.one, { bottom: 0.56, r1: 0.29, halves: h });
       G('belt', C.leather); G('aventail', C.mail); G('armshield'); l.hat = 'kettle'; l.torso = 1.06; break; }

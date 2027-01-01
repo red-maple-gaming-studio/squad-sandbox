@@ -36,7 +36,7 @@ function shell(parts, names, grow, keep = null, bend = null) {
 // ---------- the cloak ----------
 /** A cloak's shape: point(u, t) with u from one front edge round the back to the other (0..1) and t from neck to hem. */
 function cloakShape(rig, o) {
-  const N = rig.restWorldPos[rig.neck], prof = [[0, 0.092, 0.045], [0.05, 0.17, 0.005], [0.12, 0.262, -0.045], [0.2, 0.315, -0.14], [0.32, 0.325, -0.34], [1, o.wide, -o.len]];
+  const N = rig.restWorldPos[rig.neck], prof = [[0, 0.092, 0.045], [0.05, 0.17, 0.005], [0.12, 0.285, -0.032], [0.2, 0.325, -0.13], [0.32, 0.325, -0.34], [1, o.wide, -o.len]];
   const at = t => { let i = 0; while (i < prof.length - 2 && t > prof[i + 1][0]) i++; const a = prof[i], b = prof[i + 1], k = (t - a[0]) / (b[0] - a[0]); return [mixU(a[1], b[1], k), mixU(a[2], b[2], k)]; };
   const point = (u, t, grow = 0) => {
     const w = mixU(20, o.open, smooth(t * 2.4)), a = (90 + w + (360 - 2 * w) * u) * RAD, [r, y] = at(t), fold = 1 + 0.055 * smooth((t - 0.15) * 1.6) * Math.cos(u * Math.PI * 2 * 8), R = (r + grow) * fold, sq = mixU(0.72, 0.86, smooth(t * 2));
