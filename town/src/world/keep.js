@@ -3,7 +3,7 @@ import { TOWN } from '../render/palette.js';
 import { add, mul, len, sub, up, down, lerp, cmul, WHITE, euler, lookRotation, translate, mpoint, DEG } from './meshbuilder.js';
 import { haystack, barrel, crate, tree } from './props.js';
 
-const Stone = [0.96, 0.93, 0.88];
+const Stone = TOWN.keepStone;
 
 export function buildKeep(w, plan, feat, rng) {
   const c = plan._keepCentre, hx = plan._keepSize[0] * 0.5, hz = plan._keepSize[1] * 0.5;
@@ -37,11 +37,18 @@ export function buildKeep(w, plan, feat, rng) {
     st.color = cmul(Stone, rng.range(0.92, 1.0)); st.baseShade = 0.68;
     st.lathe(p, [[r + 0.5, 0], [r, 1.6], [r, th], [r + 0.45, th + 0.5], [r + 0.45, th + 1.3], [r + 0.05, th + 1.3], [r + 0.05, th + 0.5], [0, th + 0.5]], 16); st.baseShade = 1;
     for (let i = 0; i < 10; i++) { const a = (i * Math.PI * 2) / 10; st.pushRot(add(add(p, mul([Math.cos(a), 0, Math.sin(a)], r + 0.25)), up(th + 1.7)), euler(0, -a / DEG, 0)); st.box([0, 0, 0], [0.44, 0.8, 1.25]); st.pop(); }
+    // every tower: a slate cone set inside the parapet, a stone finial, and a burgundy banner hung on its outer face
+    const ch = r * 1.25;
+    sl.color = TOWN.keepRoof; sl.lathe(p, [[r - 0.25, th + 0.55], [r * 0.5, th + 0.55 + ch * 0.52], [0, th + 0.55 + ch]], 16);
+    st.color = cmul(Stone, 0.95); st.lathe(p, [[0.16, th + 0.4 + ch], [0.2, th + 0.75 + ch], [0.09, th + 0.95 + ch], [0.17, th + 1.15 + ch], [0, th + 1.55 + ch]], 6);
     if (ti % 2 === 0) {
-      sl.color = TOWN.keepRoof; sl.lathe(p, [[r + 0.1, th + 0.9], [r * 0.5, th + 4.2], [0, th + 7.2]], 14);
-      pk.color = [0.4, 0.3, 0.22]; pk.rod(add(p, up(th + 7)), add(p, up(th + 9.6)), 0.05, 5);
-      pennant(cl, add(p, up(th + 9.5)), ti === 0 ? [0.2, 0.3, 0.62] : [0.68, 0.16, 0.14], rng, 2.4);
-      feat.poi(mpoint(m, add(p, up(th + 9))), 'pennant');
+      pk.color = [0.4, 0.3, 0.22]; pk.rod(add(p, up(th + 1.4 + ch)), add(p, up(th + 4 + ch)), 0.05, 5);
+      pennant(cl, add(p, up(th + 3.9 + ch)), TOWN.burgundy, rng, 2.4);
+      feat.poi(mpoint(m, add(p, up(th + 3.5 + ch))), 'pennant');
+    }
+    {
+      const dl = Math.hypot(p[0], p[2]), dx = p[0] / dl, dz = p[2] / dl, at = [p[0] + dx * (r + 0.1), th * 0.86, p[2] + dz * (r + 0.1)], rot = euler(0, Math.atan2(-dx, -dz) / DEG, 0);
+      cl.pushRot(at, rot); pk.pushRot(at, rot); banner(cl, pk, [0, 0, 0], TOWN.burgundy, TOWN.bannerTrim, rng); cl.pop(); pk.pop();
     }
     for (let i = 0; i < 4; i++) {
       const a = i * 1.571 + 0.6; pl.color = [0.07, 0.07, 0.08];

@@ -39,7 +39,8 @@ export const TOWN = {
   sand: [1.42, 1.42, 1.36],          // the duel ground: pale, lighter than the cobbles round it       // sandy cobbles
   street: [1.0, 0.98, 0.93],
   earth: [1.04, 0.97, 0.85],
-  burgundy: [0.52, 0.13, 0.16], bannerTrim: [0.9, 0.78, 0.42],
+  burgundy: [0.52, 0.13, 0.16], bannerTrim: [0.8, 0.66, 0.46],
+  keepStone: [0.86, 0.88, 0.9],     // grey rubble stone, cooler than the house plinths
   keepRoof: [1.02, 1.04, 1.1],
   oakLeaf: [0.86, 0.93, 0.72], autumnLeaf: [1.2, 0.92, 0.5], pineLeaf: [0.6, 0.78, 0.66],
 };
