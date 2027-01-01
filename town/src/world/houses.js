@@ -6,7 +6,7 @@ import { add, sub, mul, lerp3, cross, norm, len, up, lerp, cmul, clerp, WHITE, e
 import { workshop } from './props.js';
 
 const Plasters = TOWN.plasters, Paints = TOWN.paints, Roofs = TOWN.roofs;
-const Glass = [0.16, 0.20, 0.24], GlassLit = [0.95, 0.72, 0.38];
+const Glass = TOWN.glass, GlassLit = [0.95, 0.72, 0.38];
 const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
 
 /**
@@ -18,7 +18,7 @@ export function buildHouse(w, h, feat) {
   const m = mmul(trs([h.pos[0], 0, h.pos[1]], euler(0, h.yawDeg, 0)), euler(rng.range(-1.1, 1.1), 0, rng.range(-1.1, 1.1)));
   w.place(m);
   const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter(TOWN.oak, 0.06), paint = rng.pickFrom(Paints);
-  const roofTint = rng.jitter(rng.pickFrom(Roofs), 0.03);
+  const roofPick = rng.pickFrom(Roofs), clay = roofPick === 'clay', roofTint = rng.jitter(clay ? TOWN.clay : roofPick, 0.03);
   const thatch = h.kind === 'stable' || (h.storeys === 1 && rng.chance(0.5));
   const style = rng.int(0, 3), hw = h.w * 0.5, hd = h.d * 0.5;
   let y = 0, doorX = h.kind === 'inn' ? 0 : rng.range(-hw + 1.2, hw - 1.2);
@@ -84,7 +84,7 @@ export function buildHouse(w, h, feat) {
   const ridgeX = h.kind === 'inn' || h.kind === 'stable' || rng.chance(0.55);
   const span = ridgeX ? depth : width, length = ridgeX ? width : depth;
   const rise = span * (thatch ? 0.62 : rng.range(0.58, 0.78));
-  const roof = w.B(thatch ? 'thatch' : 'slate'); roof.color = thatch ? rng.jitter(WHITE, 0.04) : roofTint;
+  const roof = w.B(thatch ? 'thatch' : clay ? 'rooftile' : 'slate'); roof.color = thatch ? rng.jitter(WHITE, 0.04) : roofTint;
   const rm = trs([0, y, cz], euler(0, ridgeX ? 0 : 90, 0));
   roof.push(rm); roof.gable([0, 0, 0], length, span, rise, thatch ? 0.6 : 0.42, rng.range(0.05, 0.22)); roof.pop();
   h.eaves = y; h.ridge = y + rise;

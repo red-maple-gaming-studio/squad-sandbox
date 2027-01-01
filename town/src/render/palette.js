@@ -28,17 +28,19 @@ export const PALETTE = {
  * burgundy accents, sandy earth. Roofs multiply the grey slate texture, so a clay roof is a value well over 1 in red.
  */
 export const TOWN = {
-  plasters: [[0.96, 0.9, 0.76], [0.93, 0.85, 0.68], [0.95, 0.88, 0.74], [0.9, 0.86, 0.74], [0.97, 0.93, 0.82], [0.88, 0.79, 0.62], [0.93, 0.89, 0.78]],
-  oak: [0.6, 0.48, 0.38],
+  plasters: [[0.98, 0.93, 0.8], [0.96, 0.9, 0.76], [0.97, 0.92, 0.8], [0.94, 0.9, 0.8], [0.99, 0.95, 0.85], [0.93, 0.86, 0.72], [0.96, 0.92, 0.82]],
+  oak: [0.98, 0.88, 0.78],
   paints: [[0.36, 0.46, 0.38], [0.56, 0.2, 0.18], [0.3, 0.38, 0.48], [0.72, 0.58, 0.26], [0.5, 0.16, 0.2], [0.34, 0.4, 0.26]],
-  roofs: [[1.2, 1.26, 1.4], [1.12, 1.2, 1.34], [1.26, 1.3, 1.4], [1.7, 1.08, 0.78], [1.16, 1.24, 1.42]],   // blue-grey slate, with the odd clay-tile roof
+  roofs: [[1.06, 1.06, 1.08], [0.98, 1.0, 1.04], [1.1, 1.1, 1.1], 'clay', [1.02, 1.04, 1.1]],   // blue-grey slate shingles, with the odd clay-tile roof
+  clay: [1.85, 1.12, 0.74],           // round fired tiles (over the ribbed tile texture)
+  glass: [0.5, 0.5, 0.58],          // leaded panes by day
   grass: [0.93, 0.98, 0.78],          // muted, mossy; not a lawn green
   square: [1.02, 1.0, 0.95],
   sand: [1.42, 1.42, 1.36],          // the duel ground: pale, lighter than the cobbles round it       // sandy cobbles
   street: [1.0, 0.98, 0.93],
   earth: [1.04, 0.97, 0.85],
   burgundy: [0.52, 0.13, 0.16], bannerTrim: [0.9, 0.78, 0.42],
-  keepRoof: [1.16, 1.24, 1.4],
+  keepRoof: [1.02, 1.04, 1.1],
   oakLeaf: [0.86, 0.93, 0.72], autumnLeaf: [1.2, 0.92, 0.5], pineLeaf: [0.6, 0.78, 0.66],
 };
 /** Daylight and dusk. Shadows are soft, short and warm grey-brown, never black; dusk is blue-violet with amber lamps. */

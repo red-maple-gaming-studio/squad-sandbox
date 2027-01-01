@@ -119,7 +119,7 @@ export function tree(w, p, rng, size = 1, kind = 0) {
   }
   // an oak: one big rounded crown with smaller clumps round it
   fol.color = leaf; fol.sway = [0, rng.value]; fol.baseShade = 0.58;
-  fol.blob(add(top, up(0.5 * size)), mul([2.0, 1.55, 2.0], size), rng.int(0, 999), 0.22, 6, 9, 0.5);
+  fol.blob(add(top, up(0.5 * size)), mul([1.5, 1.25, 1.5], size), rng.int(0, 999), 0.22, 6, 9, 0.5);
   const clumps = rng.int(5, 8);
   for (let i = 0; i < clumps; i++) {
     const c = add(top, mul([rng.range(-1.3, 1.3), rng.range(-0.5, 1.3), rng.range(-1.3, 1.3)], size));

@@ -67,7 +67,7 @@ function build(name) {
     case 'timber':
       return make(name, SIZE, (u, v, c) => {
         const grain = fbm(u, v, 3, 4, 5, 14), fine = fbm(u, v, 4, 3, 9, 40);
-        mix(c, [0.20, 0.14, 0.10], [0.46, 0.33, 0.22], grain * 0.7 + fine * 0.3);
+        mix(c, [0.30, 0.20, 0.13], [0.60, 0.43, 0.28], grain * 0.7 + fine * 0.3);
         const split = Math.abs(fbm(u, v, 2, 3, 15, 10) - 0.5);
         scale(c, 0.75 + 0.25 * line(split, 0.02));
       });
@@ -82,12 +82,12 @@ function build(name) {
       });
     case 'slate':
       return make(name, SIZE, (u, v, c) => {
-        const rows = 8, cols = 6, fv = v * rows, row = Math.floor(fv), f = fv - row;
+        const rows = 12, cols = 8, fv = v * rows, row = Math.floor(fv), f = fv - row;   // small blue-grey shingles
         const fu = u * cols + (row % 2) * 0.5 + hash01(row, 0, 5) * 0.2, col = Math.floor(fu), g = fu - col;
         const tone = hash01(col % cols, row, 9), w = wash(u, v, 41, 0.2);
-        mix(c, [0.27, 0.28, 0.30], [0.52, 0.51, 0.50], tone * 0.6 + w * 0.4);
-        if (hash01(col % cols, row, 4) > 0.82) mix(c, c, [0.42, 0.46, 0.30], 0.5);      // moss
-        if (hash01(col % cols, row, 6) > 0.9) mix(c, c, [0.50, 0.36, 0.30], 0.45);      // rust-red slate
+        mix(c, [0.30, 0.34, 0.40], [0.50, 0.54, 0.60], tone * 0.5 + w * 0.5);
+        if (hash01(col % cols, row, 4) > 0.95) mix(c, c, [0.42, 0.46, 0.34], 0.4);      // moss
+        if (hash01(col % cols, row, 6) > 0.97) mix(c, c, [0.50, 0.42, 0.38], 0.4);      // a weathered slate
         scale(c, 0.5 + 0.5 * line(f, 0.16));                                           // shadow under the course above
         scale(c, 0.72 + 0.28 * line(Math.min(g, 1 - g), 0.05));
         scale(c, 1 + 0.12 * (1 - f));
