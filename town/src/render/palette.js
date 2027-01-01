@@ -9,8 +9,8 @@ export const PALETTE = {
   ochre: [1.3, 1.1, 0.78],           // paving (over the cobble texture)
   sand: [1.16, 1.06, 0.84],
   stone: [0.84, 0.8, 0.72],
-  roofTile: [1.75, 1.62, 1.5],       // grey-blue fired tile (over the slate texture)
-  roofTileWarm: [1.9, 1.55, 1.25],
+  roofTile: [1.12, 1.1, 1.06],       // grey fired tile (over the tile texture)
+  roofTileWarm: [1.2, 1.06, 0.92],
   ridge: [0.7, 0.68, 0.64],
   timberRed: [0.62, 0.2, 0.14],      // columns and beams
   timberDark: [0.4, 0.27, 0.2],

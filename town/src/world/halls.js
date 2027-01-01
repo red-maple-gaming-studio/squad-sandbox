@@ -24,7 +24,7 @@ const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
 function sheet(b, g, nu, nt, under) {
   for (let i = 0; i < nu; i++) for (let j = 0; j < nt; j++) {
     const p00 = g(i / nu, j / nt), p10 = g((i + 1) / nu, j / nt), p11 = g((i + 1) / nu, (j + 1) / nt), p01 = g(i / nu, (j + 1) / nt);
-    b.quad(p00, p10, p11, p01);
+    if (b.quadUV) b.quadUV(p00, p10, p11, p01, p00.uv, p10.uv, p11.uv, p01.uv); else b.quad(p00, p10, p11, p01);
     if (under) { const c = b.color; b.color = cmul(c, 0.55); b.quad(p01, p11, p10, p00); b.color = c; }
   }
 }
@@ -33,10 +33,12 @@ function sheet(b, g, nu, nt, under) {
  * R: rise. Returns the ridge height. `hole` > 0 leaves the middle open (the skirt roof round an upper storey).
  */
 function roof(w, ex, ez, rl, y, R, tint, rng, hole = 0) {
-  const tiles = w.B('slate'), rd = w.B('stone'), t1 = hole > 0 ? hole : 1;
+  const tiles = w.B('tile'), rd = w.B('stone'), t1 = hole > 0 ? hole : 1;
   const H = (u, t) => y + R * Math.pow(t, KIT.curve) + KIT.cornerLift * Math.pow(Math.abs(u), 3) * (1 - t) * (1 - t) - 0.05 * Math.sin(Math.min(1, t * 1.2) * Math.PI);
-  const front = s => (a, b) => { const u = a * 2 - 1, t = b * t1, hx = ex + (rl - ex) * t; return [u * hx * s, H(u, t), s * ez * (1 - t)]; };
-  const side = s => (a, b) => { const u = a * 2 - 1, t = b * t1, hx = ex + (rl - ex) * t; return [s * hx, H(u, t), -u * s * ez * (1 - t)]; };
+  const TU = 1 / 1.3, TV = 1 / 1.9, slope = Math.hypot(ez, R);   // one texture repeat: 4 ribs in 1.3 m, 4 courses in 1.9 m
+  const uv = (p, across, t) => { p.uv = [across * TU, t * slope * TV]; return p; };
+  const front = s => (a, b) => { const u = a * 2 - 1, t = b * t1, hx = ex + (rl - ex) * t; return uv([u * hx * s, H(u, t), s * ez * (1 - t)], u * hx, t); };
+  const side = s => (a, b) => { const u = a * 2 - 1, t = b * t1, hx = ex + (rl - ex) * t; return uv([s * hx, H(u, t), -u * s * ez * (1 - t)], u * ez * (1 - t), t * (ex - rl) / ez); };
   tiles.color = tint; tiles.washAmp = 0.16;
   for (const s of [1, -1]) { sheet(tiles, (a, b) => front(s)(s > 0 ? 1 - a : a, b), 10, 6, true); sheet(tiles, (a, b) => side(s)(1 - a, b), 8, 6, true); }
   tiles.washAmp = 0.1;

@@ -8,7 +8,7 @@ const cache = new Map();
 
 /** Texture repeats per metre for each kind of surface. */
 export const UV_SCALE = {
-  cobble: 0.4, stone: 0.3, brick: 0.45, plaster: 0.3, timber: 0.6, planks: 0.55, slate: 0.33, thatch: 0.4,
+  cobble: 0.4, stone: 0.3, brick: 0.45, plaster: 0.3, timber: 0.6, planks: 0.55, slate: 0.33, tile: 0.33, thatch: 0.4,
   dirt: 0.16, grass: 0.14, cloth: 0.9, metal: 0.8, foliage: 0.5, plain: 0.5,
 };
 
@@ -91,6 +91,16 @@ function build(name) {
         scale(c, 0.5 + 0.5 * line(f, 0.16));                                           // shadow under the course above
         scale(c, 0.72 + 0.28 * line(Math.min(g, 1 - g), 0.05));
         scale(c, 1 + 0.12 * (1 - f));
+      });
+    case 'tile':   // fired roof tiles: round cover tiles in ribs down the slope (u across, v down), pan tiles between
+      return make(name, SIZE, (u, v, c) => {
+        const cols = 4, rows = 4, fu = u * cols, col = Math.floor(fu), g = fu - col, fv = v * rows, row = Math.floor(fv), f = fv - row;
+        const rib = Math.max(0, 1 - Math.abs(g - 0.5) / 0.24), round = Math.sqrt(Math.max(0, 1 - (1 - rib) * (1 - rib)));
+        const tone = hash01(col, row, 9), w = wash(u, v, 43, 0.25);
+        mix(c, [0.40, 0.41, 0.42], [0.60, 0.59, 0.56], tone * 0.45 + w * 0.55);
+        if (hash01(col, row, 4) > 0.86) mix(c, c, [0.46, 0.5, 0.36], 0.4);              // moss
+        if (rib > 0) scale(c, 0.8 + 0.42 * round); else scale(c, 0.74 + 0.1 * Math.abs(g - 0.5));   // lit rib, shaded pan
+        scale(c, 0.78 + 0.22 * line(f, 0.1));                                          // the lip of each course
       });
     case 'thatch':
       return make(name, SIZE, (u, v, c) => {
