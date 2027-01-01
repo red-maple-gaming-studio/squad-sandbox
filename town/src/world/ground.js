@@ -1,4 +1,5 @@
 // The lie of the land: grass, the cobbled square and streets, the canal with its quay, the bridge and the boats.
+import { TOWN } from '../render/palette.js';
 import { hash01 } from '../core/rng.js';
 import { IDENT } from './meshbuilder.js';
 import { CANAL_HALF, WATER_LEVEL, BRIDGE_Z, BRIDGE_HALF, BRIDGE_RISE, BRIDGE_REACH } from './plan.js';
@@ -9,7 +10,7 @@ const dir2 = (p, i) => { const a = p[Math.min(i + 1, p.length - 1)], b = p[Math.
 /** Grass, the square, the sawdust ring and the streets. */
 export function buildGround(w, plan) {
   // grass in a grid fine enough for broad washes of colour to run through it
-  const grass = w.B('grass'); grass.color = [1, 0.98, 0.9]; grass.washAmp = 0.3; grass.washFreq = 0.028;
+  const grass = w.B('grass'); grass.color = TOWN.grass; grass.washAmp = 0.3; grass.washFreq = 0.028;
   const G = 8, edgeOf = z => plan.canalX(z);
   for (let z = -260; z < 260; z += 4) {
     const c0 = edgeOf(z), c1 = edgeOf(z + 4), e = CANAL_HALF + 0.45, wEnd = Math.floor((Math.min(c0, c1) - e - 0.5) / G) * G, eStart = Math.ceil((Math.max(c0, c1) + e + 0.5) / G) * G;
@@ -19,7 +20,7 @@ export function buildGround(w, plan) {
     for (let x = eStart; x < 304; x += G) grass.quad([x, 0, z], [x, 0, z + 4], [x + G, 0, z + 4], [x + G, 0, z]);
   }
   // the square, cut fine so that wear and damp can darken it in patches
-  const cob = w.B('square'); cob.color = [1, 0.97, 0.92]; cob.washAmp = 0.2; cob.washFreq = 0.09;
+  const cob = w.B('square'); cob.color = TOWN.square; cob.washAmp = 0.26; cob.washFreq = 0.09;
   const sq = plan._square, N = 6, fan = (a, b, i, j) => { const u = i / N, v = j / N; return [(a[0] * u + b[0] * v) * 1.06, 0.05, (a[1] * u + b[1] * v) * 1.06]; };
   for (let k = 0; k < sq.length; k++) {
     const a = sq[k], b = sq[(k + 1) % sq.length];
@@ -50,7 +51,7 @@ export function buildGround(w, plan) {
       const d0 = dir2(pts, i), d1 = dir2(pts, i + 1), n0 = [-d0[1], d0[0]], n1 = [-d1[1], d1[0]];
       const w0 = s.width * 0.5 + 0.5 + hash01(i, s.pts.length, 3) * 0.6, w1 = s.width * 0.5 + 0.5 + hash01(i + 1, s.pts.length, 3) * 0.6;
       const town = Math.hypot((pts[i][0] + pts[i + 1][0]) * 0.5, (pts[i][1] + pts[i + 1][1]) * 0.5) < 82 || s.name === 'Castle Street';
-      const b = w.B(town ? 'cobble' : 'dirtroad'); b.color = town ? [0.98, 0.95, 0.9] : [1, 0.96, 0.88]; const y = town ? 0.035 : 0.025;
+      const b = w.B(town ? 'cobble' : 'dirtroad'); b.color = town ? TOWN.street : TOWN.earth; const y = town ? 0.035 : 0.025;
       const A = bank([pts[i][0] - n0[0] * w0, pts[i][1] - n0[1] * w0], pts[i]), B = bank([pts[i][0] + n0[0] * w0, pts[i][1] + n0[1] * w0], pts[i]);
       const C = bank([pts[i + 1][0] + n1[0] * w1, pts[i + 1][1] + n1[1] * w1], pts[i + 1]), D = bank([pts[i + 1][0] - n1[0] * w1, pts[i + 1][1] - n1[1] * w1], pts[i + 1]);
       b.quad([A[0], y, A[1]], [B[0], y, B[1]], [C[0], y, C[1]], [D[0], y, D[1]]);

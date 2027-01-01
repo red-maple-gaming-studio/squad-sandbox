@@ -19,7 +19,7 @@ const LOOK = {
   grass: { tex: 'grass', ground: 9 }, road: { tex: 'dirt', ground: 7 }, paving: { tex: 'cobble', ground: 5 }, dirt: { tex: 'dirt', ground: 4 },
   edge: { tex: 'stone', ground: 3 }, tile: { tex: 'stone', ground: 2 }, line: { tex: 'plain', ground: 1 },
   stone: { tex: 'stone' }, brick: { tex: 'brick' }, plaster: { tex: 'plaster' }, timber: { tex: 'timber' }, planks: { tex: 'planks' },
-  slate: { tex: 'slate' }, tile: { tex: 'tile' }, thatch: { tex: 'thatch' }, cloth: { tex: 'cloth' }, metal: { tex: 'metal' }, foliage: { tex: 'foliage' }, plain: { tex: 'plain' },
+  slate: { tex: 'slate' }, rooftile: { tex: 'tile' }, thatch: { tex: 'thatch' }, cloth: { tex: 'cloth' }, metal: { tex: 'metal' }, foliage: { tex: 'foliage' }, plain: { tex: 'plain' },
   clothsway: { tex: 'cloth', side: THREE.DoubleSide }, glow: { tex: 'plain', glow: GLOW }, fire: { tex: 'plain', glow: FIRE, glowDay: 0.6 },
   banner: { tex: 'cloth', side: THREE.DoubleSide },
 };

@@ -1,12 +1,11 @@
 // Timber-framed houses: jettied storeys, slate roofs with a sag, crooked chimneys, hanging signs, shop fronts,
 // and the open ground floors of the workshops.
+import { TOWN } from '../render/palette.js';
 import { Rng } from '../core/rng.js';
 import { add, sub, mul, lerp3, cross, norm, len, up, lerp, cmul, clerp, WHITE, euler, trs, mmul, mpoint } from './meshbuilder.js';
 import { workshop } from './props.js';
 
-const Plasters = [[0.93, 0.87, 0.72], [0.90, 0.80, 0.60], [0.88, 0.76, 0.66], [0.84, 0.84, 0.78], [0.95, 0.92, 0.84], [0.80, 0.72, 0.56], [0.78, 0.82, 0.78]];
-const Paints = [[0.36, 0.50, 0.44], [0.62, 0.26, 0.20], [0.26, 0.38, 0.56], [0.70, 0.56, 0.22], [0.40, 0.30, 0.44], [0.30, 0.42, 0.26]];
-const Roofs = [[0.96, 0.96, 1.0], [1.05, 0.98, 0.9], [0.86, 0.88, 0.92], [1.18, 0.94, 0.8], [1.1, 1.02, 0.86]];
+const Plasters = TOWN.plasters, Paints = TOWN.paints, Roofs = TOWN.roofs;
 const Glass = [0.16, 0.20, 0.24], GlassLit = [0.95, 0.72, 0.38];
 const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
 
@@ -18,7 +17,7 @@ export function buildHouse(w, h, feat) {
   const rng = new Rng(h.seed), open = !!OPEN[h.kind];
   const m = mmul(trs([h.pos[0], 0, h.pos[1]], euler(0, h.yawDeg, 0)), euler(rng.range(-1.1, 1.1), 0, rng.range(-1.1, 1.1)));
   w.place(m);
-  const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter([0.78, 0.70, 0.62], 0.08), paint = rng.pickFrom(Paints);
+  const plaster = rng.jitter(rng.pickFrom(Plasters), 0.04), timber = rng.jitter(TOWN.oak, 0.06), paint = rng.pickFrom(Paints);
   const roofTint = rng.jitter(rng.pickFrom(Roofs), 0.03);
   const thatch = h.kind === 'stable' || (h.storeys === 1 && rng.chance(0.5));
   const style = rng.int(0, 3), hw = h.w * 0.5, hd = h.d * 0.5;

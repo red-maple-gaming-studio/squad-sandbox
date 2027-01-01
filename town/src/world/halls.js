@@ -33,7 +33,7 @@ function sheet(b, g, nu, nt, under) {
  * R: rise. Returns the ridge height. `hole` > 0 leaves the middle open (the skirt roof round an upper storey).
  */
 function roof(w, ex, ez, rl, y, R, tint, rng, hole = 0) {
-  const tiles = w.B('tile'), rd = w.B('stone'), t1 = hole > 0 ? hole : 1;
+  const tiles = w.B('rooftile'), rd = w.B('stone'), t1 = hole > 0 ? hole : 1;
   const H = (u, t) => y + R * Math.pow(t, KIT.curve) + KIT.cornerLift * Math.pow(Math.abs(u), 3) * (1 - t) * (1 - t) - 0.05 * Math.sin(Math.min(1, t * 1.2) * Math.PI);
   const TU = 1 / 1.3, TV = 1 / 1.9, slope = Math.hypot(ez, R);   // one texture repeat: 4 ribs in 1.3 m, 4 courses in 1.9 m
   const uv = (p, across, t) => { p.uv = [across * TU, t * slope * TV]; return p; };

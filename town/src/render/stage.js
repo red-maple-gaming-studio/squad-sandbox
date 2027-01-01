@@ -1,5 +1,6 @@
 // The renderer, the light (afternoon and dusk), and the final screen pass: ink outlines from depth, paper grain and
 // a gentle grade. Port of DayNight.cs, InkEffect.cs and Ink.shader.
+import { LIGHT } from './palette.js';
 import * as THREE from '../../vendor/three.module.js';
 import { shared } from './materials.js';
 import { Q, V3, smooth, moveTowards, lerpU } from '../core/umath.js';
@@ -35,7 +36,7 @@ export class Stage {
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); this.scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1);
-    sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.5;
+    sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = LIGHT.shadowBlur;
     this.scene.add(sun, sun.target);
     this.lampLights = [];
     for (let i = 0; i < MAX_LAMPS; i++) { const l = new THREE.PointLight(0xffb060, 0, 10, 1.6); l.visible = false; this.scene.add(l); this.lampLights.push(l); }
@@ -69,8 +70,8 @@ export class Stage {
           float edgeD = smoothstep(0.9, 2.2, (abs(d1 - d2) + abs(d3 - d4)) / (d0 * uEdge + 0.02));
           // and a lighter line where tone changes sharply (timber on plaster, stripes on awnings)
           float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
-          float ink = clamp(edgeD * 0.85 + edgeC * 0.28, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
-          vec3 inkCol = mix(vec3(0.2, 0.13, 0.09), vec3(0.07, 0.07, 0.13), uDusk);
+          float ink = clamp(edgeD * ${LIGHT.line.toFixed(3)} + edgeC * ${LIGHT.toneLine.toFixed(3)}, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
+          vec3 inkCol = mix(vec3(${LIGHT.inkDay.map(v => v.toFixed(3)).join(', ')}), vec3(0.07, 0.07, 0.13), uDusk);
           // to display colour, then the paint work happens on what the eye sees
           col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
           // watercolour: pigment pools a little in the darks and the paper shows through the lights
@@ -114,8 +115,8 @@ export class Stage {
 
   apply(time, focus = { x: 0, z: 0 }, dist = 150) {
     const d = smooth(this.dusk); shared.uDusk.value = d;
-    const elev = lerpU(31, 9, d), azim = lerpU(236, 262, d), toSun = Q.euler(elev, azim, 0).rot(V3.forward).neg();
-    const sunCol = mix([1.36, 1.12, 0.8], [0.62, 0.3, 0.2], d), sky = mix([0.4, 0.47, 0.62], [0.17, 0.2, 0.38], d), ground = mix([0.4, 0.34, 0.31], [0.13, 0.12, 0.2], d), fog = mix([0.9, 0.8, 0.66], [0.25, 0.22, 0.36], d);
+    const elev = lerpU(LIGHT.sunHeight[0], LIGHT.sunHeight[1], d), azim = lerpU(236, 262, d), toSun = Q.euler(elev, azim, 0).rot(V3.forward).neg();
+    const sunCol = mix(LIGHT.sun[0], LIGHT.sun[1], d), sky = mix(LIGHT.sky[0], LIGHT.sky[1], d), ground = mix(LIGHT.bounce[0], LIGHT.bounce[1], d), fog = mix(LIGHT.haze[0], LIGHT.haze[1], d);
     // the Unity colours are display values; the light is worked out in linear light here
     this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.9, 2.2, d);
     this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = lerpU(6.4, 6.6, d);
@@ -124,7 +125,7 @@ export class Stage {
     const half = Math.min(260, Math.max(28, dist * 0.42)), cam = this.sun.shadow.camera;
     this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.set(focus.x + toSun.x * 300, toSun.y * 300, focus.z + toSun.z * 300);
     if (cam.right !== half) { cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 20; cam.far = 700; cam.updateProjectionMatrix(); }
-    this.sun.shadow.intensity = lerpU(0.9, 0.8, d);
+    this.sun.shadow.intensity = lerpU(LIGHT.shadow[0], LIGHT.shadow[1], d);
 
     // the lamps nearest to where the camera looks win the limited lights
     const on = d > 0.01, L = this.lamps;
