@@ -6,7 +6,7 @@ import { shared } from './materials.js';
 import { Q, V3, smooth, moveTowards, lerpU } from '../core/umath.js';
 
 const mix = (a, b, t) => new THREE.Color(lerpU(a[0], b[0], t), lerpU(a[1], b[1], t), lerpU(a[2], b[2], t));
-const MAX_LAMPS = 8;
+const MAX_LAMPS = 16;
 
 /** A tiling noise texture (r: fine grain, g: blotches, b: fibres) for the paper and the wobble of the ink line. */
 function paperTexture(size = 256) {
@@ -82,7 +82,7 @@ export class Stage {
           // gentle S-curve and held-back saturation: rich but controlled
           col = clamp(col, 0.0, 1.0);
           col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
-          col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 1.06);
+          col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, ${LIGHT.saturation.toFixed(3)});
           col = mix(col, inkCol, ink);
           // the scroll darkens softly toward its edges
           col *= 1.0 - smoothstep(0.42, 0.95, length((vUv - 0.5) * vec2(1.0, 1.08))) * 0.3;

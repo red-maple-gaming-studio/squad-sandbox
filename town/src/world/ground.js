@@ -30,7 +30,7 @@ export function buildGround(w, plan) {
     }
   }
   // sawdust where the duellists fight: a ragged ring with scuffed patches kicked out round it
-  const saw = w.B('sawdust'); saw.color = [1.04, 1.0, 0.86]; saw.washAmp = 0.22; saw.washFreq = 0.5;
+  const saw = w.B('sawdust'); saw.color = TOWN.sand; saw.washAmp = 0.22; saw.washFreq = 0.5;
   const patch = (cx, cz, r, seed, n) => {
     for (let i = 0; i < n; i++) {
       const a0 = (i * Math.PI * 2) / n, a1 = ((i + 1) * Math.PI * 2) / n, r0 = r * (0.78 + hash01(i, seed, 5) * 0.4), r1 = r * (0.78 + hash01((i + 1) % n, seed, 5) * 0.4), m0 = r0 * 0.55, m1 = r1 * 0.55;

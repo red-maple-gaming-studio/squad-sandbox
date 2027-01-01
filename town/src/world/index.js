@@ -19,7 +19,7 @@ import { buildYard, buildSquareFurniture, buildGreenery } from './yards.js';
 /** The seed of the reference town. `buildWorld(1)` (the default) builds exactly that town. */
 const REFERENCE_SEED = 20261231;
 const SWAY = 0.12;            // metres a fully free piece of cloth moves in the wind
-const LAMP = 0xffc061, HEARTH = 0xff9038, GLOW = new THREE.Color(1.25, 0.8, 0.38), FIRE = new THREE.Color(1.5, 0.55, 0.15);
+const LAMP = 0xffc061, HEARTH = 0xff9038, GLOW = new THREE.Color(1.7, 1.0, 0.42), FIRE = new THREE.Color(1.5, 0.55, 0.15);
 
 // Which texture and behaviour each batch of geometry gets. `ground` layers lie almost flat on one another, so each
 // is pushed back a little further in depth than the one above it and none of them cast shadows.
