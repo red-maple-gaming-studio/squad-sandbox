@@ -145,7 +145,10 @@ export function bush(w, p, rng, s = 1) {
 }
 
 export function haystack(w, p, s, seed) {
-  const th = w.B('thatch'); th.color = [1.05, 1, 0.8]; th.baseShade = 0.7; th.blob(add(p, up(0.55 * s)), mul([1.1, 0.9, 1.1], s), seed, 0.2, 5, 9); th.baseShade = 1;
+  const th = w.B('thatch'); th.color = [1.06, 0.98, 0.78]; th.baseShade = 0.8;
+  // a tall rounded rick built round a pole
+  const k = 1 + ((seed * 37) % 11 - 5) * 0.012; th.lathe(p, scale2([[1.12, 0], [1.16, 0.25], [1.06, 0.8], [0.84, 1.35], [0.52, 1.78], [0.2, 2.0], [0, 2.03]], s * k), 13); th.baseShade = 1;
+  const pk = w.B('planks'); pk.color = DarkWood; pk.rod(add(p, up(1.9 * s)), add(p, up(2.75 * s)), 0.045, 5, 0.03);
 }
 
 export function ladder(w, foot, top) {
@@ -156,9 +159,9 @@ export function ladder(w, foot, top) {
 
 export function wheel(w, c, axis, r) {
   const pk = w.B('planks'); pk.pushRot(c, fromTo([0, 1, 0], norm(axis))); pk.color = DarkWood;
-  pk.lathe([0, 0, 0], [[r - 0.09, -0.04], [r, -0.04], [r, 0.04], [r - 0.09, 0.04], [r - 0.09, -0.04]], 14);
-  pk.cylinder([0, -0.07, 0], 0.09, 0.14, 7);
-  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; pk.rod([0, 0, 0], [Math.cos(a) * (r - 0.05), 0, Math.sin(a) * (r - 0.05)], 0.025, 4); }
+  pk.lathe([0, 0, 0], [[r - 0.09, -0.04], [r, -0.04], [r, 0.04], [r - 0.09, 0.04], [r - 0.09, -0.04]], 18);
+  pk.color = Wood; pk.cylinder([0, -0.09, 0], 0.1, 0.18, 8); const mt = w.B('metal'); mt.pushRot(c, fromTo([0, 1, 0], norm(axis))); mt.color = Iron; mt.lathe([0, 0, 0], [[r, -0.045], [r + 0.025, -0.045], [r + 0.025, 0.045], [r, 0.045]], 18); mt.pop();
+  for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5; pk.rod([0, 0, 0], [Math.cos(a) * (r - 0.05), 0, Math.sin(a) * (r - 0.05)], 0.025, 4); }
   pk.pop();
 }
 
@@ -183,17 +186,26 @@ export function cart(w, p, yaw, rng, load, shafts = true) {
 }
 
 export function well(w, p) {
-  const st = w.B('stone'), pk = w.B('planks'), sl = w.B('planks'), pl = w.B('plain');   // the well sheet: a wood-shingle roof
-  st.color = WHITE; st.baseShade = 0.75;
-  st.lathe(p, [[1.05, 0], [1.0, 0.85], [0.75, 0.85], [0.75, 0.2]], 12); st.baseShade = 1;
-  pl.color = [0.12, 0.2, 0.24]; pl.cylinder(add(p, up(0.2)), 0.76, 0.02, 12);
-  pk.color = DarkWood; pk.beam(add(p, [-0.95, 0.8, 0]), add(p, [-0.95, 2.5, 0]), 0.13, 0.13); pk.beam(add(p, [0.95, 0.8, 0]), add(p, [0.95, 2.5, 0]), 0.13, 0.13);
-  pk.rod(add(p, [-1.1, 1.9, 0]), add(p, [1.25, 1.9, 0]), 0.07, 7); pk.beam(add(p, [1.25, 1.9, 0]), add(p, [1.25, 1.6, 0.2]), 0.03, 0.03);
-  pl.color = [0.6, 0.52, 0.36]; pl.rod(add(p, [0, 1.9, 0]), add(p, [0, 1.05, 0]), 0.015, 4);
-  pk.color = Wood; pk.cylinder(add(p, [0, 0.82, 0]), 0.16, 0.26, 8, 0.19);
-  sl.color = [0.74, 0.58, 0.42]; sl.pushAt(add(p, up(2.5)), 0); sl.gable([0, 0, 0], 2.3, 1.5, 0.75, 0.2); sl.pop();
-  // close the little roof's ends
-  pk.color = DarkWood; for (const s of [-1, 1]) { const a = add(p, [s * 1.15, 2.5, -0.75]), b = add(p, [s * 1.15, 2.5, 0.75]), c = add(p, [s * 1.15, 3.25, 0]); if (s > 0) pk.tri(a, c, b); else pk.tri(b, c, a); }
+  const st = w.B('stone'), tb = w.B('planks'), sh = w.B('slate'), pl = w.B('plain'), mt = w.B('metal'), OAK = [0.86, 0.66, 0.45];
+  const at = (x, y, z) => add(p, [x, y, z]);
+  st.color = [1.06, 1.06, 1.06]; st.baseShade = 0.82; st.lathe(p, [[1.06, 0], [1.02, 0.8]], 16); st.baseShade = 1;
+  st.color = [1.28, 1.27, 1.25]; st.lathe(p, [[1.12, 0.78], [1.12, 0.96], [0.78, 0.96], [0.76, 0.3]], 16);
+  pl.color = [0.16, 0.26, 0.34]; pl.cylinder(at(0, 0.66, 0), 0.78, 0.02, 16);
+  tb.color = OAK;
+  for (const s of [-1, 1]) {
+    tb.box(at(s * 1.16, 0.1, 0), [0.34, 0.2, 0.34]); tb.box(at(s * 1.16, 1.35, 0), [0.19, 2.5, 0.19]);
+    // open gable: tie beam, king post, rafters and brackets
+    tb.beam(at(s * 1.16, 2.42, -0.7), at(s * 1.16, 2.42, 0.7), 0.12, 0.13); tb.beam(at(s * 1.16, 2.5, 0), at(s * 1.16, 3.2, 0), 0.12, 0.12);
+    for (const e of [-1, 1]) { tb.beam(at(s * 1.16, 2.0, 0), at(s * 1.16, 2.42, e * 0.42), 0.09, 0.09); tb.beam(at(s * 1.34, 2.24, e * 0.86), at(s * 1.34, 3.1, 0), 0.08, 0.1); }
+    tb.beam(at(s * 1.16, 2.1, 0), at(s * 0.72, 2.5, 0), 0.09, 0.09);
+  }
+  sh.color = [1.75, 1.36, 0.98]; sh.pushAt(at(0, 2.5, 0), 0); sh.gable([0, 0.04, 0], 2.34, 1.5, 0.78, 0.22); sh.box([0, 0.86, 0], [2.8, 0.1, 0.2], 1, 0.6); sh.pop();   // wooden shingles
+  // windlass, rope, crank and bucket
+  tb.color = cmul(OAK, 0.8); tb.rod(at(-0.62, 1.95, 0), at(0.62, 1.95, 0), 0.11, 9);
+  mt.color = Iron; mt.rod(at(-1.3, 1.95, 0), at(1.42, 1.95, 0), 0.03, 6); mt.rod(at(1.42, 1.95, 0), at(1.42, 1.68, 0.12), 0.025, 5); tb.rod(at(1.42, 1.68, 0.12), at(1.66, 1.68, 0.12), 0.035, 6);
+  pl.color = [0.74, 0.6, 0.38]; for (let i = 0; i < 6; i++) pl.rod(at(-0.2 + i * 0.065, 1.95, 0), at(-0.145 + i * 0.065, 1.95, 0), 0.135, 9);
+  pl.rod(at(0.38, 1.9, 0.08), at(0.38, 1.28, 0.08), 0.014, 4);
+  tb.color = OAK; tb.cylinder(at(0.38, 0.94, 0.08), 0.15, 0.27, 9, 0.18); mt.cylinder(at(0.38, 1.0, 0.08), 0.165, 0.035, 9, 0.17); mt.cylinder(at(0.38, 1.13, 0.08), 0.178, 0.035, 9, 0.183);
 }
 
 export function boat(w, p, yaw, rng, length = 4.6, cargo = true) {

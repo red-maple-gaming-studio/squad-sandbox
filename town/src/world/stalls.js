@@ -1,5 +1,5 @@
 // Market stalls. Each trade has its own shelter, canopy colours and hand-placed wares, so no two look alike.
-import { add, mul, lerp3, up, down, cmul, WHITE, euler, trs, mpoint } from './meshbuilder.js';
+import { add, sub, mul, lerp3, up, down, cmul, WHITE, euler, trs, mpoint } from './meshbuilder.js';
 import { TRADES } from './plan.js';
 import * as Props from './props.js';
 
@@ -31,14 +31,21 @@ export function buildStall(w, spot, feat, rng) {
     pk.color = Dark; pk.box([0, top + 0.1, -0.3], [cw, 0.2, 0.04]); pk.box([-cw * 0.5, top + 0.1, 0.2], [0.04, 0.2, 1]); pk.box([cw * 0.5, top + 0.1, 0.2], [0.04, 0.2, 1]);
     Props.wheel(w, [-cw * 0.5 - 0.1, 0.5, 0.2], [1, 0, 0], 0.5); Props.wheel(w, [cw * 0.5 + 0.1, 0.5, 0.2], [1, 0, 0], 0.5);
     pk.color = Dark; pk.beam([-0.5, top - 0.1, -0.3], [-0.6, 0.02, -1.9], 0.05, 0.05); pk.beam([0.5, top - 0.1, -0.3], [0.6, 0.02, -1.9], 0.05, 0.05);
+  } else if (type === 0 || type === 3) {
+    // the market stall sheet: a plank counter with a back shelf, crates and a sack stowed under it
+    pk.color = [0.66, 0.5, 0.36]; pk.box([0, top - 0.04, 0.2], [cw + 0.2, 0.08, 1.15], 1, 1, true); pk.box([0, 0.5, -0.2], [cw, 0.05, 0.4]); pk.box([0, 0.5, 0.02], [cw, 0.8, 0.04]);
+    for (let i = 0; i < 2; i++) Props.crate(w, [-cw * 0.22 + i * 0.68, 0, 0.38], 0.6, 0, [0.7, 0.53, 0.38]); Props.sack(w, [cw * 0.36, 0, 0.42], 0.95, spot.trade);
   } else {
     Props.table(w, [0, 0, 0.25], 0, cw, 0.95, top);
-    if (type !== 3) { cl.color = cmul(can[1], 0.9); cl.sway = [0, rng.value]; cl.cloth([cw * 0.5, top - 0.02, 0.74], [-cw * 0.5, top - 0.02, 0.74], 0.55, 0.12, 5); }
+    { cl.color = cmul(can[1], 0.9); cl.sway = [0, rng.value]; cl.cloth([cw * 0.5, top - 0.02, 0.74], [-cw * 0.5, top - 0.02, 0.74], 0.55, 0.12, 5); }
   }
 
   // shelter
   const ph = 2.35, hx = cw * 0.5 + 0.15;
   const post = (x, z, h) => { pk.color = Dark; pk.beam([x, 0, z], [x, h, z], 0.08, 0.08); };
+  // stripes ending in a scalloped edge
+  const scallops = (a, b, n) => { for (let i = 0; i < n; i++) { const p = lerp3(a, b, i / n), q = lerp3(a, b, (i + 1) / n), d = sub(q, p); cl.color = can[i % 2];
+    cl.quadUV(p, q, add(q, down(0.13)), add(p, down(0.13)), [0, 0], [1, 0], [1, 1], [0, 1], 0.18, 0.4); cl.quadUV(add(p, down(0.13)), add(q, down(0.13)), add(add(p, mul(d, 0.76)), down(0.23)), add(add(p, mul(d, 0.24)), down(0.23)), [0, 0], [1, 0], [1, 1], [0, 1], 0.4, 0.6); } };
   const stripe = (a, b, c, d, n, swayEdge) => {
     for (let i = 0; i < n; i++) {
       const u0 = i / n, u1 = (i + 1) / n; cl.color = cmul(can[i % 2], rng.range(0.92, 1.04));
@@ -47,22 +54,30 @@ export function buildStall(w, spot, feat, rng) {
   };
   cl.sway = [0, rng.value];
   switch (type) {
-    case 0: // pitched canopy on four posts
-      post(-hx, -0.7, ph); post(hx, -0.7, ph); post(-hx, 0.9, ph - 0.25); post(hx, 0.9, ph - 0.25);
-      pk.beam([-hx, ph + 0.45, 0.1], [hx, ph + 0.45, 0.1], 0.06, 0.06);
-      stripe([-hx - 0.2, ph + 0.47, 0.1], [hx + 0.2, ph + 0.47, 0.1], [hx + 0.25, ph - 0.3, 1.25], [-hx - 0.25, ph - 0.3, 1.25], 8, 0.18);
-      stripe([hx + 0.2, ph + 0.47, 0.1], [-hx - 0.2, ph + 0.47, 0.1], [-hx - 0.25, ph - 0.05, -1.0], [hx + 0.25, ph - 0.05, -1.0], 8, 0.12);
-      stripe([-hx - 0.25, ph - 0.3, 1.25], [hx + 0.25, ph - 0.3, 1.25], [hx + 0.25, ph - 0.58, 1.27], [-hx - 0.25, ph - 0.58, 1.27], 8, 0.6);
+    case 0: case 3: { // pitched canopy on a braced oak frame, after the market stall sheet
+      const zf = 0.95, zb = -0.75, zm = (zf + zb) * 0.5, e = ph - 0.1, r = ph + 0.75, n = 13;
+      pk.color = [0.66, 0.5, 0.36];
+      for (const s of [-1, 1]) {
+        const x = s * hx, B = (a, b, t = 0.1) => pk.beam(a, b, t, t);
+        B([x, 0, zf], [x, e, zf], 0.11); B([x, 0, zb], [x, e, zb], 0.11); B([x, 0.06, zb], [x, 0.06, zf]); B([x, e, zb - 0.1], [x, e, zf + 0.1]);
+        B([x, 0.95, zf], [x, e - 0.1, zb], 0.08); B([x, e, zm], [x, r - 0.06, zm], 0.09);
+        B([x, e - 0.12, zf + 0.3], [x, r - 0.06, zm], 0.08); B([x, e - 0.12, zb - 0.3], [x, r - 0.06, zm], 0.08);
+        B([x, e - 0.5, zf], [x - s * 0.5, e, zf], 0.07); B([x, e - 0.5, zb], [x - s * 0.5, e, zb], 0.07);
+      }
+      pk.beam([-hx - 0.25, r - 0.05, zm], [hx + 0.25, r - 0.05, zm], 0.09, 0.09); pk.beam([-hx, e, zf], [hx, e, zf], 0.09, 0.09); pk.beam([-hx, e, zb], [hx, e, zb], 0.09, 0.09);
+      const X = hx + 0.25, F = [e - 0.1, zf + 0.4], K = [e - 0.1, zb - 0.4];
+      stripe([-X, r, zm], [X, r, zm], [X, F[0], F[1]], [-X, F[0], F[1]], n, 0.18); stripe([X, r, zm], [-X, r, zm], [-X, K[0], K[1]], [X, K[0], K[1]], n, 0.18);
+      scallops([-X, F[0], F[1]], [X, F[0], F[1]], n); scallops([X, K[0], K[1]], [-X, K[0], K[1]], n);
       break;
+    }
     case 1: // lean-to with a boarded back
       post(-hx, -0.8, ph + 0.5); post(hx, -0.8, ph + 0.5); post(-hx, 1.0, ph - 0.3); post(hx, 1.0, ph - 0.3);
       pk.color = cmul(Wood, 0.85); pk.box([0, 1.5, -0.82], [cw + 0.3, 1.7, 0.05]);
       stripe([-hx - 0.2, ph + 0.55, -0.95], [hx + 0.2, ph + 0.55, -0.95], [hx + 0.2, ph - 0.3, 1.3], [-hx - 0.2, ph - 0.3, 1.3], 6, 0.2);
       stripe([-hx - 0.2, ph - 0.3, 1.3], [hx + 0.2, ph - 0.3, 1.3], [hx + 0.2, ph - 0.62, 1.32], [-hx - 0.2, ph - 0.62, 1.32], 6, 0.7);
       break;
-    case 2: // parasol over the cart
-    case 3: { // big market umbrella over a bare trestle
-      const foot = [type === 2 ? -0.2 : 0.3, 0, -0.55], uh = type === 2 ? 2.7 : 2.9, ur = type === 2 ? 1.7 : 2.1;
+    case 2: { // parasol over the cart
+      const foot = [-0.2, 0, -0.55], uh = 2.7, ur = 1.7;
       pk.color = Dark; pk.rod(foot, add(foot, up(uh)), 0.045, 6);
       const tip = add(add(foot, up(uh)), [0, 0, 0.5]), seg = 10;
       for (let i = 0; i < seg; i++) {
@@ -95,7 +110,7 @@ export function buildStall(w, spot, feat, rng) {
   const lp = [hx - 0.1, 2.0, 0.95], glow = w.B('glow'), mt = w.B('metal');
   glow.color = [0.62, 0.46, 0.26]; glow.box(lp, [0.13, 0.2, 0.13]);
   mt.color = [0.25, 0.25, 0.26]; mt.box(add(lp, up(0.13)), [0.16, 0.05, 0.16], 0.3, 0.3); mt.rod(add(lp, up(0.15)), add(lp, up(0.34)), 0.01, 4);
-  if (type === 2 || type === 3) { pk.color = Dark; pk.rod([hx - 0.1, 0, 0.95], add(lp, up(0.36)), 0.03, 5); }
+  if (type === 2) { pk.color = Dark; pk.rod([hx - 0.1, 0, 0.95], add(lp, up(0.36)), 0.03, 5); }
   feat.lamp(mpoint(m, add(lp, [-0.5, -0.2, 0.3])), 5.5, false, 'stall');
   feat.poi(mpoint(m, [0, 1.05, 0.3]), 'stall');
 }

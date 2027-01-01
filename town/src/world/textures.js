@@ -67,7 +67,7 @@ function build(name) {
     case 'timber':
       return make(name, SIZE, (u, v, c) => {
         const grain = fbm(u, v, 3, 4, 5, 14), fine = fbm(u, v, 4, 3, 9, 40);
-        mix(c, [0.32, 0.215, 0.145], [0.50, 0.355, 0.24], grain * 0.7 + fine * 0.3);
+        mix(c, [0.325, 0.235, 0.17], [0.50, 0.375, 0.275], grain * 0.7 + fine * 0.3);
         const split = Math.abs(fbm(u, v, 2, 3, 15, 10) - 0.5);
         scale(c, 0.82 + 0.18 * line(split, 0.02));
       });
@@ -76,7 +76,7 @@ function build(name) {
         const n = 6, fv = v * n, row = Math.floor(fv), f = fv - row;
         const uu = frac(u + hash01(row, 3, 1));
         const grain = fbm(uu, v, 3, 4, 21 + row, 12), tone = 0.8 + hash01(row, 7, 2) * 0.4;
-        mix(c, [0.46, 0.335, 0.225], [0.66, 0.50, 0.345], grain); scale(c, 0.5 + 0.5 * tone);
+        mix(c, [0.52, 0.43, 0.335], [0.71, 0.60, 0.475], grain); scale(c, 0.5 + 0.5 * tone);
         const gap = Math.min(f, 1 - f), butt = Math.abs(frac(uu * 2) - 0.5);
         scale(c, 0.45 + 0.55 * line(gap, 0.06)); scale(c, 0.7 + 0.3 * line(0.5 - butt, 0.012));
       });
@@ -127,7 +127,7 @@ function build(name) {
     case 'board':     // upright boards
       return make(name, SIZE, (u, v, c) => {
         const n = 8, fu = u * n, col = Math.floor(fu), f = fu - col, grain = fbm(u, v, 3, 4, 27 + col, 0.1), tone = 0.9 + hash01(col, 5, 2) * 0.2;
-        mix(c, [0.48, 0.35, 0.235], [0.64, 0.485, 0.335], grain); scale(c, tone * (0.6 + 0.4 * line(Math.min(f, 1 - f), 0.06)));
+        mix(c, [0.49, 0.385, 0.285], [0.65, 0.525, 0.395], grain); scale(c, tone * (0.6 + 0.4 * line(Math.min(f, 1 - f), 0.06)));
       });
     case 'cloth':
       return make(name, 256, (u, v, c) => {

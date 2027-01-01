@@ -68,28 +68,28 @@ function quoins(st, x, z, y0, y1) {
   for (let i = 0, n = Math.round((y1 - y0) / 0.5); i < n; i++) st.box([x, y0 + (i + 0.5) * (y1 - y0) / n, z], i % 2 ? [0.68, (y1 - y0) / n - 0.04, 0.44] : [0.44, (y1 - y0) / n - 0.04, 0.68]);
 }
 function slit(w, c, yaw) { const p = w.B('plain'); p.pushAt(c, yaw); p.color = [0.1, 0.09, 0.09]; p.box([0, 0, 0.02], [0.14, 0.95, 0.06]); p.pop(); const st = w.B('stone'); st.pushAt(c, yaw); st.color = TOWN.quoin; for (const s of [-1, 1]) st.box([s * 0.14, 0, 0.02], [0.14, 1.05, 0.08]); st.box([0, 0.56, 0.02], [0.42, 0.14, 0.08]); st.pop(); }
-/** wattle: posts and a woven band. rail: posts and two rails. */
+/** wattle: pointed stakes and a woven brown band. rail: stout square posts and three split rails. */
 function fence(w, a, b, kind = 'rail') {
-  const pk = w.B('planks'), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / (kind === 'wattle' ? 0.9 : 1.8)));
-  for (let i = 0; i <= n; i++) { const p = lerp3(a, b, i / n); pk.color = DARK; pk.rod(p, add(p, [0, kind === 'wattle' ? 1.15 : 1.25, 0]), 0.06, 5, 0.045); }
+  const pk = w.B('planks'), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / (kind === 'wattle' ? 0.45 : 1.9))), dir = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L], yaw = Math.atan2(dir[0], dir[2]) / DEG;
+  const BARK = [0.66, 0.47, 0.32];
+  for (let i = 0; i <= n; i++) {
+    const p = lerp3(a, b, i / n); pk.color = BARK;
+    if (kind === 'wattle') { pk.rod(p, add(p, [0, 1.16, 0]), 0.045, 5, 0.04); pk.lathe(add(p, [0, 1.15, 0]), [[0.045, 0], [0, 0.14]], 5); }
+    else { pk.pushAt(p, yaw); pk.box([0, 0.65, 0], [0.17, 1.3, 0.17], 0.94, 0.94); pk.pop(); }
+  }
   if (kind === 'wattle') {
-    const th = w.B('thatch'); th.color = [0.78, 0.66, 0.5];
-    for (let k = 0; k < 5; k++) for (let i = 0; i < n; i++) {
-      const p = lerp3(a, b, i / n), q = lerp3(a, b, (i + 1) / n), y = 0.22 + k * 0.19, s = ((i + k) % 2 ? 0.05 : -0.05), side = [-(b[2] - a[2]) / L * s, 0, (b[0] - a[0]) / L * s];
-      th.beam(add(add(p, [0, y, 0]), side), sub(add(q, [0, y, 0]), side), 0.045, 0.17);
+    for (let k = 0; k < 9; k++) for (let i = 0; i < n; i++) {
+      const p = lerp3(a, b, i / n), q = lerp3(a, b, (i + 1) / n), y = 0.1 + k * 0.115, s = (i + k) % 2 ? 0.045 : -0.045, side = [-dir[2] * s, 0, dir[0] * s];
+      pk.color = cmul([0.74, 0.5, 0.33], 0.88 + ((i * 7 + k * 5) % 5) * 0.06); pk.beam(add(add(p, [0, y, 0]), side), sub(add(q, [0, y + 0.01, 0]), side), 0.04, 0.09);
     }
-  } else { pk.color = cmul(PLANK, 0.85); for (const y of [0.55, 1.05]) pk.beam(add(a, [0, y, 0]), add(b, [0, y + 0.03, 0]), 0.05, 0.13); }
+  } else { pk.color = cmul(BARK, 1.12); for (const y of [0.32, 0.7, 1.08]) pk.beam(add(sub(a, mul(dir, 0.16)), [0, y, 0]), add(add(b, mul(dir, 0.16)), [0, y + 0.03, 0]), 0.07, 0.14); }
 }
 function pen(w, c, yaw, hx, hz, kind) {
   const m = trs(c, euler(0, yaw, 0)), P = (x, z) => mpoint(m, [x, 0, z]);
   fence(w, P(-hx, -hz), P(hx, -hz), kind); fence(w, P(hx, -hz), P(hx, hz), kind); fence(w, P(-hx, hz), P(-hx, -hz), kind);
   fence(w, P(-hx, hz), P(-hx * 0.2, hz), kind); fence(w, P(hx * 0.45, hz), P(hx, hz), kind);   // a gap for the gate
 }
-function poleStack(w, p, s, seed) {
-  Props.haystack(w, p, s, seed);
-  const pk = w.B('planks'), th = w.B('thatch'); pk.color = DARK; pk.rod(p, add(p, [0, 2.3 * s, 0]), 0.05, 5);
-  th.color = [1.0, 0.93, 0.7]; th.lathe(add(p, [0, 0.95 * s, 0]), [[0.75 * s, 0], [0.05, 0.9 * s]], 9);
-}
+function poleStack(w, p, s, seed) { Props.haystack(w, p, s, seed); }
 
 // ---------- carts ----------
 /** Four-wheeled farm wagon under a canvas tilt, built along +z. */
@@ -115,23 +115,29 @@ function wagon(w, p, yaw, rng) {
     const q = (t, z) => add(P(t, z), [Math.cos(t) * 0.03, Math.sin(t) * 0.03, 0]);
     cl.quad(q(t0, -1.74), q(t1, -1.74), q(t1, 1.29), q(t0, 1.29));
   }
-  cl.color = cmul(CANVAS, 0.8); for (let i = 1; i < N - 1; i++) cl.tri(P(0.2, -1.74), P((i / N) * Math.PI, -1.74), P(((i + 1) / N) * Math.PI, -1.74));   // the closed back
+  // the cloth hangs down over the sides, and the bed's ribs show below it
+  for (const s of [-1, 1]) { cl.color = cmul(CANVAS, 0.93); cl.quad([s * 0.81, 1.43, -1.74], [s * 0.83, 1.2, -1.74], [s * 0.83, 1.2, 1.29], [s * 0.81, 1.43, 1.29]); pk.color = cmul(PLANK, 0.66); for (let z = -1.6; z < 1.75; z += 0.55) pk.box([s * 0.79, 1.15, z], [0.05, 0.56, 0.07]); }
+  pk.color = cmul(PLANK, 0.8); pk.box([0, 1.66, 1.26], [1.35, 0.24, 0.05]); pk.pushRot([0, 1.25, 1.85], euler(18, 0, 0)); pk.box([0, 0, 0], [1.5, 0.36, 0.06]); pk.pop();
   for (let i = 0; i < 4; i++) Props.sack(w, [rng.range(-0.35, 0.35), 0.97, 0.9 - i * 0.55], rng.range(0.8, 1), i);
-  Props.barrel(w, [0.25, 0.97, -1.2], 0.8);
+  Props.barrel(w, [0.3, 0.97, -1.35], 0.85);
   w.place(keep);
 }
-/** Two-wheeled hand cart resting on its legs, handles toward +z. */
+/** Two-wheeled hand cart resting on its legs, handles toward +z: slatted sides, open toward the handles. */
 function handCart(w, p, yaw, rng) {
   const keep = w.pending; w.place(mmul(keep, trs(p, euler(0, yaw, 0))));
-  const pk = w.B('planks');
-  pk.color = cmul(PLANK, 0.92); pk.box([0, 0.62, 0], [0.95, 0.07, 1.4], 1, 1, true);
-  pk.color = cmul(PLANK, 0.78); pk.box([-0.48, 0.8, 0], [0.05, 0.3, 1.4]); pk.box([0.48, 0.8, 0], [0.05, 0.3, 1.4]); pk.box([0, 0.8, -0.7], [0.95, 0.3, 0.05]);
-  pk.color = DARK; pk.rod([-0.62, 0.45, -0.1], [0.62, 0.45, -0.1], 0.04, 6);
-  pk.beam([-0.42, 0.62, 0.6], [-0.46, 0.78, 1.7], 0.05, 0.06); pk.beam([0.42, 0.62, 0.6], [0.46, 0.78, 1.7], 0.05, 0.06);
-  pk.beam([-0.4, 0.6, 0.6], [-0.4, 0, 0.72], 0.05, 0.05); pk.beam([0.4, 0.6, 0.6], [0.4, 0, 0.72], 0.05, 0.05);
-  Props.wheel(w, [-0.58, 0.45, -0.1], [1, 0, 0], 0.45); Props.wheel(w, [0.58, 0.45, -0.1], [1, 0, 0], 0.45);
-  Props.barrel(w, [-0.18, 0.66, -0.35], 0.62); Props.barrel(w, [0.2, 0.66, 0.2], 0.55);
-  Props.sack(w, [-0.2, 0.66, 0.35], 0.7, rng.int(0, 9)); Props.sack(w, [0.22, 0.66, -0.42], 0.6, rng.int(0, 9));
+  const pk = w.B('planks'), OK = [0.9, 0.68, 0.46];
+  pk.color = OK; pk.box([0, 0.72, 0.1], [1.05, 0.08, 1.9], 1, 1, true);
+  for (const s of [-1, 1]) {
+    pk.color = cmul(OK, 0.92); for (const y of [0.9, 1.1]) pk.box([s * 0.54, y, 0], [0.04, 0.11, 1.65]);
+    pk.color = cmul(OK, 0.78); for (const z of [-0.8, -0.3, 0.25, 0.78]) pk.box([s * 0.58, 0.97, z], [0.05, 0.5, 0.07]);
+    pk.color = OK; pk.beam([s * 0.42, 0.66, 0.7], [s * 0.46, 0.8, 2.05], 0.07, 0.07); pk.beam([s * 0.4, 0.68, 0.85], [s * 0.42, 0, 0.92], 0.09, 0.09);
+    Props.wheel(w, [s * 0.7, 0.58, -0.35], [1, 0, 0], 0.55);
+  }
+  pk.color = cmul(OK, 0.92); for (const y of [0.9, 1.1]) pk.box([0, y, -0.84], [1.1, 0.11, 0.04]);
+  pk.color = cmul(OK, 0.78); for (const x of [-0.5, 0, 0.5]) pk.box([x, 0.97, -0.87], [0.07, 0.5, 0.05]);
+  pk.color = DARK; pk.rod([-0.74, 0.58, -0.35], [0.74, 0.58, -0.35], 0.045, 6);
+  Props.barrel(w, [-0.27, 0.76, -0.5], 0.72); Props.barrel(w, [0.27, 0.76, -0.45], 0.7);
+  Props.sack(w, [-0.2, 0.76, 0.25], 0.75, rng.int(0, 9)); Props.sack(w, [0.24, 0.76, 0.4], 0.7, rng.int(0, 9));
   w.place(keep);
 }
 
@@ -412,7 +418,7 @@ function windmill(w, lot, feat, rng) {
 function dock(w, plan, feat, rng) {
   const z = 34, m = trs([plan.canalX(z) + CANAL_HALF, 0, z], euler(0, 270, 0)); w.place(m);   // local +z reaches out over the water
   const pk = w.B('planks'), pl = w.B('plain'), zl = -3.6, zw = 1.5, hx = 3.6, Y = 0.24;
-  for (let i = 0; i < 16; i++) { const x = -hx + 0.225 + i * 0.45; pk.color = rng.jitter(cmul(PLANK, 0.9), 0.05); pk.box([x, Y, (zl + zw) * 0.5], [0.42, 0.09, zw - zl + rng.range(-0.12, 0.12)], 1, 1, true); }
+  for (let i = 0; i < 16; i++) { const x = -hx + 0.225 + i * 0.45; pk.color = rng.jitter([0.82, 0.58, 0.4], 0.04); pk.box([x, Y, (zl + zw) * 0.5], [0.42, 0.09, zw - zl + rng.range(-0.12, 0.12)], 1, 1, true); }
   pk.color = DARK;
   for (const x of [-hx + 0.2, 0, hx - 0.2]) {
     pk.rod([x, WATER_LEVEL - 1.3, zw - 0.15], [x, 1.15, zw - 0.15], 0.15, 7, 0.13); pk.rod([x, WATER_LEVEL - 1.3, 0.2], [x, Y, 0.2], 0.13, 7);
@@ -421,8 +427,11 @@ function dock(w, plan, feat, rng) {
   }
   pk.beam([-hx, Y - 0.28, zw - 0.15], [hx, Y - 0.28, zw - 0.15], 0.14, 0.14);
   pk.beam([-hx + 0.2, WATER_LEVEL + 0.2, zw - 0.15], [0, Y - 0.35, zw - 0.15], 0.08, 0.08); pk.beam([hx - 0.2, WATER_LEVEL + 0.2, zw - 0.15], [0, Y - 0.35, zw - 0.15], 0.08, 0.08);
+  // crossed braces between the piles, and an edge board round the deck
+  for (const [xa, xb] of [[-hx + 0.2, 0], [0, hx - 0.2]]) { pk.beam([xa, WATER_LEVEL + 0.1, zw - 0.05], [xb, Y - 0.3, zw - 0.05], 0.08, 0.1); pk.beam([xb, WATER_LEVEL + 0.1, zw - 0.05], [xa, Y - 0.3, zw - 0.05], 0.08, 0.1); }
+  pk.color = [0.74, 0.52, 0.36]; pk.box([0, Y - 0.04, zw + 0.03], [hx * 2 + 0.1, 0.2, 0.07]); for (const s of [-1, 1]) pk.box([s * (hx + 0.03), Y - 0.04, (zl + zw) * 0.5], [0.07, 0.2, zw - zl]);
   Props.ladder(w, [2.3, WATER_LEVEL - 0.3, zw + 0.42], [2.3, Y + 0.5, zw + 0.06]);
-  for (const x of [-2.6, 1.2]) { pk.color = DARK; pk.cylinder([x, Y, zw - 0.55], 0.14, 0.55, 7, 0.17); pl.color = [0.66, 0.58, 0.42]; pl.lathe([x, Y + 0.12, zw - 0.55], [[0.2, 0], [0.24, 0.07], [0.2, 0.14]], 8); }
+  for (const x of [-2.6, 1.2]) { const mt = w.B('metal'); mt.color = [0.36, 0.33, 0.33]; mt.lathe([x, Y, zw - 0.55], [[0.2, 0], [0.12, 0.08], [0.11, 0.36], [0.19, 0.42], [0.19, 0.5], [0, 0.52]], 10); pl.color = [0.66, 0.58, 0.42]; pl.lathe([x, Y + 0.12, zw - 0.55], [[0.2, 0], [0.24, 0.07], [0.2, 0.14]], 8); }
   Props.barrel(w, [-2.9, Y, -2.6], 0.95); Props.barrel(w, [-2.2, Y, -2.9], 0.9); Props.barrel(w, [-2.5, Y, -1.8], 0.85, true, 30);
   Props.crate(w, [2.5, Y, -2.6], 0.75, 10); Props.crate(w, [2.6, Y + 0.75, -2.55], 0.5, -14); Props.crate(w, [1.5, Y, -2.9], 0.6, 4);
   Props.sack(w, [0.3, Y, -3.0], 1, 1); Props.sack(w, [-0.4, Y, -2.8], 0.9, 5);
