@@ -8,7 +8,7 @@ import { Rng } from '../core/rng.js';
 const DEG = Math.PI / 180;
 export const CANAL_HALF = 4.6;
 export const WATER_LEVEL = -1.15;
-export const BRIDGE_Z = 1.5, BRIDGE_HALF = 2.7, BRIDGE_RISE = 0.38, BRIDGE_REACH = 7;
+export const BRIDGE_Z = 1.5, BRIDGE_HALF = 2.7, BRIDGE_RISE = 1.05, BRIDGE_REACH = 7;
 /** How far the quay's walking line lies from the canal wall. */
 export const QUAY_LANE = 3.8;
 export const TRADES = ['bread', 'pottery', 'toys', 'cloth', 'fruit', 'tools', 'cheese', 'fish', 'flowers', 'candles', 'spices', 'baskets', 'leather', 'pies'];

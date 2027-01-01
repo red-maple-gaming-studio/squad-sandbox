@@ -100,25 +100,25 @@ function wagon(w, p, yaw, rng) {
   pk.color = cmul(PLANK, 0.78);
   pk.box([-0.74, 1.2, 0], [0.06, 0.5, 3.5]); pk.box([0.74, 1.2, 0], [0.06, 0.5, 3.5]); pk.box([0, 1.2, -1.75], [1.45, 0.5, 0.06]); pk.box([0, 1.12, 1.75], [1.45, 0.34, 0.06]);
   pk.color = DARK; pk.rod([-0.95, 0.68, -1.1], [0.95, 0.68, -1.1], 0.05, 6); pk.rod([-0.95, 0.58, 1.15], [0.95, 0.58, 1.15], 0.05, 6);
-  pk.beam([0, 0.66, 1.2], [0, 0.72, 4.3], 0.08, 0.08); pk.beam([-0.5, 0.7, 4.1], [0.5, 0.7, 4.1], 0.06, 0.06);
-  pk.box([0, 1.5, 1.45], [1.3, 0.06, 0.4]);   // the driver's board
+  pk.beam([0, 0.62, 1.2], [0, 0.34, 4.3], 0.08, 0.08);
+  pk.color = cmul(PLANK, 0.95); pk.box([0, 1.6, 1.3], [1.3, 0.06, 0.36], 1, 1, true); for (const s of [-1, 1]) pk.box([s * 0.6, 1.5, 1.3], [0.06, 0.24, 0.34]);   // the driver's bench
   Props.wheel(w, [-0.9, 0.68, -1.1], [1, 0, 0], 0.68); Props.wheel(w, [0.9, 0.68, -1.1], [1, 0, 0], 0.68);
   Props.wheel(w, [-0.9, 0.58, 1.15], [1, 0, 0], 0.58); Props.wheel(w, [0.9, 0.58, 1.15], [1, 0, 0], 0.58);
   // hoops and the canvas over them
   const P = (t, z) => [Math.cos(t) * 0.78, 1.42 + Math.sin(t) * 0.95, z], N = 8;
   pk.color = cmul(PLANK, 0.7);
-  for (const z of [-1.7, -0.6, 0.5, 1.25]) for (let i = 0; i < N; i++) pk.beam(P((i / N) * Math.PI, z), P(((i + 1) / N) * Math.PI, z), 0.05, 0.05);
+  for (const z of [-1.7, -0.8, 0.1, 0.9]) for (let i = 0; i < N; i++) pk.beam(P((i / N) * Math.PI, z), P(((i + 1) / N) * Math.PI, z), 0.05, 0.05);
   cl.sway = [0, 0];
   for (let i = 0; i < N; i++) {
     const t0 = (i / N) * Math.PI, t1 = ((i + 1) / N) * Math.PI, k = 0.9 + 0.1 * Math.sin((t0 + t1) * 0.5);
     cl.color = cmul(rng.jitter(CANVAS, 0.02), k);
     const q = (t, z) => add(P(t, z), [Math.cos(t) * 0.03, Math.sin(t) * 0.03, 0]);
-    cl.quad(q(t0, -1.74), q(t1, -1.74), q(t1, 1.29), q(t0, 1.29));
+    cl.quad(q(t0, -1.74), q(t1, -1.74), q(t1, 0.94), q(t0, 0.94));
   }
   // the cloth hangs down over the sides, and the bed's ribs show below it
-  for (const s of [-1, 1]) { cl.color = cmul(CANVAS, 0.93); cl.quad([s * 0.81, 1.43, -1.74], [s * 0.83, 1.2, -1.74], [s * 0.83, 1.2, 1.29], [s * 0.81, 1.43, 1.29]); pk.color = cmul(PLANK, 0.66); for (let z = -1.6; z < 1.75; z += 0.55) pk.box([s * 0.79, 1.15, z], [0.05, 0.56, 0.07]); }
-  pk.color = cmul(PLANK, 0.8); pk.box([0, 1.66, 1.26], [1.35, 0.24, 0.05]); pk.pushRot([0, 1.25, 1.85], euler(18, 0, 0)); pk.box([0, 0, 0], [1.5, 0.36, 0.06]); pk.pop();
-  for (let i = 0; i < 4; i++) Props.sack(w, [rng.range(-0.35, 0.35), 0.97, 0.9 - i * 0.55], rng.range(0.8, 1), i);
+  for (const s of [-1, 1]) { cl.color = cmul(CANVAS, 0.93); const zb = s > 0 ? -0.95 : -1.74; cl.quad([s * 0.81, 1.43, -1.74], [s * 0.83, 1.18, zb], [s * 0.83, 1.18, 0.94], [s * 0.81, 1.43, 0.94]); pk.color = cmul(PLANK, 0.66); for (let z = -1.6; z < 1.75; z += 0.55) pk.box([s * 0.785, 1.03, z], [0.05, 0.34, 0.07]); }
+  pk.color = cmul(PLANK, 0.8); pk.box([0, 1.76, 1.1], [1.35, 0.26, 0.05]); pk.pushRot([0, 1.25, 1.85], euler(18, 0, 0)); pk.box([0, 0, 0], [1.5, 0.36, 0.06]); pk.pop();
+  for (let i = 0; i < 4; i++) Props.sack(w, [rng.range(-0.35, 0.35), 0.97, 0.6 - i * 0.5], rng.range(0.8, 1), i);
   Props.barrel(w, [0.3, 0.97, -1.35], 0.85);
   w.place(keep);
 }
@@ -446,10 +446,10 @@ function dock(w, plan, feat, rng) {
 function bridgeLamps(w, plan, feat) {
   const bx = plan.canalX(BRIDGE_Z), mt = w.B('metal');
   for (const [e, s] of [[-1, 1], [1, -1]]) {
-    const p = [bx + e * (BRIDGE_REACH + 0.25), 0, BRIDGE_Z + s * (BRIDGE_HALF - 0.2)];
-    mt.color = IRON; mt.cylinder(p, 0.12, 0.3, 6, 0.07); mt.rod(add(p, [0, 0.3, 0]), add(p, [0, 2.75, 0]), 0.045, 6);
-    w.place(trs(add(p, [0, 2.75, 0]), euler(0, s > 0 ? 180 : 0, 0))); lantern(w, [0, 0, 0.3]); w.place(IDENT);
-    feat.lamp([p[0], 2.3, p[2] - s * 0.5], 8, false, 'street');
+    const p = [bx + e * (BRIDGE_REACH - 0.1), 1.14, BRIDGE_Z + s * (BRIDGE_HALF - 0.18)];
+    mt.color = IRON; mt.cylinder(p, 0.12, 0.3, 6, 0.07); mt.rod(add(p, [0, 0.3, 0]), add(p, [0, 2.1, 0]), 0.045, 6);
+    w.place(trs(add(p, [0, 2.1, 0]), euler(0, s > 0 ? 180 : 0, 0))); lantern(w, [0, 0, 0.3]); w.place(IDENT);
+    feat.lamp([p[0], 2.8, p[2] - s * 0.5], 8, false, 'street');
   }
 }
 

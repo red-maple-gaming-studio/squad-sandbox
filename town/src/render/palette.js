@@ -43,7 +43,7 @@ export const TOWN = {
   grass: [0.54, 0.535, 0.315], grassDry: [0.66, 0.6, 0.38], grassDeep: [0.45, 0.47, 0.265],
   sand: [0.83, 0.695, 0.53], sandPale: [0.86, 0.755, 0.61], ochre: [0.79, 0.615, 0.4], earth: [0.62, 0.48, 0.345], cobble: [0.8, 0.69, 0.555],
   water: [0.43, 0.5, 0.435],
-  street: [1.1, 0.98, 0.78],         // the bridge deck, over the cobble texture
+  street: [0.8, 0.84, 0.86],         // the bridge deck, over the cobble texture
   burgundy: [0.52, 0.13, 0.15], bannerTrim: [0.85, 0.72, 0.5],
   keepStone: [0.86, 0.84, 0.81],
   keepRoof: [1, 1.01, 1.05],

@@ -12,10 +12,10 @@ export class Mounted {
     this.game = game; this.time = 0;
     const plan = game.plan, crowd = game.crowd, rng = game.sim.rng;
     this.horses = (plan.horseSpots || []).map((s, i) => {
-      const h = new Horse(crowd, { size: s.ridden ? 1.06 : 1.0, coat: BAY, mane: MANE, cloth: s.ridden ? [0.14, 0.42, 0.5] : [0.42, 0.29, 0.2] }, null);
+      const h = new Horse(crowd, { size: s.ridden ? 1.06 : 1.0, coat: BAY, mane: MANE, cloth: s.ridden ? [0.14, 0.42, 0.5] : [0.42, 0.29, 0.2], trapper: s.ridden }, null);
       h.place(new V3(s.x, 0, s.z), s.yaw * RAD); h.nextToss = 3 + i * 2.3;
       if (s.ridden) {
-        const p = game.sim.create(true, 'adult', l => { applyRole(l, 'knight', rng); l.carry = 'spear'; l.stoop = 0; l.scale = 1.02; });
+        const p = game.sim.create(true, 'adult', l => { applyRole(l, 'knight', rng); l.garb = l.garb.map(g => (g[0] === 'heater' ? ['heater', g[1], { spin: -90, col: [0.13, 0.39, 0.47] }] : g)); l.carry = 'spear'; l.stoop = 0; l.scale = 1.02; });
         p.role = 'guard'; p.name = 'mounted knight';
         p.place(s.x, s.z, s.yaw * RAD); p.stand(['stand_a'], 99999, null, true, s.yaw * RAD);
         h.rider = p;

@@ -76,8 +76,37 @@ function clothPiece(ragged) {
   }), BODY));
 }
 
+// A long trapper in two parts, after the mounted knight's sheet: one over the rump, one round the chest and knotted in
+// front, leaving the saddle and the rider's legs clear. Each is rings of points (top, widest, hem) joined by strips.
+const TRAP_REAR = [[-0.92, 0.17, 1.34, 0.27, 1.16, 0.3, 0.6], [-0.78, 0.22, 1.48, 0.35, 1.22, 0.39, 0.53], [-0.56, 0.22, 1.54, 0.385, 1.25, 0.43, 0.5], [-0.36, 0.21, 1.53, 0.38, 1.24, 0.42, 0.56], [-0.14, 0.2, 1.48, 0.35, 1.22, 0.39, 0.62]];
+const TRAP_FORE = [[0.12, 1.47, 0.24, 0.32, 1.2, 0.24, 0.35, 0.86, 0.26], [0.2, 1.46, 0.4, 0.33, 1.18, 0.42, 0.37, 0.66, 0.44], [0.25, 1.38, 0.58, 0.32, 1.12, 0.62, 0.34, 0.54, 0.62], [0.2, 1.24, 0.78, 0.23, 1.04, 0.82, 0.24, 0.72, 0.84], [0, 1.14, 0.88, 0, 1.02, 0.91, 0, 0.94, 0.91]];
+function trapper() {
+  return cached('trapper', () => rigid(piece(m => {
+    const both = (a, b, c, d) => { m.quad(a, b, c, d); m.quad(d, c, b, a); };
+    const rear = TRAP_REAR.map(([z, tx, ty, mx, my, hx, hy]) => [[0, ty + 0.02, z], [tx, ty, z], [mx, my, z], [hx, hy, z]]);
+    const fore = TRAP_FORE.map(([a, b, c, d, e, f, g, h, i]) => [[a, b, c], [d, e, f], [g, h, i]]);
+    for (const sx of [-1, 1]) for (const rings of [rear, fore]) for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k + 1 < rings[i].length; k++) {
+      const g = (i % 2 ? 0.9 : 1) * (k === rings[i].length - 2 ? 0.93 : 1), f = p => [p[0] * sx, p[1], p[2]]; m.color = [g, g, g];
+      both(f(rings[i][k]), f(rings[i + 1][k]), f(rings[i + 1][k + 1]), f(rings[i][k + 1]));
+    }
+  }), BODY));
+}
+// the white crosses on the trapper's flanks
+function crosses() {
+  return cached('crosses', () => rigid(piece(m => {
+    m.color = [0.85, 0.68, 0.4]; m.blob([0, 1.05, 0.92], [0.045, 0.045, 0.03], 2, 0, 4, 7);   // the brooch at the chest
+    m.color = [1, 1, 1];
+    const at = (sx, u, v) => [sx * (0.4 + (1.24 - v) * 0.07), v, u], both = (a, b, c, d) => { m.quad(a, b, c, d); m.quad(d, c, b, a); };
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+      // four arms that widen outwards
+      const c = [-0.47, 0.96], ca = [0, 1, 0, -1][i], sa = [1, 0, -1, 0][i], q = (r, h) => at(sx, c[0] + ca * r - sa * h, c[1] + sa * r + ca * h);
+      both(q(0, -0.03), q(0.17, -0.055), q(0.17, 0.055), q(0, 0.03));
+    }
+  }), BODY));
+}
+
 export class Horse {
-  /** @param def { size, coat, mane, cloth, shaggy?, skeletal? } */
+  /** @param def { size, coat, mane, cloth, shaggy?, skeletal?, trapper? } `trapper`: a long crossed horse cloth in place of the saddle cloth */
   constructor(crowd, def, sound) {
     this.crowd = crowd; this.def = def; this.size = def.size || 1; this.sound = sound;
     this.row = crowd.addPerson();
@@ -85,7 +114,8 @@ export class Horse {
     for (const k of ['body', 'neck', 'head']) crowd.addPart(this.row, g[k], null, one, coat);
     crowd.addPart(this.row, g.tail, null, one, lin(def.mane, 2.4));
     for (const [up, lo] of g.legs) { crowd.addPart(this.row, up, null, one, coat); crowd.addPart(this.row, lo, null, one, coat); }
-    crowd.addPart(this.row, clothPiece(!!def.skeletal), null, one, lin(def.cloth));
+    crowd.addPart(this.row, def.trapper ? trapper() : clothPiece(!!def.skeletal), null, one, lin(def.cloth));
+    if (def.trapper) crowd.addPart(this.row, crosses(), null, one, lin([0.93, 0.91, 0.85]));
     crowd.addPart(this.row, g.saddle, null, one, [1, 1, 1]);
     this.pos = new V3(); this.yaw = 0; this.speed = 0; this.travel = 0; this.time = Math.random() * 10;
     this.feet = null; this.toss = 0; this.lastPos = null; this.lastYaw = 0;

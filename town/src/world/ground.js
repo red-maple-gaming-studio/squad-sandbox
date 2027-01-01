@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { TOWN } from '../render/palette.js';
 import { hash01 } from '../core/rng.js';
-import { IDENT } from './meshbuilder.js';
+import { IDENT, euler } from './meshbuilder.js';
 import { CANAL_HALF, WATER_LEVEL, BRIDGE_Z, BRIDGE_HALF, BRIDGE_RISE, BRIDGE_REACH } from './plan.js';
 import * as Props from './props.js';
 
@@ -90,28 +90,54 @@ export function buildCanal(w, plan, feat, rng) {
   }
 
 
-  // bridge: a low stone hump with parapets
-  const bx = plan.canalX(BRIDGE_Z), seg = 10, R = BRIDGE_REACH, BH = BRIDGE_HALF, cob = w.B('cobble');
+  // bridge: a humped deck on one round arch, with a ring of pale stones, a string course, capped parapets ending in
+  // square piers, and pointed cutwaters at the springing
+  const bx = plan.canalX(BRIDGE_Z), seg = 24, R = BRIDGE_REACH, BH = BRIDGE_HALF, cob = w.B('cobble'), PH = 0.72;
   const deckY = u => Math.sin(u * Math.PI) * BRIDGE_RISE + 0.04;
-  const archY = u => Math.min(deckY(u) - 0.3, -1.5 + 1.5 * Math.sqrt(Math.sin(Math.min(1, Math.max(0, (u - 0.17) / 0.66)) * Math.PI)));
-  cob.color = TOWN.street; st.color = [0.93, 0.9, 0.86];
-  for (let i = 0; i < seg; i++) {
-    const u0 = i / seg, u1 = (i + 1) / seg, x0 = bx - R + 2 * R * u0, x1 = bx - R + 2 * R * u1, y0 = deckY(u0), y1 = deckY(u1), a0 = archY(u0), a1 = archY(u1);
+  const AW = 4.1, AY = -1.3, AH = BRIDGE_RISE - 0.42 - AY;   // the arch: half its width, where it springs, how high it stands
+  const archY = x => Math.abs(x) >= AW ? WL - 0.6 : AY + AH * Math.sqrt(1 - (x / AW) ** 2);
+  const xs = [-R, -5.5, -AW - 0.001]; for (let i = 0; i <= seg; i++) xs.push(-AW * Math.cos((i / seg) * Math.PI)); xs.push(AW + 0.001, 5.5, R);
+  cob.color = TOWN.street;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const u0 = (xs[i] + R) / (2 * R), u1 = (xs[i + 1] + R) / (2 * R), x0 = bx + xs[i], x1 = bx + xs[i + 1], y0 = deckY(u0), y1 = deckY(u1), a0 = archY(xs[i]), a1 = archY(xs[i + 1]);
     cob.quad([x0, y0, BRIDGE_Z - BH], [x0, y0, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z - BH]);
     for (let s = -1; s <= 1; s += 2) {
-      const z = BRIDGE_Z + s * BH, A = [x0, a0, z], B = [x0, y0 + 0.95, z], C = [x1, y1 + 0.95, z], D = [x1, a1, z];
-      if (s < 0) st.quad(A, B, C, D, 0.7, 1); else st.quad(D, C, B, A, 0.7, 1);
-      const zi = z - s * 0.4, Bi = [x0, y0 + 0.95, zi], Ci = [x1, y1 + 0.95, zi], Ai = [x0, y0, zi], Di = [x1, y1, zi];
-      if (s < 0) { st.quad(Di, Ci, Bi, Ai); st.quad(B, Bi, Ci, C); } else { st.quad(Ai, Bi, Ci, Di); st.quad(C, Ci, Bi, B); }
+      // a strip along the deck: z from `za` out to `zb`, from `lo` to `hi` above it
+      const strip = (za, zb, lo, hi) => {
+        const q = (x, y, h, z) => [x, y + h, BRIDGE_Z + s * z];
+        const f = (a, b, c, d) => s < 0 ? st.quad(a, b, c, d) : st.quad(d, c, b, a);
+        f(q(x0, y0, lo, zb), q(x0, y0, hi, zb), q(x1, y1, hi, zb), q(x1, y1, lo, zb));
+        f(q(x1, y1, lo, za), q(x1, y1, hi, za), q(x0, y0, hi, za), q(x0, y0, lo, za));
+        f(q(x0, y0, hi, zb), q(x0, y0, hi, za), q(x1, y1, hi, za), q(x1, y1, hi, zb));
+        f(q(x0, y0, lo, za), q(x0, y0, lo, zb), q(x1, y1, lo, zb), q(x1, y1, lo, za));
+      };
+      const z = BRIDGE_Z + s * BH, A = [x0, a0, z], B = [x0, y0, z], C = [x1, y1, z], D = [x1, a1, z];
+      st.color = [0.86, 0.84, 0.8]; if (s < 0) st.quad(A, B, C, D, 0.72, 1); else st.quad(D, C, B, A, 1, 0.72);
+      strip(BH - 0.36, BH, 0, PH);
+      st.color = [1.02, 1, 0.95]; strip(BH - 0.44, BH + 0.08, PH, PH + 0.16); st.color = [0.96, 0.94, 0.89]; strip(BH - 0.02, BH + 0.09, -0.12, 0.06);
     }
-    st.quad([x0, a0, BRIDGE_Z + BH], [x0, a0, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z + BH], 0.5, 0.5);
+    st.color = [0.72, 0.71, 0.69]; st.quad([x0, a0, BRIDGE_Z + BH], [x0, a0, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z + BH], 0.7, 0.7);
   }
   for (const s of [-1, 1]) {
-    // the parapets' end faces, and what people must not walk through
-    for (const e of [-1, 1]) { const x = bx + e * R, z0 = BRIDGE_Z + s * BH, z1 = z0 - s * 0.4, a = [x, 0, z0], b = [x, 0.99, z0], c = [x, 0.99, z1], d = [x, 0, z1]; if (s * e < 0) st.quad(a, b, c, d); else st.quad(d, c, b, a); }
+    const zf = BRIDGE_Z + s * BH, N = 17;
+    for (let i = 0; i < N; i++) {
+      const t = ((i + 0.5) / N) * Math.PI, x = Math.cos(t) * (AW + 0.2), y = Math.sin(t) * (AH + 0.2), nx = Math.cos(t) / AW, ny = Math.sin(t) / AH;
+      const len = Math.hypot(Math.sin(t) * (AW + 0.2), Math.cos(t) * (AH + 0.2)) * Math.PI / N;
+      const g = 0.94 + hash01(i * 7 + s, 3) * 0.1; st.color = [1.16 * g, 1.08 * g, 0.92 * g];
+      st.pushRot([bx + x, AY + y, zf], euler(0, 0, (Math.atan2(ny, nx) * 180) / Math.PI - 90)); st.box([0, 0, 0], [len * 0.97, 0.42, 0.16], 1, 1, true); st.pop();
+    }
+    for (const e of [-1, 1]) {
+      // the pier that ends the parapet, and the cutwater against the foot of the arch
+      const px = bx + e * (R - 0.1), pz = BRIDGE_Z + s * (BH - 0.18);
+      st.color = [0.9, 0.88, 0.84]; st.box([px, 0.5, pz], [0.72, 1.0, 0.62]); st.color = [1.02, 1, 0.95]; st.box([px, 1.08, pz], [0.84, 0.17, 0.74], 1, 1, true);
+      const cx = bx + e * (AW + 0.28), lo = WL - 0.6, hi = -0.42, a = [cx - 0.55, zf], b = [cx, zf + s * 0.75], c = [cx + 0.55, zf], tip = [cx, 0.05, zf], at = (q, y) => [q[0], y, q[1]];
+      st.color = [0.82, 0.8, 0.76];
+      for (const [m, n] of [[a, b], [b, c]]) if (s > 0) { st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
+      else { st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
+    }
     plan.addBox(bx, BRIDGE_Z + s * (BH - 0.2), 90, 0.2, R, 'parapet');
   }
-  feat.poi([bx, 1.2, BRIDGE_Z], 'bridge');
+  feat.poi([bx, BRIDGE_RISE + 0.8, BRIDGE_Z], 'bridge');
 
   // moored boats, mooring posts
   const pk = w.B('planks'), bz = [-34, -22, -9, 13, 24, 37, -52];

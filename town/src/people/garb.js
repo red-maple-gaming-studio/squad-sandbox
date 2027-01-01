@@ -134,6 +134,7 @@ function shape(kind, o, rig, P, to) {
     });
     case 'belt': return wear(rig.pelvis, m => { m.color = GREY(1); m.lathe([0, 0.075, 0.005], [[0.212, 0], [0.217, 0.03], [0.212, 0.06]], 12, 0.78); m.color = GREY(1.5); m.box([0, 0.105, 0.17], [0.05, 0.05, 0.015]); });
     case 'cuff': return wear(o.left ? rig.calfL : rig.calfR, m => { m.color = GREY(1); sweep(m, [0, -0.06, -0.005], [[0.078, -0.115], [0.092, 0]], 0, 360, 10, 1.05); });   // the turned-down top of a boot
+    case 'mailsleeve': { const A = o.left ? rig.loArmL : rig.loArmR, v = to(A, o.left ? rig.handL : rig.handR, 1); return wear(A, m => { m.color = GREY(1); m.rod([v[0] * -0.12, v[1] * -0.12, v[2] * -0.12], [v[0] * 0.98, v[1] * 0.98, v[2] * 0.98], 0.06, 9, 0.046); m.color = GREY(0.8); m.rod([v[0] * 0.9, v[1] * 0.9, v[2] * 0.9], v, 0.05, 9, 0.05); }); }   // mail over the forearm
     case 'rope': return wear(rig.pelvis, m => { m.color = GREY(1); m.lathe([0, 0.085, 0.005], [[0.212, 0], [0.22, 0.02], [0.212, 0.04]], 12, 0.78); m.rod([0.06, 0.1, 0.165], [0.07, -0.25, 0.18], 0.012, 4); m.rod([0.04, 0.1, 0.165], [0.03, -0.18, 0.18], 0.012, 4); });
     case 'pouch': return wear(rig.pelvis, m => { m.color = GREY(1); m.blob([-0.2, -0.03, 0.05], [0.06, 0.08, 0.07], 5, 0.2, 4, 7); m.color = GREY(0.75); m.box([-0.2, 0.03, 0.05], [0.07, 0.03, 0.12]); });
     case 'aventail': return wear(rig.spine3, m => { m.color = GREY(1); sweep(m, [neck[0], neck[1], neck[2]], [[0.215, -0.13], [0.16, -0.03], [0.095, 0.07], [0.1, 0.14]], 0, 360, 12, 0.85); });
@@ -163,7 +164,7 @@ function shape(kind, o, rig, P, to) {
       m.pop();
     });
     case 'heater': return wear(rig.loArmL, m => {                    // the knight's shield on his arm: blue, a white cross
-      const s = Math.sign(P(rig.loArmL).x) || -1; m.push(trs([s * 0.1, 0.09, 0], euler(0, s * -90, 0)));
+      const s = Math.sign(P(rig.loArmL).x) || -1; m.push(trs([s * 0.1, 0.09, 0], euler(0, s * -90 + (o.spin || 0), 0)));
       const y = 0.02, r = [[-0.22, y, 0.26], [0, y + 0.02, 0.29], [0.22, y, 0.26], [0.21, y, 0.02], [0.12, y, -0.24], [0, y, -0.4], [-0.12, y, -0.24], [-0.21, y, 0.02]], mid = [0, y + 0.04, -0.03];
       for (let i = 0; i < r.length; i++) { const p0 = r[i], p1 = r[(i + 1) % r.length]; m.color = o.col || [0.15, 0.33, 0.52]; m.tri(mid, p0, p1); m.color = [0.3, 0.22, 0.17]; m.tri([mid[0], 0, mid[2]], [p1[0], 0, p1[2]], [p0[0], 0, p0[2]]); m.color = [0.4, 0.4, 0.44]; m.rod(p0, p1, 0.01, 4); }
       m.color = [0.92, 0.9, 0.84]; m.box([0, y + 0.045, 0.0], [0.05, 0.012, 0.36]); m.box([0, y + 0.045, 0.08], [0.24, 0.012, 0.05]);
@@ -235,7 +236,7 @@ export function applyRole(l, role, rng) {
     case 'swordsman': beard(); cuffs(); l.dye = { body: C.green, arms: C.green, legs: C.brown, feet: C.leather }; G('vest', C.green, { quilt: true }); G('skirt', C.green, { bottom: 0.56, r1: 0.29 }); G('belt', C.leather); G('aventail', C.mail); G('roundshield'); l.hat = 'kettle'; l.torso = 1.08; break;
     case 'crossbowman': l.dye = { body: C.rust, arms: C.rust, legs: C.brown, feet: C.leather }; cuffs(); G('vest', C.rust, { quilt: true }); G('skirt', C.rust, { bottom: 0.6, r1: 0.29 }); G('belt', C.leather); G('pavise'); G('hipquiver'); l.hat = 'kettle'; break;
     case 'pikeman': l.dye = { body: C.green, arms: C.green, legs: C.brown, feet: C.leather }; cuffs(); G('vest', C.steel); G('pauldron', C.steel, { left: true }); G('pauldron', C.steel); hem(C.green, 0.62); G('belt', C.leather); l.hat = 'sallet'; break;
-    case 'knight': l.dye = { body: C.mail, arms: C.mail, legs: C.mail, feet: C.leather }; G('vest', C.azure); G('aventail', C.mail); G('skirt', C.azure, { bottom: 0.42, r1: 0.3 }); G('cross', C.white); G('belt', C.leather); G('heater'); l.hat = 'great'; l.torso = 1.1; l.limbs = 1.08; break;
+    case 'knight': l.dye = { body: C.mail, arms: C.mail, legs: C.mail, feet: C.leather }; G('vest', C.azure); G('aventail', C.mail); G('skirt', C.azure, { bottom: 0.42, r1: 0.3 }); G('cross', C.white); G('belt', C.leather); G('mailsleeve', C.mail); G('mailsleeve', C.mail, { left: true }); G('heater'); l.hat = 'great'; l.torso = 1.1; l.limbs = 1.08; break;
   }
   return l;
 }
