@@ -43,7 +43,7 @@ export const TOWN = {
   burgundy: [0.52, 0.13, 0.16], bannerTrim: [0.8, 0.66, 0.46],
   keepStone: [0.86, 0.88, 0.9],     // grey rubble stone, cooler than the house plinths
   keepRoof: [1.02, 1.04, 1.1],
-  oakLeaf: [0.86, 0.93, 0.72], autumnLeaf: [1.2, 0.92, 0.5], pineLeaf: [0.6, 0.78, 0.66],
+  oakLeaf: [0.8, 0.88, 0.66], autumnLeaf: [1.2, 0.92, 0.5], pineLeaf: [0.5, 0.7, 0.66],
 };
 /** Daylight and dusk. Shadows are soft, short and warm grey-brown, never black; dusk is blue-violet with amber lamps. */
 export const LIGHT = {
