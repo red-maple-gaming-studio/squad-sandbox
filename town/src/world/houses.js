@@ -253,7 +253,7 @@ function shopFront(w, rng, x0, x1, doorX, z, timber, paint) {
 }
 
 // A painted board on an iron bracket; it hangs from two links and swings in the wind.
-function sign(w, p, paint, rng, scale, kind) {
+export function sign(w, p, paint, rng, scale, kind) {
   const metal = w.B('metal'), planks = w.B('planks'), plain = w.B('plain'), reach = 1.25 * scale;
   metal.color = [0.22, 0.22, 0.24];
   metal.beam(p, add(p, [0, 0, reach]), 0.05, 0.05); metal.beam(add(p, [0, -0.55, 0]), add(p, [0, 0, reach * 0.7]), 0.035, 0.035);
@@ -279,7 +279,7 @@ function sign(w, p, paint, rng, scale, kind) {
 }
 
 // Ground floor of an open workshop: inner walls, floor, ceiling and the trade's furniture.
-function interior(w, h, rng, x0, x1, z0, z1, H, plaster, timber, feat, m) {
+export function interior(w, h, rng, x0, x1, z0, z1, H, plaster, timber, feat, m) {
   const pl = w.B('plaster'), floor = w.B(h.kind === 'stable' ? 'dirt' : 'stone'), tb = w.B('timber');
   pl.color = cmul(plaster, 0.55);
   pl.quad([x1 - 0.05, 0, z0 + 0.05], [x1 - 0.05, H, z0 + 0.05], [x0 + 0.05, H, z0 + 0.05], [x0 + 0.05, 0, z0 + 0.05]);
@@ -293,7 +293,7 @@ function interior(w, h, rng, x0, x1, z0, z1, H, plaster, timber, feat, m) {
   feat.poi(mpoint(m, [(x0 + x1) * 0.5, 1.2, z1 - 1.5]), h.kind);
 }
 
-function innExtras(w, h, timber, feat, m) {
+export function innExtras(w, h, timber, feat, m) {
   const tb = w.B('timber'), slate = w.B('slate'), z = h.d * 0.5;
   // porch over the door
   tb.color = timber;

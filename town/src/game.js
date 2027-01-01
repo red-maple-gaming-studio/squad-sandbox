@@ -40,7 +40,7 @@ export class Game {
     this.sound = createSound(); this.sound.setMuted(true);   // the page opens silent; the Sound button (M) turns it on
 
     say('Laying out the town');
-    this.world = buildWorld(SEED);
+    this.world = buildWorld(SEED, { style: options.style });
     this.plan = this.world.plan; this.scene.add(this.world.group);
     for (const l of this.world.lamps || []) this.stage.lamps.push(l);
 

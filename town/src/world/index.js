@@ -11,6 +11,7 @@ import { getTexture, UV_SCALE } from './textures.js';
 import { TownPlan, WATER_LEVEL } from './plan.js';
 import { buildGround, buildCanal, buildBarge } from './ground.js';
 import { buildHouse } from './houses.js';
+import { buildHall } from './halls.js';
 import { buildKeep } from './keep.js';
 import { buildStall } from './stalls.js';
 import { buildYard, buildSquareFurniture, buildGreenery } from './yards.js';
@@ -76,7 +77,8 @@ function makeLook() {
  *   flags  nothing to do: flags, banners, awnings, laundry and leaves sway in the material.
  *   update moves the barge along the canal; call it every frame with the frame time and the running time in seconds.
  */
-export function buildWorld(seed = 1) {
+export function buildWorld(seed = 1, options = {}) {
+  const house = options.style === 'halls' ? buildHall : buildHouse;   // 'halls': East Asian halls in place of the timber-framed houses
   const t0 = performance.now(), s = seed === 1 ? REFERENCE_SEED : seed;
   const plan = new TownPlan(s), rng = plan._rng;      // one stream of random numbers lays out the plan and then builds it
   const lamps = [], chimneys = [], steam = [], hearths = [];
@@ -89,7 +91,7 @@ export function buildWorld(seed = 1) {
   const w = new WorldBatches(uvScaleOf);
   buildGround(w, plan);
   buildCanal(w, plan, feat, rng);
-  for (const h of plan._houses) { buildHouse(w, h, feat); buildYard(w, plan, h); }
+  for (const h of plan._houses) { house(w, h, feat); w.place(IDENT); buildYard(w, plan, h); }
   w.place(IDENT);
   buildKeep(w, plan, feat, rng);
   for (const st of plan._stalls) buildStall(w, st, feat, new Rng(st.trade * 131 + 7));
