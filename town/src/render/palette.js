@@ -36,7 +36,7 @@ export const TOWN = {
   shutter: [0.72, 0.6, 0.48], innShutter: [0.5, 0.17, 0.17], door: [0.78, 0.64, 0.5],
   // charcoal slate almost everywhere; about one roof in twelve is clay
   roofs: [[1.04, 1.06, 1.08], [0.92, 0.94, 0.97], [1.06, 1.04, 1.02], [0.97, 0.98, 1], [0.9, 0.9, 0.92], [1.03, 1.03, 1.05], 'clay', [0.95, 0.96, 0.98], [1.08, 1.06, 1.04], [0.94, 0.95, 0.99], [1, 0.98, 0.96], [0.98, 1, 1.03]],
-  clay: [1.16, 0.78, 0.6],          // dull brick tiles (over the tile texture)
+  clay: [1.5, 0.96, 0.7],          // dull brick tiles (over the tile texture)
   glass: [0.62, 0.64, 0.64],         // leaded panes by day
   stone: [0.9, 0.87, 0.82], quoin: [1.12, 1.03, 0.88],
   // the ground is blended in one shader (materials.js, groundSurface): display colours
@@ -60,8 +60,15 @@ export const LIGHT = {
   shadowBlur: 9,
   occlusion: [0.5, 0.55],           // darkening in corners and under things
   line: 0.62, toneLine: 0.12,       // strength of the ink outline and of the lighter line at tone changes
+  foldLine: 0.3,                    // and of the fine line where a surface turns
   lineWidth: 0.8,
   saturation: 0.9,
+  // tone curves (red, green, blue; input 0..1 in even steps) that give the picture the v3 paintings' range: day, night
+  grade: [
+    [[0.041, 0.078, 0.129, 0.186, 0.256, 0.327, 0.381, 0.42, 0.463, 0.515, 0.574, 0.636, 0.691, 0.759, 0.854, 0.927, 0.959], [0.038, 0.078, 0.137, 0.201, 0.263, 0.319, 0.363, 0.398, 0.44, 0.499, 0.567, 0.637, 0.696, 0.733, 0.766, 0.803, 0.831], [0.009, 0.05, 0.12, 0.187, 0.246, 0.306, 0.359, 0.411, 0.472, 0.522, 0.556, 0.591, 0.629, 0.666, 0.704, 0.741, 0.769]],
+    [[0.017, 0.054, 0.099, 0.143, 0.195, 0.244, 0.281, 0.321, 0.379, 0.46, 0.557, 0.648, 0.722, 0.78, 0.83, 0.877, 0.911], [0.022, 0.064, 0.12, 0.162, 0.192, 0.236, 0.307, 0.389, 0.455, 0.498, 0.526, 0.549, 0.576, 0.608, 0.644, 0.682, 0.71], [0.013, 0.057, 0.113, 0.161, 0.216, 0.28, 0.334, 0.378, 0.416, 0.454, 0.491, 0.529, 0.566, 0.604, 0.641, 0.679, 0.707]],
+  ],
+  gradeAmount: 0.75, brush: 0.5, hush: 0.34,     // how far colours are pulled to those curves, and gathered into brush dabs
   inkDay: [0.25, 0.19, 0.15], inkDusk: [0.11, 0.075, 0.06],
 };
 /** Line weight of the ink pass (the town's own; a page with a longer lens divides it by its lens factor). */

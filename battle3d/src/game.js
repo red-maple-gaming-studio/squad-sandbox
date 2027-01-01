@@ -43,7 +43,7 @@ export class Game {
   async init(canvas, options) {
     const say = options.progress || (() => {});
     this.time = 0; this.fps = 60; this.onNote = null;
-    this.stage = new YardStage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
+    this.stage = new YardStage(canvas); this.stage.v3 = false; this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
     this.camera.fov = 2 * Math.atan(Math.tan(10 * Math.PI / 180) / LENS) * 180 / Math.PI; this.stage.ink.uniforms.uEdge.value = 0.012 / LENS;
     this.rig.pitch = () => PITCH;

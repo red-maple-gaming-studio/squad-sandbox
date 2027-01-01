@@ -7,7 +7,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { Rng } from '../core/rng.js';
 import { surface, waterSurface, groundSurface } from '../render/materials.js';
 import { WorldBatches, IDENT, DEG } from './meshbuilder.js';
-import { getTexture, UV_SCALE } from './textures.js';
+import { getTexture, UV_SCALE, painted } from './textures.js';
 import { TownPlan, WATER_LEVEL } from './plan.js';
 import { buildGround, buildCanal, buildBarge, groundSplat, SPLAT_HALF } from './ground.js';
 import { buildHouse } from './houses.js';
@@ -30,13 +30,14 @@ const LOOK = {
   dirtroad: { tex: 'dirt', ground: 4 }, cobble: { tex: 'cobble', ground: 3 },
   stone: { tex: 'stone' }, brick: { tex: 'brick' }, plaster: { tex: 'plaster' }, timber: { tex: 'timber' }, planks: { tex: 'planks' },
   slate: { tex: 'slate' }, rooftile: { tex: 'tile' }, thatch: { tex: 'thatch' }, dirt: { tex: 'dirt' }, cloth: { tex: 'cloth' }, metal: { tex: 'metal' },
-  foliage: { tex: 'foliage' }, plain: { tex: 'plain' },
+  foliage: { tex: 'foliage' }, plain: { tex: 'plain' }, wicker: { tex: 'wicker' },
   clothsway: { tex: 'cloth', side: THREE.DoubleSide },
   pane: { tex: 'leaded', glow: GLOW }, panedark: { tex: 'leaded' }, board: { tex: 'board' },
   glow: { tex: 'plain', glow: GLOW }, fire: { tex: 'plain', glow: FIRE, glowDay: 0.55 },
   water: { water: true },
 };
 const uvScaleOf = name => UV_SCALE[(LOOK[name] || {}).tex] ?? 0.5;
+uvScaleOf.grain = name => painted.on && (name === 'timber' || name === 'planks');
 
 function makeLook(plan) {
   const cache = new Map();
@@ -47,7 +48,7 @@ function makeLook(plan) {
       let material;
       if (d.water) material = waterSurface();
       else {
-        material = d.open ? groundSurface(groundSplat(plan), SPLAT_HALF, { grass: getTexture('grass'), dirt: getTexture('dirt'), cobble: getTexture('cobble') }) : surface({ map: getTexture(d.tex), side: d.side, glow: d.glow, glowDay: d.glowDay, sway: swaying ? SWAY : 0 });
+        material = d.open ? groundSurface(groundSplat(plan), SPLAT_HALF, { grass: getTexture('grass'), dirt: getTexture('dirt'), cobble: getTexture('cobble') }) : surface({ map: getTexture(d.tex), side: d.side, glow: d.glow, glowDay: d.glowDay, leads: painted.on && d.tex === 'leaded', sway: swaying ? SWAY : 0 });
         if (d.ground) { material.polygonOffset = true; material.polygonOffsetFactor = d.ground * 0.5; material.polygonOffsetUnits = d.ground * 2; }
       }
       material.name = 'town_' + name;

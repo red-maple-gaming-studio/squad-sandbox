@@ -200,7 +200,7 @@ export function buildWindow(w, c, yaw, ww, wh, timber, paint, rng, flowerBox, ex
   pane.color = lit ? clerp(Glass, clerp(GlassLit, [0.9, 0.55, 0.25], rng.value * 0.5), 0.22) : Glass;
   if (lit) pane.color = cmul(pane.color, 0.72 + 0.5 * Math.abs(Math.sin(c[0] * 12.9 + c[1] * 7.3 + c[2] * 3.1)));   // some rooms are brighter than others
   const hw = ww * 0.5, hh = wh * 0.5;
-  pane.quad([hw, -hh, 0.1], [hw, hh, 0.1], [-hw, hh, 0.1], [-hw, -hh, 0.1]);
+  pane.quadUV([hw, -hh, 0.1], [hw, hh, 0.1], [-hw, hh, 0.1], [-hw, -hh, 0.1], [1, 0], [1, 1], [0, 1], [0, 0]);
   tb.color = cmul(timber, 0.9);
   tb.box([0, hh + 0.05, 0.09], [ww + 0.24, 0.12, 0.14]); tb.box([0, -hh - 0.05, 0.11], [ww + 0.3, 0.12, 0.2]);
   tb.box([hw + 0.05, 0, 0.09], [0.11, wh, 0.14]); tb.box([-hw - 0.05, 0, 0.09], [0.11, wh, 0.14]);

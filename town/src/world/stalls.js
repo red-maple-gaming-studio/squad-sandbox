@@ -118,7 +118,7 @@ export function buildStall(w, spot, feat, rng) {
 function goods(w, trade, rng, cw, top, feat, m) {
   const pl = w.B('plain'), pk = w.B('planks'), mt = w.B('metal'), cl = w.B('clothsway'), fol = w.B('foliage'), glow = w.B('glow'), fire = w.B('fire'), cloth = w.B('cloth');
   const hx = cw * 0.5 - 0.25, wicker = [0.7, 0.56, 0.34];
-  const basket = (p, r, h, c) => { pl.color = c; pl.lathe(p, [[r * 0.7, 0], [r, h], [r * 0.86, h], [r * 0.6, 0.03], [0, 0.03]], 10); };
+  const basket = (p, r, h, c) => { const wk = w.B('wicker'); wk.sway = pl.sway; wk.color = cmul(c, 1.2); wk.lathe(p, [[r * 0.7, 0], [r, h], [r * 0.86, h], [r * 0.6, 0.03], [0, 0.03]], 10); };
   switch (TRADES[trade]) {
     case 'bread': {
       for (let i = 0; i < 3; i++) {

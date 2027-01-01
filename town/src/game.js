@@ -12,6 +12,7 @@ import { Particles } from './fx/particles.js';
 import { createSound } from './fx/sound.js';
 import { Ambient } from './fx/ambient.js';
 import { buildWorld } from './world/index.js';
+import { loadPainted } from './world/textures.js';
 import { Duel } from './scenes/duel.js';
 import { Supper } from './scenes/supper.js';
 import { Caravan } from './scenes/caravan.js';
@@ -26,7 +27,8 @@ const SCENES = { duel: Duel, supper: Supper, caravan: Caravan, ambient: Ambient,
 export class Game {
   /**
    * @param {HTMLCanvasElement} canvas
-   * @param {{people?: boolean, scenes?: string[], progress?: (text: string) => void}} [options]
+   * @param {{people?: boolean, scenes?: string[], painted?: boolean, progress?: (text: string) => void}} [options]
+   *   painted: false keeps the plain code-made textures (?tex=plain);
    *   people: false leaves the townsfolk out (the staged scenes still appear); scenes: which of duel, supper, caravan, ambient to run
    */
   static async create(canvas, options = {}) {
@@ -41,6 +43,7 @@ export class Game {
     this.sound = createSound(); this.sound.setMuted(true);   // the page opens silent; the Sound button (M) turns it on
 
     say('Laying out the town');
+    if (options.painted !== false) await loadPainted(ASSETS + 'paint/');
     this.world = buildWorld(SEED, { style: options.style });
     this.plan = this.world.plan; this.scene.add(this.world.group);
     for (const l of this.world.lamps || []) this.stage.lamps.push(l);
@@ -102,6 +105,7 @@ export class Game {
   toggleWalk() { this.following = null; this.player.toggle(); this.note(this.player.active ? `Walking as: ${this.player.choiceName}   (C changes character)` : 'Back to the high view'); }
   nextCharacter() { this.player.next(); if (!this.player.active) { this.following = null; this.player.toggle(); } this.note('Walking as: ' + this.player.choiceName); }
   toggleDusk() { this.stage.toggleDusk(); this.stage.nightTarget = 0; this.duskBefore = undefined; this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
+  togglePaint() { this.stage.togglePaint(); this.note(this.stage.painting ? 'Painted finish on' : 'Painted finish off'); }
   toggleSound() { this.sound.start(); this.sound.setMuted(!this.sound.muted); this.note(this.sound.muted ? 'Sound off' : 'Sound on'); }
   togglePause() { this.paused = !this.paused; this.note(this.paused ? 'Paused' : 'Running'); }
 

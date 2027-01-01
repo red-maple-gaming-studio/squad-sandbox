@@ -20,6 +20,7 @@ export const shared = {
  * @param {number} [o.alphaTest]         cut-out threshold for textures with holes
  * @param {number|string} [o.glow]       colour that lights up at dusk (windows, lamps, the forge); none by default
  * @param {number} [o.glowDay]           how much of the glow also shows in the afternoon, 0..1 (default 0)
+ * @param {boolean} [o.leads]          the texture is a painted leaded window: the light shows through the dark glass, not the pale leads
  * @param {number} [o.sway]              cloth and leaves: how far, in metres, the surface moves in the wind. The
  *                                       geometry needs a float attribute `swayWeight` (0 = pinned, 1 = free).
  */
@@ -58,10 +59,11 @@ export function surface(o = {}) {
             if (keep < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
           }
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk) * mix(0.06, 1.0, smoothstep(0.03, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));');
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk) * ${o.leads ? 'mix(0.1, 0.86, smoothstep(0.42, 0.14, dot(sampledDiffuseColor.rgb, vec3(0.35, 0.6, 0.05))))' : 'mix(0.06, 1.0, smoothstep(0.03, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))))'};`);
     paint(sh);
   };
-  m.customProgramCacheKey = () => `surface:${sway ? 1 : 0}`;
+  m.customProgramCacheKey = () => `surface:${sway ? 1 : 0}${o.leads ? 'l' : ''}`;
   return m;
 }
 

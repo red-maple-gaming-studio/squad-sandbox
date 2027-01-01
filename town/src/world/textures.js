@@ -9,7 +9,7 @@ const cache = new Map();
 /** Texture repeats per metre for each kind of surface. */
 export const UV_SCALE = {
   cobble: 0.4, stone: 0.3, brick: 0.45, plaster: 0.3, timber: 0.6, planks: 0.55, slate: 0.33, tile: 0.33, thatch: 0.4,
-  dirt: 0.16, grass: 0.14, cloth: 0.9, metal: 0.8, foliage: 0.5, plain: 0.5, leaded: 1, board: 0.45,
+  dirt: 0.16, grass: 0.14, cloth: 0.9, metal: 0.8, foliage: 0.5, plain: 0.5, leaded: 1, board: 0.45, wicker: 1.2,
 };
 
 /**
@@ -22,6 +22,25 @@ export function getTexture(name) {
   let t = cache.get(name);
   if (!t) { t = build(name); cache.set(name, t); }
   return t;
+}
+
+/**
+ * Textures cut from the Maple Ink sheets (tools/town/cut-sheets.py), used in place of the code-made ones of the same
+ * name once loadPainted() has run; [file, repeats per metre].
+ */
+const PAINTED = { slate: ['slate', 0.135], tile: ['tile', 0.24], thatch: ['thatch', 0.25], stone: ['stone', 0.27], plaster: ['plaster', 0.35], planks: ['planks', 0.3], timber: ['timber', 0.6],
+  board: ['board', 0.42], foliage: ['foliage', 0.27], wicker: ['wicker', 1.2], cloth: ['canvas', 0.6], leaded: ['leaded', 1] };
+/** True once the painted textures are in use: wood then follows the length of each beam (MeshBuilder.grain). */
+export const painted = { on: false };
+/** Load the painted textures. Call before the world is built. @param {string} base folder with the .webp files */
+export async function loadPainted(base) {
+  const loader = new THREE.TextureLoader();
+  await Promise.all(Object.entries(PAINTED).map(async ([name, [file, scale]]) => {
+    const t = await loader.loadAsync(`${base}${file}.webp`);
+    t.name = 'painted ' + name; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    cache.set(name, t); UV_SCALE[name] = scale;
+  }));
+  painted.on = true;
 }
 
 function make(name, size, f) {
@@ -53,6 +72,7 @@ const frac = x => x - Math.floor(x);
 
 function build(name) {
   switch (name) {
+    case 'wicker':
     case 'plain':     // neutral painted surface for vertex-coloured props
       return make(name, 256, (u, v, c) => { const k = 0.82 + wash(u, v, 5) * 0.36; c[0] = k; c[1] = k; c[2] = k * 0.98; });
     case 'plaster':

@@ -17,14 +17,14 @@ import { keepTower } from './keep.js';
 import { chapel, marketHall, guardhouse, windmill, townGate, watermill, dock, wagon, handCart, fence, pen, lampPost } from './landmarks.js';
 
 const S = 0.0262, SZ = S / 0.68;      // metres a pixel across, and up the picture (the camera looks down about 43 degrees)
-const CREAM = [0.93, 0.88, 0.74], BURGUNDY = [0.55, 0.2, 0.2], RUST = [0.72, 0.36, 0.27], BLUE = [0.42, 0.53, 0.58], GREEN = [0.55, 0.6, 0.36], LINEN = [0.9, 0.84, 0.7], TEAL = [0.34, 0.48, 0.48], OLIVE = [0.52, 0.53, 0.42];
+const CREAM = [0.86, 0.78, 0.62], BURGUNDY = [0.56, 0.25, 0.24], RUST = [0.72, 0.36, 0.27], BLUE = [0.42, 0.53, 0.58], GREEN = [0.55, 0.6, 0.36], LINEN = [0.85, 0.77, 0.62], TEAL = [0.34, 0.48, 0.48], OLIVE = [0.52, 0.53, 0.42];
 const WOOD = [0.72, 0.55, 0.39], DARK = [0.46, 0.35, 0.26], IRON = [0.2, 0.19, 0.19];
 /** How each quarter is looked at: the camera's distance; `turn` is the quarter's own heading. */
 export const VIEW_DIST = 58;
 
 // ---------- goods ----------
 function basket(w, p, s, kind, rng) {
-  const th = w.B('thatch'), pl = w.B('plain'); th.color = [0.86, 0.66, 0.42]; th.lathe(p, [[0.24 * s, 0], [0.33 * s, 0.3 * s], [0.35 * s, 0.34 * s], [0.28 * s, 0.3 * s]], 10);
+  const th = w.B('wicker'), pl = w.B('plain'); th.color = [0.86, 0.66, 0.42]; th.lathe(p, [[0.24 * s, 0], [0.33 * s, 0.3 * s], [0.35 * s, 0.34 * s], [0.28 * s, 0.3 * s]], 10);
   const C = { apples: [[0.75, 0.2, 0.12], [0.84, 0.42, 0.16]], cabbage: [[0.5, 0.62, 0.3], [0.62, 0.7, 0.4]], onions: [[0.82, 0.6, 0.34], [0.72, 0.46, 0.28]], bread: [[0.8, 0.55, 0.3], [0.72, 0.46, 0.24]] }[kind], r = kind === 'cabbage' ? 0.13 : 0.075;
   for (let i = 0; i < (kind === 'cabbage' ? 4 : 9); i++) { const a = i * 2.4, q = Math.sqrt(i / 9) * 0.24; pl.color = rng.jitter(C[i % 2], 0.05); pl.blob(add(p, [Math.cos(a) * q * s, 0.34 * s + (i < 3 ? 0.06 : 0), Math.sin(a) * q * s]), [r * s, r * s, r * s], i, 0.12, 4, 7); }
 }
@@ -51,8 +51,8 @@ function awning(w, rng, o) {
   // the cloth sags a little between its edges, and its front hem hangs loose
   cl.sway = [0, rng.value];
   const P = (u, v) => [X * (1 - 2 * u), K[0] + (F[0] - K[0]) * v - Math.sin(v * Math.PI) * 0.14 - Math.sin(u * Math.PI) * 0.05, K[1] + (F[1] - K[1]) * v];
-  for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-    const a = i / n, b = (i + 1) / n, c = j / 3, d = (j + 1) / 3; cl.color = cmul(o.plain ? o.cloth : i % 2 ? CREAM : o.cloth, rng.range(0.95, 1.03));
+  for (let i = 0; i < n; i++) for (let j = 0, tone = 1; j < 3; j++) {
+    const a = i / n, b = (i + 1) / n, c = j / 3, d = (j + 1) / 3; { const t = rng.range(0.95, 1.03); if (!j) tone = t; } cl.color = cmul(o.plain ? o.cloth : i % 2 ? CREAM : o.cloth, tone);
     cl.quadUV(P(a, c), P(b, c), P(b, d), P(a, d), [a, c], [b, c], [b, d], [a, d], 0.04 + c * 0.1, 0.04 + d * 0.1);
   }
   for (let i = 0; i < n; i++) { const a = P(i / n, 1), b = P((i + 1) / n, 1); cl.color = cmul(o.plain ? o.cloth : i % 2 ? CREAM : o.cloth, 0.9); cl.quadUV(a, b, add(b, [0, -0.2, 0]), add(a, [0, -0.2, 0]), [0, 0], [1, 0], [1, 1], [0, 1], 0.14, 0.5); }

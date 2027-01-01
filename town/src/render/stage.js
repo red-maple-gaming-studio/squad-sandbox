@@ -25,6 +25,15 @@ function paperTexture(size = 256) {
   return t;
 }
 
+/** LIGHT.grade as a small texture: one row for day, one for night. */
+function gradeTexture() {
+  const d = new Uint8Array(64 * 2 * 4);
+  LIGHT.grade.forEach((rows, y) => { for (let x = 0; x < 64; x++) for (let k = 0; k < 3; k++) {
+    const t = x / 63 * (rows[k].length - 1), i = Math.min(rows[k].length - 2, Math.floor(t)), v = rows[k][i] + (rows[k][i + 1] - rows[k][i]) * (t - i); d[(y * 64 + x) * 4 + k] = Math.round(Math.min(1, Math.max(0, v)) * 255); d[(y * 64 + x) * 4 + 3] = 255;
+  } });
+  const t = new THREE.DataTexture(d, 64, 2); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
 export class Stage {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -44,6 +53,7 @@ export class Stage {
     /** Lamps of the town: [{ x, y, z, color, range, hearth? }] */
     this.lamps = [];
     /** Past dusk: 1 is deep blue night, when the lamps do most of the work (the festival). */
+    this.painting = true; this.v3 = true;   // v3: brush dabs, fold lines and the paintings' colours (Market Town's own look)
     this.night = 0; this.nightTarget = 0;
     this.dusk = 0; this.duskTarget = 0;
 
@@ -66,43 +76,75 @@ export class Stage {
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
+    // ambient occlusion at half size from depth alone: where both neighbours across a point stand nearer than it, it sits
+    // in a corner. Opposite samples cancel on any flat slope, so open ground and roofs stay clean.
+    this.ao = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+    this.corner = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { tDepth: { value: this.target.depthTexture }, uNear: { value: 1 }, uFar: { value: 1000 }, uFocal: { value: 5 }, uAspect: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        precision highp float; uniform highp sampler2D tDepth; uniform float uNear, uFar, uFocal, uAspect; varying vec2 vUv;
+        float eyeDepth(vec2 uv) { float z = textureLod(tDepth, uv, 0.0).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+        void main() {
+          vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);   // sixteen turns, averaged out again by the 4x4 blur in the ink pass
+          float z = eyeDepth(vUv), turn = mod(cell.x * 5.0 + cell.y * 7.0 + floor(cell.y * 0.5) * 2.0, 16.0) / 16.0, sum = 0.0;
+          for (int i = 0; i < 10; i++) {
+            float fi = float(i), a = fi * 2.39996 + turn * 6.28318, R = 0.18 + 1.5 * (fi + 0.5) / 10.0;
+            vec2 o = vec2(cos(a), sin(a)) * R * uFocal / (2.0 * z); o.x /= uAspect;
+            float n1 = z - eyeDepth(vUv + o), n2 = z - eyeDepth(vUv - o), c = (n1 + n2) * 0.5;
+            sum += smoothstep(0.03, 0.5, c / R) * (1.0 - smoothstep(1.5, 4.0, max(abs(n1), abs(n2)) / R));
+          }
+          gl_FragColor = vec4(vec3(sum / 10.0), 1.0);
+        }`,
+    });
     this.ink = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false,
-      uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uAspect: { value: 1 },
-        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uStrength: { value: 1 }, uEdge: { value: 0.012 }, uFocal: { value: 5 }, uOcc: { value: 0 }, tHalo: { value: this.halo[0].texture }, tHalo2: { value: this.halo[2].texture }, uHalo: { value: 0 } },
+      uniforms: { tColor: { value: this.target.texture }, tDepth: { value: this.target.depthTexture }, tPaper: { value: paper }, uPx: { value: new THREE.Vector2() }, uPx2: { value: new THREE.Vector2() }, uAspect: { value: 1 },
+        uNear: { value: 1 }, uFar: { value: 1000 }, uDusk: shared.uDusk, uNight: { value: 0 }, uPaint: { value: 1 }, uV3: { value: 1 }, tAo: { value: this.ao.texture }, tGrade: { value: gradeTexture() }, uStrength: { value: 1 }, uEdge: { value: 0.012 }, uFocal: { value: 5 }, uOcc: { value: 0 }, tHalo: { value: this.halo[0].texture }, tHalo2: { value: this.halo[2].texture }, uHalo: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         precision highp float;
         uniform sampler2D tColor; uniform highp sampler2D tDepth; uniform sampler2D tPaper;
-        uniform vec2 uPx; uniform float uAspect, uNear, uFar, uDusk, uStrength, uEdge, uFocal, uOcc, uHalo; uniform sampler2D tHalo, tHalo2; varying vec2 vUv;
-        float eyeDepth(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+        uniform vec2 uPx, uPx2; uniform float uAspect, uNear, uFar, uDusk, uNight, uPaint, uV3, uStrength, uEdge, uFocal, uOcc, uHalo; uniform sampler2D tHalo, tHalo2, tAo, tGrade; varying vec2 vUv;
+        float eyeDepth(vec2 uv) { float z = textureLod(tDepth, uv, 0.0).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float luma(vec2 uv) { return dot(min(texture2D(tColor, uv).rgb, vec3(1.0)), vec3(0.3, 0.59, 0.11)); }
-        // ambient occlusion from depth alone: where both neighbours across a point stand nearer than it, it sits in a corner.
-        // Opposite samples cancel on any flat slope, so open ground and roofs stay clean.
-        float occlusion(vec2 uv) {
-          float z = eyeDepth(uv), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0;
-          for (int i = 0; i < 10; i++) {
-            float fi = float(i), a = (fi + turn) * 2.39996, R = 0.18 + 1.5 * (fi + 0.5) / 10.0;
-            vec2 o = vec2(cos(a), sin(a) * 1.0) * R * uFocal / (2.0 * z); o.x /= uAspect;
-            float n1 = z - eyeDepth(uv + o), n2 = z - eyeDepth(uv - o), c = (n1 + n2) * 0.5;
-            sum += smoothstep(0.03, 0.5, c / R) * (1.0 - smoothstep(1.5, 4.0, max(abs(n1), abs(n2)) / R));
+        float occlusion(vec2 uv) {   // averages one 4x4 block of the half-size map
+          vec2 h = uPx2 * 2.0; return (texture2D(tAo, uv + h * vec2(-1.0, -1.0)).r + texture2D(tAo, uv + h * vec2(1.0, -1.0)).r + texture2D(tAo, uv + h * vec2(-1.0, 1.0)).r + texture2D(tAo, uv + h).r) * 0.25;
+        }
+        // a brush: of the four small squares that meet at the point, take the evenest one's colour, so surfaces gather
+        // into dabs and their edges stay sharp
+        vec3 brush(vec2 uv) {
+          vec3 best = vec3(0.0); float sum = 0.0;
+          for (int q = 0; q < 4; q++) {
+            vec2 s = vec2(q == 0 || q == 3 ? 1.0 : -1.0, q < 2 ? 1.0 : -1.0); vec3 m = vec3(0.0), v = vec3(0.0);
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { vec3 c = min(textureLod(tColor, uv + vec2(float(i), float(j)) * s * uPx2 * 0.75, 0.0).rgb, vec3(4.0)); m += c; v += c * c; }
+            m /= 9.0; v = abs(v / 9.0 - m * m); float w = 1.0 / (1e-5 + pow(v.r + v.g + v.b, 1.5) * 4000.0 + 0.002); best += m * w; sum += w;
           }
-          return sum / 10.0;
+          return best / sum;
+        }
+        vec3 grade(vec3 c) {   // the v3 paintings' own range of tones (LIGHT.grade in palette.js)
+          vec3 x = clamp(c, 0.0, 1.0) * (63.0 / 64.0) + 0.5 / 64.0;
+          vec3 d = vec3(texture2D(tGrade, vec2(x.r, 0.25)).r, texture2D(tGrade, vec2(x.g, 0.25)).g, texture2D(tGrade, vec2(x.b, 0.25)).b);
+          vec3 n = vec3(texture2D(tGrade, vec2(x.r, 0.75)).r, texture2D(tGrade, vec2(x.g, 0.75)).g, texture2D(tGrade, vec2(x.b, 0.75)).b);
+          return mix(d, n, uNight);
         }
         void main() {
           vec2 aspect = vec2(uAspect, 1.0);
+          if (uPaint < 0.5) { gl_FragColor = vec4(pow(clamp(texture2D(tColor, vUv).rgb, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); return; }
           // a slightly unsteady hand: the line wanders by a fraction of a pixel
           vec2 wob = texture2D(tPaper, vUv * aspect * 3.1).gb - 0.5;
           vec2 uv = vUv + wob * uPx * 1.4;
-          vec3 col = texture2D(tColor, vUv).rgb;
+          vec3 col = mix(texture2D(tColor, vUv).rgb, brush(vUv), uV3 * ${LIGHT.brush.toFixed(3)});
           col *= mix(vec3(1.0), vec3(0.34, 0.27, 0.23), clamp(occlusion(vUv) * 1.9, 0.0, 1.0) * uOcc);
           // outline where depth breaks (silhouettes, roof edges, people against the ground)
           float d0 = eyeDepth(uv);
           float d1 = eyeDepth(uv + uPx), d2 = eyeDepth(uv - uPx), d3 = eyeDepth(uv + uPx * vec2(1.0, -1.0)), d4 = eyeDepth(uv - uPx * vec2(1.0, -1.0));
           float edgeD = smoothstep(0.9, 2.2, (abs(d1 - d2) + abs(d3 - d4)) / (d0 * uEdge + 0.02));
+          // a finer one along folds, where a surface turns (eaves, steps, the corner of a box)
+          float fold = smoothstep(0.0006, 0.002, (abs(d1 + d2 - 2.0 * d0) + abs(d3 + d4 - 2.0 * d0)) / d0);
           // and a lighter line where tone changes sharply (timber on plaster, stripes on awnings)
           float edgeC = smoothstep(0.16, 0.42, abs(luma(uv + vec2(uPx.x, 0.0)) - luma(uv - vec2(uPx.x, 0.0))) + abs(luma(uv + vec2(0.0, uPx.y)) - luma(uv - vec2(0.0, uPx.y))));
-          float ink = clamp(edgeD * ${LIGHT.line.toFixed(3)} + edgeC * ${LIGHT.toneLine.toFixed(3)}, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
+          float ink = clamp(edgeD * ${LIGHT.line.toFixed(3)} + edgeC * ${LIGHT.toneLine.toFixed(3)} + fold * uV3 * ${LIGHT.foldLine.toFixed(3)}, 0.0, 1.0) * (0.75 + wob.x * 0.5) * uStrength;
           vec3 inkCol = mix(vec3(${LIGHT.inkDay.map(v => v.toFixed(3)).join(', ')}), vec3(${LIGHT.inkDusk.map(v => v.toFixed(3)).join(', ')}), uDusk);
           if (uHalo > 0.0) col += (texture2D(tHalo, vUv).rgb * 0.3 + texture2D(tHalo2, vUv).rgb * 0.5) * vec3(1.0, 0.66, 0.36) * uHalo;
           // to display colour, then the paint work happens on what the eye sees
@@ -116,6 +158,9 @@ export class Stage {
           col = clamp(col, 0.0, 1.0);
           col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65;
           col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, ${LIGHT.saturation.toFixed(3)});
+          col = mix(col, grade(col), uV3 * ${LIGHT.gradeAmount.toFixed(3)});
+          // no pigment in the paintings is as loud as a screen's: strong colours are held back, quiet ones left alone
+          { float hi = max(col.r, max(col.g, col.b)), lo = min(col.r, min(col.g, col.b)), s = (hi - lo) / (hi + 0.001); col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))), smoothstep(0.45, 0.95, s) * uV3 * ${LIGHT.hush.toFixed(3)}); }
           col = mix(col, inkCol, ink);
           // the scroll darkens softly toward its edges
           col *= 1.0 - smoothstep(0.42, 0.95, length((vUv - 0.5) * vec2(1.0, 1.08))) * 0.12;
@@ -133,10 +178,12 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.floor(w * pr)), H = Math.max(2, Math.floor(h * pr));
     this.target.setSize(W, H); this.halo.forEach((t, i) => t.setSize(Math.max(2, W >> (i < 2 ? 2 : 4)), Math.max(2, H >> (i < 2 ? 2 : 4))));
-    const k = Math.max(LIGHT.lineWidth, H / 1000 * LIGHT.lineWidth); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uAspect.value = W / H;
+    const k = Math.max(LIGHT.lineWidth, H / 1000 * LIGHT.lineWidth); this.ink.uniforms.uPx.value.set(k / W, k / H); this.ink.uniforms.uPx2.value.set(1 / W, 1 / H); this.ao.setSize(Math.max(2, W >> 1), Math.max(2, H >> 1)); this.corner.uniforms.uAspect.value = W / H; this.ink.uniforms.uAspect.value = W / H;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
+  /** The painted finish of the screen pass (ink line, brush, paper, corners, halos, v3 colours), on or off. */
+  togglePaint() { this.painting = !this.painting; }
   toggleDusk() { this.duskTarget = this.duskTarget > 0.5 ? 0 : 1; }
 
   /** @param focus {x,z} where the camera looks; dist: how far the camera is (sizes the shadow map) */
@@ -179,7 +226,9 @@ export class Stage {
     const r = this.renderer, u = this.ink.uniforms;
     u.uNear.value = this.camera.near; u.uFar.value = this.camera.far; u.uFocal.value = 1 / Math.tan(this.camera.fov * Math.PI / 360); u.uOcc.value = lerpU(LIGHT.occlusion[0], LIGHT.occlusion[1], smooth(this.dusk));
     r.info.reset(); r.setRenderTarget(this.target); r.render(this.scene, this.camera);
-    const glow = smooth(this.dusk) * (0.45 + 0.55 * smooth(this.night)); u.uHalo.value = glow;
+    u.uNight.value = smooth(this.night); u.uPaint.value = this.painting ? 1 : 0; u.uV3.value = this.v3 ? 1 : 0;
+    if (this.painting) { const c = this.corner.uniforms; c.uNear.value = u.uNear.value; c.uFar.value = u.uFar.value; c.uFocal.value = u.uFocal.value; this.quad.material = this.corner; r.setRenderTarget(this.ao); r.render(this.quadScene, this.quadCamera); this.quad.material = this.ink; }
+    const glow = (this.painting ? 1 : 0) * smooth(this.dusk) * (0.45 + 0.55 * smooth(this.night)); u.uHalo.value = glow;
     if (glow > 0.01) {
       const b = this.blur, v = b.uniforms, H = this.halo, go = (src, to, x, y, pick = 0) => { v.tSrc.value = src.texture; v.uStep.value.set(x, y); v.uPick.value = pick; r.setRenderTarget(to); r.render(this.quadScene, this.quadCamera); };
       this.quad.material = b;

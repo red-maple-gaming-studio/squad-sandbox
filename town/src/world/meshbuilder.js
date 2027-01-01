@@ -100,6 +100,8 @@ export class MeshBuilder {
     this.baseShade = 1;           // darken the bottom of boxes and lathes (contact shading)
     this.washAmp = 0.1;           // strength of the slow painted mottling carried in the vertex colours
     this.washFreq = 0.11;         // and how many blotches per metre
+    this.grain = false;           // wood: the texture's u runs along each box, beam or pole instead of along the world
+    this._axis = -1;
     this.n = 0; this.cap = 1024;
     this.pos = new Float32Array(this.cap * 3); this.nrm = new Float32Array(this.cap * 3); this.col = new Float32Array(this.cap * 3);
     this.uv = new Float32Array(this.cap * 2); this.sw = new Float32Array(this.cap);
@@ -139,12 +141,13 @@ export class MeshBuilder {
     const c = this._lin;
     if (this.washAmp) shade *= 1 + this.washAmp * (wash3(this.pos[i3] * this.washFreq, this.pos[i3 + 1] * this.washFreq * 1.7, this.pos[i3 + 2] * this.washFreq) - 0.5) * 2;
     this.col[i3] = c[0] * shade; this.col[i3 + 1] = c[1] * shade; this.col[i3 + 2] = c[2] * shade;
-    this.uv[i * 2] = u; this.uv[i * 2 + 1] = v;
+    if (this._turn) { this.uv[i * 2] = v; this.uv[i * 2 + 1] = u; } else { this.uv[i * 2] = u; this.uv[i * 2 + 1] = v; }
     const s = swayW < 0 ? this.sway[0] : swayW;
     this.sw[i] = s; if (s > 0) this.anySway = true;
     return this.n++;
   }
   _boxUV(p, n) {
+    if (this._axis >= 0) { const a = this._axis, g = this.uvScale; return [p[a] * g + this._off, (p[(a + 1) % 3] + p[(a + 2) % 3]) * g + this._off * 3.7]; }
     const x = this.xf;
     const lx = x[0] * p[0] + x[1] * p[1] + x[2] * p[2] + x[3], ly = x[4] * p[0] + x[5] * p[1] + x[6] * p[2] + x[7], lz = x[8] * p[0] + x[9] * p[1] + x[10] * p[2] + x[11];
     const ax = Math.abs(x[0] * n[0] + x[1] * n[1] + x[2] * n[2]), ay = Math.abs(x[4] * n[0] + x[5] * n[1] + x[6] * n[2]), az = Math.abs(x[8] * n[0] + x[9] * n[1] + x[10] * n[2]);
@@ -182,6 +185,10 @@ export class MeshBuilder {
   box(c, size, taperX = 1, taperZ = 1, bottom = false) {
     const hx = size[0] * 0.5, hy = size[1] * 0.5, hz = size[2] * 0.5, tx = hx * taperX, tz = hz * taperZ, s = this.baseShade;
     const a = [c[0] - hx, c[1] - hy, c[2] - hz], b = [c[0] + hx, c[1] - hy, c[2] - hz], cc = [c[0] + hx, c[1] - hy, c[2] + hz], d = [c[0] - hx, c[1] - hy, c[2] + hz];
+    if (this.grain) {
+      this._axis = size[0] >= size[1] && size[0] >= size[2] ? 0 : size[1] >= size[2] ? 1 : 2;
+      const x = this.xf; this._off = hash01(Math.round((x[3] + c[0]) * 50), Math.round((x[11] + c[2]) * 50), Math.round((x[7] + c[1]) * 50));
+    }
     const e = [c[0] - tx, c[1] + hy, c[2] - tz], f = [c[0] + tx, c[1] + hy, c[2] - tz], g = [c[0] + tx, c[1] + hy, c[2] + tz], h = [c[0] - tx, c[1] + hy, c[2] + tz];
     this._quad4(a, e, f, b, s, 1, 1, s);
     this._quad4(b, f, g, cc, s, 1, 1, s);
@@ -189,6 +196,7 @@ export class MeshBuilder {
     this._quad4(d, h, e, a, s, 1, 1, s);
     this.quad(e, h, g, f);
     if (bottom) this.quad(a, b, cc, d, s, s);
+    this._axis = -1;
   }
   boxRot(c, size, rot) { this.pushRot(c, rot); this.box([0, 0, 0], size); this.pop(); }
 
@@ -205,6 +213,7 @@ export class MeshBuilder {
     // small things wrap the texture four times round; big ones (towers, wells, vats) by their girth
     let rmax = 0; for (const q of profile) rmax = Math.max(rmax, q[0]);
     const wraps = rmax < 0.7 ? 4 : Math.max(1, Math.round(2 * Math.PI * rmax * us * (arc / 360)));
+    this._turn = this.grain;
     for (let s = 0; s < sides; s++) {
       const a0 = s * step, a1 = (s + 1) * step;
       const d0 = [Math.cos(a0), 0, Math.sin(a0) * squashZ], d1 = [Math.cos(a1), 0, Math.sin(a1) * squashZ];
@@ -224,6 +233,7 @@ export class MeshBuilder {
         }
       }
     }
+    this._turn = false;
     if (capTop) {
       const top = profile[profile.length - 1];
       for (let s = 0; s < sides; s++) {
@@ -319,7 +329,7 @@ export class WorldBatches {
   place(m) { this.pending = m; }
   B(name) {
     let b = this.builders.get(name);
-    if (!b) { b = new MeshBuilder(this, name, this.uvScaleOf(name)); this.builders.set(name, b); }
+    if (!b) { b = new MeshBuilder(this, name, this.uvScaleOf(name)); b.grain = !!this.uvScaleOf.grain?.(name); this.builders.set(name, b); }
     return b;
   }
   /**

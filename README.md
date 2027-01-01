@@ -45,6 +45,7 @@ Controls:
 | `Tab` | Walk about: step into the town as a pikeman or a townsman. `W A S D` walks, `Shift` hurries, drag or `Q` `E` looks |
 | `C` | Change who you are |
 | `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
+| `P` | The painted finish on or off, to compare (also the Paint button) |
 | `Space` `R` `Esc` | Pause, start again, close help |
 
 How it is made:
@@ -52,7 +53,7 @@ How it is made:
 - Code: plain ES modules in `town/src/`, three.js vendored in `town/vendor/` (no CDN, no bundling). `town/src/game.js` puts it together:
   `world/` (the town, generated in code), `people/` (rig, clips, crowd renderer, wardrobe, simulation),
   `scenes/` (duel, supper, caravan), `fx/` (particles, small animals, sound), `render/` (materials, lights, ink pass), `view/` (camera, walk-about).
-- The town, props, textures and all sound are generated at start-up. The only files loaded are the characters and the motion in `town/assets/`.
+- The town, props, the remaining textures and all sound are generated at start-up. The only files loaded are the characters, the motion and the painted textures in `town/assets/`.
 - People are drawn with instancing: bone matrices in a float texture, skinning in the vertex shader, one draw call per clothing part.
 - All walking and idling is recorded motion. The duel and the supper table are keyed by hand; animals and birds are procedural.
 - Offline tools (need the Unity project beside this one, `npm install` first):
@@ -69,6 +70,8 @@ Credits:
 - Clan pikeman paintings: our own art.
 
 Both 3D pages are medieval European, in the painted style called **Maple Ink**: timber-framed houses built in code, cream plaster, oak, charcoal slate with a few clay roofs, soft ink lines. Market Town 3D follows its third version (v3): a close view at about 45 degrees, sand and packed earth, patchy olive grass, soft even daylight with gentle occlusion in the corners, and a warm dusk with small lantern points; the colour comes from clothes and goods. Its colours and light are collected in `town/src/render/palette.js`. The town's ground is one blended surface: `groundSplat` in `town/src/world/ground.js` marks where it is trodden, cobbled or worn, and `groundSurface` in `town/src/render/materials.js` paints it. On Market Town 3D the **Halls** button (or `?style=halls`) shows a trial of East Asian timber halls (`town/src/world/halls.js`); it is not the direction of the pages.
+
+The painted finish of Market Town 3D has two parts. The screen pass (`town/src/render/stage.js`) draws a thin brown ink line round shapes and along folds, gathers colour into small brush dabs, darkens corners, adds paper grain and lamp halos, holds back loud colours and pulls the tones to those of the v3 paintings (`LIGHT.grade` in `palette.js`, measured from the three paintovers, day and night); `P` turns it off and on. The textures of slate, clay tile, thatch, stone, plaster, oak, planks, doors, leaves, basket weave, awning cloth and leaded windows are cut from our own Maple Ink v3 sheets by `tools/town/cut-sheets.py` into `town/assets/paint/`; `?tex=plain` shows the page with the older code-made textures instead. Clan Battle 3D keeps the code-made textures.
 
 Three hand-laid scenes stand on open ground outside the town, each composed after one of the Maple Ink v3 paintovers: a market square with a well, a market street with a horse cart, and a night festival round a stage. The layouts are in `town/src/world/quarters.js` (positions are written in the painting's own pixels) and the people in `town/src/scenes/quarters.js`. Only the scene in view is drawn and animated. The festival turns the light to night and gives the day back when you leave.
 
