@@ -61,6 +61,7 @@ export class CrowdSim {
     const sex = male ? 'M' : 'F', actor = new Actor(this.assets.rigs[sex], this.assets.clips[sex].clips);
     actor.slot = this.crowd.addPerson();
     const p = new Person(this, actor, look, new Rng(rng.int(1, 999999)));
+    actor.headLift = 16;
     p.hang = dress(this.assets, this.crowd, actor, look, rng).hang;
     p.pace = age === 'child' ? rng.range(1.05, 1.2) : age === 'elder' ? rng.range(0.8, 0.92) : rng.range(0.8, 1.0);
     this.people.push(p);

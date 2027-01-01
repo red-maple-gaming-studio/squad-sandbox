@@ -5,14 +5,14 @@ import { V3, Q, RAD } from '../core/umath.js';
 import { Horse, SADDLE } from '../../../battle3d/src/horse.js';
 import { applyRole } from '../people/wardrobe.js';
 
-const BAY = [0.5, 0.3, 0.18], MANE = [0.12, 0.1, 0.09];
+const BAY = [0.58, 0.33, 0.18], MANE = [0.12, 0.1, 0.09];
 
 export class Mounted {
   constructor(game) {
     this.game = game; this.time = 0;
     const plan = game.plan, crowd = game.crowd, rng = game.sim.rng;
     this.horses = (plan.horseSpots || []).map((s, i) => {
-      const h = new Horse(crowd, { size: s.ridden ? 1.06 : 1.0, coat: BAY, mane: MANE, cloth: s.ridden ? [0.2, 0.32, 0.55] : [0.42, 0.29, 0.2] }, null);
+      const h = new Horse(crowd, { size: s.ridden ? 1.06 : 1.0, coat: BAY, mane: MANE, cloth: s.ridden ? [0.14, 0.42, 0.5] : [0.42, 0.29, 0.2] }, null);
       h.place(new V3(s.x, 0, s.z), s.yaw * RAD); h.nextToss = 3 + i * 2.3;
       if (s.ridden) {
         const p = game.sim.create(true, 'adult', l => { applyRole(l, 'knight', rng); l.carry = 'spear'; l.stoop = 0; l.scale = 1.02; });

@@ -22,7 +22,10 @@ export class Actor {
   constructor(rig, clips) {
     this.rig = rig; this.clips = clips; this.pose = new Pose(rig); this.prevPose = new Pose(rig); this.scratch = null;
     this.slot = 0; this.position = new V3(); this.yaw = 0; this.scale = 1; this.girth = null; this.rate = 1;
-    this.footLock = true; this.groundY = 0; this.stoop = 0; this.curlL = 0.28; this.curlR = 0.28; this.visible = true;
+    this.footLock = true; this.groundY = 0; this.stoop = 0;
+    /** Degrees to raise the head by: the recorded takes, moved onto this rig, all carry it too low. */
+    this.headLift = 0;
+    this.curlL = 0.28; this.curlR = 0.28; this.visible = true;
     this.clip = null; this.clipTime = 0; this.prev = null; this.prevTime = 0; this.fade = 1; this.fadeDur = 0.3;
     this.lookTarget = new V3(); this.lookWeightTarget = 0; this.lookWeight = 0; this.lookYaw = 0; this.lookPitch = 0; this.lookYawVel = { v: 0 }; this.lookPitchVel = { v: 0 };
     this.footL = newFoot(); this.footR = newFoot();
@@ -78,8 +81,10 @@ export class Actor {
       if (w < 0.5) contacts = pc;
     }
     pose.curlFingers(0, this.curlL, this.curlL * 0.8); pose.curlFingers(1, this.curlR, this.curlR * 0.8);
+    const bend = (b, q) => pose.local[b].copy(pose.local[b].mul(rig.restWorldRot[b].inverse).mul(q).mul(rig.restWorldRot[b]));
+    if (this.headLift) { bend(rig.neck, Q.angleAxis(-this.headLift * 0.4, V3.right)); bend(rig.head, Q.angleAxis(-this.headLift * 0.6, V3.right)); }
     if (this.stoop !== 0) {
-      const lean = Q.angleAxis(this.stoop * 0.5, V3.right), bend = (b, q) => pose.local[b].copy(pose.local[b].mul(rig.restWorldRot[b].inverse).mul(q).mul(rig.restWorldRot[b]));
+      const lean = Q.angleAxis(this.stoop * 0.5, V3.right);
       bend(rig.spine2, lean); bend(rig.spine3, lean); bend(rig.neck, Q.angleAxis(-this.stoop * 0.45, V3.right));
     }
     const bw = blending ? smooth(this.fade) : 1, rootRot = Q.yaw(this.yaw - lerpAngle(this.pYaw, this.aYaw, bw));

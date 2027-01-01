@@ -4,7 +4,7 @@
 import { V3, Q, lerp } from '../core/umath.js';
 import { trs, euler } from '../world/meshbuilder.js';
 import { rigid, RIG_BONES } from './crowd.js';
-import { piece, wearGarb, pickRole, applyRole } from './garb.js';
+import { piece, wearGarb, pickRole, applyRole, splitPart } from './garb.js';
 
 export { piece, applyRole };
 
@@ -73,14 +73,14 @@ function hatGeometry(rig, sex, hat) {
         case 'tonsure': cl.color = [0.62, 0.6, 0.58]; cl.lathe([0, 0, -0.012], [[0.113, -0.035], [0.12, 0.01], [0.112, 0.055], [0.098, 0.07]], 12, 1.14); break;
         case 'sallet': cl.color = [0.42, 0.43, 0.46]; cl.lathe([0, 0, -0.005], [[0.15, -0.035], [0.14, 0.03], [0.122, 0.1], [0.06, 0.15], [0, 0.16]], 12, 1.16);
           cl.color = [0.34, 0.35, 0.38]; cl.box([0, -0.02, -0.19], [0.16, 0.02, 0.12], 1, 0.4); cl.box([0, 0.075, 0.0], [0.012, 0.19, 0.33], 0.5, 0.7); break;
-        case 'great': cl.color = [0.33, 0.34, 0.37]; cl.lathe([0, 0, 0], [[0.142, -0.15], [0.148, 0.09], [0.11, 0.15], [0, 0.165]], 12, 1.08);
+        case 'great': cl.color = [0.33, 0.34, 0.37]; cl.lathe([0, 0, 0], [[0.142, -0.15], [0.15, 0.08], [0.125, 0.18], [0.05, 0.215], [0, 0.22]], 12, 1.08);
           cl.color = [0.03, 0.03, 0.03]; cl.box([0, 0.02, 0.152], [0.2, 0.02, 0.02]); cl.color = [0.46, 0.47, 0.5]; cl.box([0, -0.03, 0.155], [0.02, 0.2, 0.02]); cl.box([0, 0.02, 0.158], [0.22, 0.012, 0.012]); break;
         case 'veil': cl.color = [0.8, 0.78, 0.72]; cl.lathe([0, 0, -0.014], [[0.116, -0.03], [0.122, 0.04], [0.102, 0.097], [0.06, 0.124], [0, 0.132]], 10, 1.16);
           for (let i = 0; i < 6; i++) { const a0 = (200 + i * 23.3) * Math.PI / 180, a1 = (200 + (i + 1) * 23.3) * Math.PI / 180, q = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r * 1.1 - 0.014];
             const A = q(a0, 0.122, 0.04), B = q(a1, 0.122, 0.04), C = q(a1, 0.15, -0.2), D = q(a0, 0.15, -0.2), E = q(a1, 0.165, -0.43), F = q(a0, 0.165, -0.43);
             cl.quad(D, A, B, C); cl.quad(C, B, A, D); cl.quad(F, D, C, E); cl.quad(E, C, D, F); }
           cl.color = [0.8, 0.62, 0.25]; cl.lathe([0, 0, -0.012], [[0.124, 0.05], [0.126, 0.062], [0.122, 0.074]], 12, 1.15); break;
-        case 'kettle': cl.color = [0.4, 0.41, 0.44]; cl.lathe([0, 0, 0], [[0.21, 0.01], [0.125, 0.05], [0.11, 0.11], [0.06, 0.145], [0, 0.155]], 12, 1.1); cl.lathe([0, 0, 0], [[0.125, 0.048], [0.21, 0.008]], 12, 1.1); break;
+        case 'kettle': cl.color = [0.4, 0.41, 0.44]; cl.lathe([0, 0, 0], [[0.205, -0.015], [0.13, 0.045], [0.112, 0.115], [0.06, 0.17], [0, 0.195]], 12, 1.1); cl.box([0, 0.12, 0], [0.012, 0.16, 0.24], 0.5, 0.35); cl.lathe([0, 0, 0], [[0.13, 0.043], [0.205, -0.017]], 12, 1.1); break;
       }
       cl.pop();
     }, trs([h.x, h.y, h.z]));
@@ -141,11 +141,22 @@ export function dress(assets, crowd, actor, l, rng) {
     if (dye) { crowd.addPart(s, part, tex[outfit === 'Peasant' ? 'peasant' : 'ranger'], [0, 0.12, 1], lin(dye, k)); return; }
     const name = texOf(outfit), lift = name.endsWith('_2') ? 1.9 : 1.3; crowd.addPart(s, part, tex[name], hsv, [lift, lift, lift]);
   };
-  cloth('Body', l.body, l.hsvBody, D.body);
+  if (D.armL) {          // a two-coloured coat: the wearer's right half and left half
+    const part = parts[p + l.body + '_Body'], sg = Math.sign(rig.restWorldPos[rig.thighL].x) || -1, px = part.attributes.position;
+    for (const left of [false, true]) crowd.addPart(s, cached(`half:${p}:${l.body}:${left}`, () => splitPart(part, null, left, v => px.getX(v) * sg > 0)), tex.peasant, [0, 0.12, 1], lin(left ? D.armL : D.body, 2.3));
+  } else cloth('Body', l.body, l.hsvBody, D.body);
   cloth('Legs', l.legs, l.hsvLegs, D.legs);
   cloth(l.feet === 'Ranger' ? 'Feet_Boots' : 'Feet', l.feet, [l.hsvLegs[0] * 0.3, 0.8, l.hsvLegs[2]], D.feet, 2.0);
   // the Ranger sleeves leave the upper arm bare in the texture itself, so their hue stays put or the skin would turn with it
-  cloth('Arms', l.arms, l.arms === 'Ranger' ? [0, l.hsvArms[1], l.hsvArms[2]] : l.hsvArms, D.arms);
+  const under = b => Array.from({ length: rig.subtreeEnd[b] - b }, (_, i) => b + i);
+  if (D.armL) {          // a two-coloured coat has a sleeve of each
+    const part = parts[p + l.arms + '_Arms'], side = under(rig.upArmL);
+    for (const left of [false, true]) crowd.addPart(s, cached(`sleeve:${p}:${l.arms}:${left}`, () => splitPart(part, side, left)), tex.peasant, [0, 0.12, 1], lin(left ? D.armL : D.arms, 2.3));
+  } else if (!l.male && l.arms === 'Peasant') {   // the women's sleeves end in gloves: draw the hands bare
+    const part = parts[p + 'Peasant_Arms'], hands = [...under(rig.handL), ...under(rig.handR)], split = inside => cached(`hands:${p}:${inside}`, () => splitPart(part, hands, inside));
+    if (D.arms) crowd.addPart(s, split(false), tex.peasant, [0, 0.12, 1], lin(D.arms, 2.3)); else crowd.addPart(s, split(false), tex[texOf('Peasant')], l.hsvArms, [1.3, 1.3, 1.3]);
+    crowd.addPart(s, split(true), null, [0, 1, 1], lin([0.86 * l.skin[0], 0.64 * l.skin[1], 0.5 * l.skin[2]].map(v => Math.min(1, v))));
+  } else cloth('Arms', l.arms, l.arms === 'Ranger' ? [0, l.hsvArms[1], l.hsvArms[2]] : l.hsvArms, D.arms);
   if (l.bracer) cloth('Arms_Bracer', 'Ranger', [0, 0.8, 1]);
   if (l.belts) cloth('Body_Belts', 'Ranger', [0, 0.8, 1]);
   if (l.knee) cloth(l.male ? 'Feet_KneePads' : 'Feet_Kneepads', 'Ranger', [0, 0.8, 1]);
@@ -188,8 +199,23 @@ export function dress(assets, crowd, actor, l, rng) {
       crowd.addPart(s, cached(`held:${p}:${l.carry}`, () => rigid(piece(carryShape(l.carry), trs([h.x, h.y, h.z])), hand)), null);
     }
     if (left) actor.curlL = 0.85; else actor.curlR = 0.85;
+    if (UPRIGHT[l.carry] && !actor.afterSolve) actor.afterSolve = a => bearUpright(a, UPRIGHT[l.carry]);
   }
   return { hang };
+}
+
+// Long shafts stand upright beside their bearer and a drawn sword points at the ground. up: which way the grip's thumb side
+// goes; y: height of the fist; side, front: where it is held, in metres for a grown man.
+const UPRIGHT = {
+  spear: { up: 1, y: 1.0, side: 0.34, front: 0.14 }, pike: { up: 1, y: 1.0, side: 0.32, front: 0.16 }, staff: { up: 1, y: 1.0, side: 0.34, front: 0.14 }, pitchfork: { up: 1, y: 1.0, side: 0.34, front: 0.12 },
+  bow: { up: 0, y: 0.92, side: 0.36, front: 0.14 }, sword: { up: -1, y: 0.97, side: 0.34, front: 0.08 },
+};
+function bearUpright(a, u) {
+  const rig = a.rig, pose = a.pose, s = a.scale, q = a.rotation, sgn = Math.sign(rig.restWorldPos[rig.handR].x) || 1, hip = pose.wpos[rig.pelvis];
+  const at = q.rot(new V3(sgn * u.side * s, 0, u.front * s)), bob = (hip.y - a.groundY - rig.hipHeight * s) * 0.5;
+  const wrist = new V3(hip.x + at.x, a.groundY + u.y * s + bob + 0.02, hip.z + at.z);
+  const turn = q.mul(u.up ? Q.fromTo(V3.forward, new V3(0, u.up, 0.03)) : Q.identity).mul(rig.restWorldRot[rig.handR]);
+  pose.twoBoneIK(rig.upArmR, rig.loArmR, rig.handR, wrist, q.rot(new V3(sgn * 0.7, -0.6, -0.7)), 1, turn);
 }
 
 /** Move a hanging thing (basket, bucket) to the fist. Call after the body is solved. */
