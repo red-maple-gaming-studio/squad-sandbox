@@ -24,6 +24,7 @@ export const PALETTE = {
   awnings: [[0.42, 0.5, 0.62], [0.78, 0.66, 0.42], [0.56, 0.62, 0.48], [0.7, 0.42, 0.34]],
 };
 /**
+ * MAPLE INK: the painted medieval European look of the 3D pages.
  * The medieval European town, after the painted target: cream plaster, dark oak, slate and clay-tile roofs, moss,
  * burgundy accents, sandy earth. Roofs multiply the grey slate texture, so a clay roof is a value well over 1 in red.
  */

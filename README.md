@@ -67,7 +67,7 @@ Credits:
 - three.js: MIT licence.
 - Clan pikeman paintings: our own art.
 
-Both 3D pages are medieval European: timber-framed houses built in code. Shared colours are collected in `town/src/render/palette.js`. On Market Town 3D the **Halls** button (or `?style=halls`) shows a trial of East Asian timber halls (`town/src/world/halls.js`); it is not the direction of the pages.
+Both 3D pages are medieval European, in the painted style called **Maple Ink**: timber-framed houses built in code, cream plaster, oak, blue-grey slate and clay tile, muted colour, soft ink lines. Its colours and light are collected in `town/src/render/palette.js`. On Market Town 3D the **Halls** button (or `?style=halls`) shows a trial of East Asian timber halls (`town/src/world/halls.js`); it is not the direction of the pages.
 
 Both 3D pages open with sound off; the **Sound** button or `M` turns it on.
 
