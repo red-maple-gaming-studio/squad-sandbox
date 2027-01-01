@@ -69,7 +69,7 @@ function quoins(st, x, z, y0, y1) {
 }
 function slit(w, c, yaw) { const p = w.B('plain'); p.pushAt(c, yaw); p.color = [0.1, 0.09, 0.09]; p.box([0, 0, 0.02], [0.14, 0.95, 0.06]); p.pop(); const st = w.B('stone'); st.pushAt(c, yaw); st.color = TOWN.quoin; for (const s of [-1, 1]) st.box([s * 0.14, 0, 0.02], [0.14, 1.05, 0.08]); st.box([0, 0.56, 0.02], [0.42, 0.14, 0.08]); st.pop(); }
 /** wattle: pointed stakes and a woven brown band. rail: stout square posts and three split rails. */
-function fence(w, a, b, kind = 'rail') {
+export function fence(w, a, b, kind = 'rail') {
   const pk = w.B('planks'), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / (kind === 'wattle' ? 0.45 : 1.9))), dir = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L], yaw = Math.atan2(dir[0], dir[2]) / DEG;
   const BARK = [0.66, 0.47, 0.32];
   for (let i = 0; i <= n; i++) {
@@ -84,7 +84,7 @@ function fence(w, a, b, kind = 'rail') {
     }
   } else { pk.color = cmul(BARK, 1.12); for (const y of [0.32, 0.7, 1.08]) pk.beam(add(sub(a, mul(dir, 0.16)), [0, y, 0]), add(add(b, mul(dir, 0.16)), [0, y + 0.03, 0]), 0.07, 0.14); }
 }
-function pen(w, c, yaw, hx, hz, kind) {
+export function pen(w, c, yaw, hx, hz, kind) {
   const m = trs(c, euler(0, yaw, 0)), P = (x, z) => mpoint(m, [x, 0, z]);
   fence(w, P(-hx, -hz), P(hx, -hz), kind); fence(w, P(hx, -hz), P(hx, hz), kind); fence(w, P(-hx, hz), P(-hx, -hz), kind);
   fence(w, P(-hx, hz), P(-hx * 0.2, hz), kind); fence(w, P(hx * 0.45, hz), P(hx, hz), kind);   // a gap for the gate
@@ -93,7 +93,7 @@ function poleStack(w, p, s, seed) { Props.haystack(w, p, s, seed); }
 
 // ---------- carts ----------
 /** Four-wheeled farm wagon under a canvas tilt, built along +z. */
-function wagon(w, p, yaw, rng) {
+export function wagon(w, p, yaw, rng) {
   const keep = w.pending; w.place(mmul(keep, trs(p, euler(0, yaw, 0))));
   const pk = w.B('planks'), cl = w.B('clothsway');
   pk.color = cmul(PLANK, 0.9); pk.box([0, 0.92, 0], [1.45, 0.09, 3.5], 1, 1, true);
@@ -123,7 +123,7 @@ function wagon(w, p, yaw, rng) {
   w.place(keep);
 }
 /** Two-wheeled hand cart resting on its legs, handles toward +z: slatted sides, open toward the handles. */
-function handCart(w, p, yaw, rng) {
+export function handCart(w, p, yaw, rng) {
   const keep = w.pending; w.place(mmul(keep, trs(p, euler(0, yaw, 0))));
   const pk = w.B('planks'), OK = [0.9, 0.68, 0.46];
   pk.color = OK; pk.box([0, 0.72, 0.1], [1.05, 0.08, 1.9], 1, 1, true);
@@ -142,7 +142,7 @@ function handCart(w, p, yaw, rng) {
 }
 
 // ---------- buildings ----------
-function chapel(w, lot, feat, rng) {
+export function chapel(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
   const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), pl = w.B('plain'), pn = w.B('pane');
   const cx = -1.5, hw = 3.1, z0 = -4.4, z1 = 5.6, H = 4.4, rise = 3.9, zc = (z0 + z1) * 0.5;
@@ -199,7 +199,7 @@ function chapel(w, lot, feat, rng) {
   lot.eaves = H; lot.ridge = H + rise; w.place(IDENT);
 }
 
-function marketHall(w, lot, feat, rng) {
+export function marketHall(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
   const st = w.B('stone'), tb = w.B('timber'), rt = w.B('rooftile'), sl = w.B('slate'), pl = w.B('plain');
   const hx = 6, hz = 3.5, E = 3.8, rise = 3.0;
@@ -245,7 +245,7 @@ function marketHall(w, lot, feat, rng) {
   lot.eaves = E; lot.ridge = E + rise; w.place(IDENT);
 }
 
-function guardhouse(w, lot, feat, rng, plan) {
+export function guardhouse(w, lot, feat, rng, plan) {
   buildHouse(w, lot, feat);
   const m = frame(lot); w.place(m);
   const pk = w.B('planks'), mt = w.B('metal'), hd = lot.d * 0.5, hw = lot.w * 0.5;
@@ -275,12 +275,16 @@ function guardhouse(w, lot, feat, rng, plan) {
 }
 
 /** The south gate: two round towers, the gate between them, a length of wall either side ending in a square wall tower. */
-function townGate(w, plan, feat, rng) {
+export function townGate(w, plan, feat, rng, at = null, atYaw = 0) {
+  let m = at, yaw = atYaw;
+  if (!at) {
   const road = plan._streets.find(s => s.name === 'South Road').smooth;
   let i0 = 0; road.forEach((p, i) => { if (Math.abs(p[1] + 146) < Math.abs(road[i0][1] + 146)) i0 = i; });
   const p0 = road[i0], pa = road[Math.max(0, i0 - 1)], pb = road[Math.min(road.length - 1, i0 + 1)];
-  const yaw = Math.atan2(pb[0] - pa[0], pb[1] - pa[1]) / DEG, m = trs([p0[0], 0, p0[1]], euler(0, yaw, 0)); w.place(m);
+  yaw = Math.atan2(pb[0] - pa[0], pb[1] - pa[1]) / DEG; m = trs([p0[0], 0, p0[1]], euler(0, yaw, 0));
   plan._gate = [p0[0], p0[1]];
+  }
+  w.place(m);
   const st = w.B('stone'), sl = w.B('slate'), mt = w.B('metal'), cl = w.B('clothsway'), pk = w.B('planks');
   const g = 4.25, R = 2.7, tx = g + R - 0.1, TH = 9.6, WL = 13, WH = 6.2;
   const block = (x, z, r) => { const q = mpoint(m, [x, 0, z]); plan.addCircle(q[0], q[2], r, 'wall'); };
@@ -344,11 +348,12 @@ function waterWheel(sw) {
   for (let i = 0; i < N; i++) pk.beam(P(i + 0.5, R - 0.5, 0), P(i + 0.5, R + 0.05, 0), W * 2 + 0.1, 0.05);
   pk.color = DARK; pk.rod([0, 0, -W - 0.9], [0, 0, W + 3.6], 0.14, 8);
 }
-function watermill(w, plan, feat, rng) {
+export function watermill(w, plan, feat, rng, z0 = -42, always = false) {
   let lot = null;
   for (const dz of [0, -2, 2, -4, 4, -6, 6, -9, 9, -12, 12]) {
-    const z = -42 + dz, Lot = plan._houses[0].constructor;
+    const z = z0 + dz, Lot = plan._houses[0].constructor;
     const c = new Lot({ pos: [plan.canalX(z) + CANAL_HALF + 2.3 + 4.4, z], yawDeg: 0, w: 8, d: 7, storeys: 2, kind: 'mill', seed: 77, stone: true, roof: 'clay' });
+    if (always) { lot = c; plan.addBox(c.pos[0], c.pos[1], 0, 4.1, 3.6, 'house'); break; }
     if (plan._fits(c)) { lot = c; plan._houses.push(c); break; }
   }
   if (!lot) return;
@@ -382,7 +387,7 @@ function sails(sw) {
     pk.pop(); cl.pop();
   }
 }
-function windmill(w, lot, feat, rng) {
+export function windmill(w, lot, feat, rng) {
   const m = frame(lot); w.place(m);
   const st = w.B('stone'), pk = w.B('planks'), sl = w.B('slate'), pl = w.B('plain'), tb = w.B('timber'), bd = w.B('plaster');
   st.color = STONE; st.baseShade = 0.82; st.lathe([0, 0, 0], [[3.0, 0], [2.9, 0.8], [0, 0.8]], 16); st.baseShade = 1;
@@ -415,8 +420,8 @@ function windmill(w, lot, feat, rng) {
 }
 
 /** A timber landing stage on the far bank, opposite the quay. */
-function dock(w, plan, feat, rng) {
-  const z = 34, m = trs([plan.canalX(z) + CANAL_HALF, 0, z], euler(0, 270, 0)); w.place(m);   // local +z reaches out over the water
+export function dock(w, plan, feat, rng, z = 34) {
+  const m = trs([plan.canalX(z) + CANAL_HALF, 0, z], euler(0, 270, 0)); w.place(m);   // local +z reaches out over the water
   const pk = w.B('planks'), pl = w.B('plain'), zl = -3.6, zw = 1.5, hx = 3.6, Y = 0.24;
   for (let i = 0; i < 16; i++) { const x = -hx + 0.225 + i * 0.45; pk.color = rng.jitter([0.82, 0.58, 0.4], 0.04); pk.box([x, Y, (zl + zw) * 0.5], [0.42, 0.09, zw - zl + rng.range(-0.12, 0.12)], 1, 1, true); }
   pk.color = DARK;
@@ -453,6 +458,14 @@ function bridgeLamps(w, plan, feat) {
   }
 }
 
+/** A tall iron street lamp with a caged lantern on its head, drawn where the batches are placed. */
+export function lampPost(w, h, feat) {
+  const mt = w.B('metal'), gl = w.B('glow'); mt.color = [0.2, 0.19, 0.19];
+  mt.cylinder([0, 0, 0], 0.17, 0.35, 8, 0.11); mt.rod([0, 0.35, 0], [0, h, 0], 0.06, 7, 0.045); mt.cylinder([0, h, 0], 0.17, 0.05, 8); mt.cylinder([0, h + 0.62, 0], 0.24, 0.05, 8); mt.lathe([0, h + 0.67, 0], [[0.24, 0], [0.1, 0.16], [0.03, 0.2], [0, 0.34]], 8);
+  for (let i = 0; i < 6; i++) { const a = i * 1.0472, x = Math.cos(a), z = Math.sin(a); mt.rod([x * 0.15, h + 0.05, z * 0.15], [x * 0.22, h + 0.62, z * 0.22], 0.014, 3); }
+  gl.color = [0.95, 0.72, 0.4]; gl.blob([0, h + 0.33, 0], [0.13, 0.2, 0.13], 3, 0, 6, 8);
+  feat.lamp(mpoint(w.pending, [0, h - 0.3, 0.35]), 12, false, 'street');
+}
 // ---------- the lot of them ----------
 export function buildLandmarks(w, plan, feat) {
   const rng = new Rng(4177);

@@ -58,7 +58,7 @@ export function surface(o = {}) {
             if (keep < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
           }
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * mix(uGlowDay, 1.0, uDusk) * mix(0.3, 1.0, smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));');
     paint(sh);
   };
   m.customProgramCacheKey = () => `surface:${sway ? 1 : 0}`;

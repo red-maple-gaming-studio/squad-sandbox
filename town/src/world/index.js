@@ -15,12 +15,13 @@ import { buildHall } from './halls.js';
 import { buildKeep } from './keep.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildStall } from './stalls.js';
+import { buildQuarters } from './quarters.js';
 import { buildYard, buildSquareFurniture, buildGreenery } from './yards.js';
 
 /** The seed of the reference town. `buildWorld(1)` (the default) builds exactly that town. */
 const REFERENCE_SEED = 20261231;
 const SWAY = 0.12;            // metres a fully free piece of cloth moves in the wind
-const LAMP = 0xffa348, HEARTH = 0xff9038, GLOW = new THREE.Color(1.5, 0.68, 0.2), FIRE = new THREE.Color(1.5, 0.55, 0.15);
+const LAMP = 0xffa348, HEARTH = 0xff9038, GLOW = new THREE.Color(1.3, 0.47, 0.11), FIRE = new THREE.Color(1.5, 0.55, 0.15);
 
 // Which texture and behaviour each batch of geometry gets. `ground` layers lie almost flat on one another, so each
 // is pushed back a little further in depth than the one above it and none of them cast shadows.
@@ -101,11 +102,13 @@ export function buildWorld(seed = 1, options = {}) {
   for (const st of plan._stalls) buildStall(w, st, feat, new Rng(st.trade * 131 + 7));
   w.place(IDENT);
   buildSquareFurniture(w, plan, feat, rng);
-  buildGreenery(w, plan, rng);
+  buildGreenery(w, plan, rng, new WorldBatches(uvScaleOf));
+  const quarters = buildQuarters(plan, feat, () => new WorldBatches(uvScaleOf));
 
   const group = new THREE.Group(); group.name = 'town';
   const look = makeLook(plan);
   w.commit(group, look);
+  for (const q of quarters) { q.group = new THREE.Group(); q.group.name = 'quarter ' + q.id; q.w.commit(q.group, look); group.add(q.group); }
 
   // the barge that drifts down the canal and comes round again
   const bw = new WorldBatches(uvScaleOf); buildBarge(bw, new Rng(5));

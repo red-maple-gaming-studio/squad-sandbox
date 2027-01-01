@@ -19,7 +19,7 @@ export class CameraRig {
   }
   /** An oblique view of about 45 degrees, a little steeper from far away, so roofs never hide the square. */
   pitch(d) { return lerpU(42, 50, invLerp(14, 260, d)); }
-  jumpTo(f, d, y) { this.focus = f.clone(); this.dist = d; if (y !== undefined) this.yaw = y; this.tracking = null; }
+  jumpTo(f, d, y) { if (Math.hypot(f.x - this.sFocus.x, f.z - this.sFocus.z) > 70) this.snap = true; this.focus = f.clone(); this.dist = d; if (y !== undefined) this.yaw = y; this.tracking = null; }
   forward() { return Q.euler(this.pitch(this.sDist), this.sYaw, 0).rot(V3.forward); }
   /** Directions on the ground as the viewer sees them: `ahead` is up the screen, `right` is right. */
   groundAxes() { const a = V3.heading(this.sYaw), up = new V3(0, 1, 0); return { ahead: a, right: a.cross(up) }; }

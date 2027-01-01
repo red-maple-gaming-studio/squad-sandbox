@@ -17,6 +17,7 @@ import { Duel } from './scenes/duel.js';
 import { Supper } from './scenes/supper.js';
 import { Caravan } from './scenes/caravan.js';
 import { Mounted } from './scenes/mounted.js';
+import { Quarters } from './scenes/quarters.js';
 
 export const SEED = 20261231;
 const ASSETS = new URL('../assets/', import.meta.url).href;
@@ -54,6 +55,7 @@ export class Game {
 
     say('Setting the scenes');
     for (const k of want) this[k] = new SCENES[k](this);
+    this.quarters = new Quarters(this);
     this.folk = new PaperFolk(this.plan, ASSETS); this.scene.add(this.folk.group); await this.folk.ready;
     this.player = new Player(this);
     this.following = null;
@@ -77,11 +79,21 @@ export class Game {
 
   // ---------- views ----------
   leaveWalk() { if (this.player.active) this.player.toggle(); this.following = null; }
-  viewDuel() { this.leaveWalk(); const d = this.plan.duelSpot; this.rig.jumpTo(new V3(d.x, 1, d.z), 30); this.note('The duel'); }
-  viewTown() { this.leaveWalk(); this.rig.jumpTo(new V3(8, 1, 22), 330, 28); this.note('The whole town'); }
-  viewSupper() { this.leaveWalk(); const t = this.plan.inn.table; this.rig.jumpTo(new V3(t.x, 1, t.z), 16, 285); this.note('The supper table'); }
+  /** One of the quarters laid out after the paintovers: 'square', 'street' or 'festival'. The festival brings its own night. */
+  viewQuarter(id) {
+    const q = this.plan.quarters.find(s => s.id === id); this.leaveWalk();
+    if (q.night && this.duskBefore === undefined) this.duskBefore = this.stage.duskTarget;
+    this.rig.jumpTo(new V3(q.x, 1, q.z), this.quarters.view, q.turn + 180);
+    if (q.night) { this.stage.duskTarget = 1; this.stage.nightTarget = 1; } else this.endNight();
+    this.note(q.name);
+  }
+  /** Leaving the festival gives back the hour it found. */
+  endNight() { this.stage.nightTarget = 0; if (this.duskBefore !== undefined) { this.stage.duskTarget = this.duskBefore; this.duskBefore = undefined; } }
+  viewDuel() { this.endNight(); this.leaveWalk(); const d = this.plan.duelSpot; this.rig.jumpTo(new V3(d.x, 1, d.z), 30); this.note('The duel'); }
+  viewTown() { this.endNight(); this.leaveWalk(); this.rig.jumpTo(new V3(8, 1, 22), 330, 28); this.note('The whole town'); }
+  viewSupper() { this.endNight(); this.leaveWalk(); const t = this.plan.inn.table; this.rig.jumpTo(new V3(t.x, 1, t.z), 16, 285); this.note('The supper table'); }
   viewFollow() {
-    this.leaveWalk();
+    this.endNight(); this.leaveWalk();
     const w = this.sim.wanderers, start = w.indexOf(this.following);
     for (let i = 1; i <= w.length; i++) {
       const p = w[(start + i + w.length) % w.length];
@@ -91,7 +103,7 @@ export class Game {
   }
   toggleWalk() { this.following = null; this.player.toggle(); this.note(this.player.active ? `Walking as: ${this.player.choiceName}   (C changes character)` : 'Back to the high view'); }
   nextCharacter() { this.player.next(); if (!this.player.active) { this.following = null; this.player.toggle(); } this.note('Walking as: ' + this.player.choiceName); }
-  toggleDusk() { this.stage.toggleDusk(); this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
+  toggleDusk() { this.stage.toggleDusk(); this.stage.nightTarget = 0; this.duskBefore = undefined; this.note(this.stage.duskTarget > 0.5 ? 'Dusk falls' : 'Late afternoon'); }
   toggleSound() { this.sound.start(); this.sound.setMuted(!this.sound.muted); this.note(this.sound.muted ? 'Sound off' : 'Sound on'); }
   togglePause() { this.paused = !this.paused; this.note(this.paused ? 'Paused' : 'Running'); }
 
@@ -107,10 +119,12 @@ export class Game {
       this.duel?.tick(dt); this.supper?.tick(dt); this.mounted?.tick(dt);
       this.player.tick(dt);
       this.ambient?.tick(dt);
+      this.quarters.tick(dt);
       this.world.update?.(dt, this.time);
     }
     this.folk.tick(dt, this.time, rig.sYaw, this.sim.people, this.sim.moving);
     rig.tick(Math.min(real, 0.05));
+    this.quarters.look(rig.sFocus, rig.sDist);
     const focus = rig.sFocus, buffer = stage.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.fx.tick(dt, focus, stage.dusk, buffer.y / (2 * Math.tan(this.camera.fov * Math.PI / 360)));
     this.crowd.update();

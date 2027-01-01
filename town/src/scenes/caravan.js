@@ -16,7 +16,7 @@ import { wheel, sack, barrel, crate, Wood, DarkWood } from '../world/props.js';
 const PACE = 0.95;                 // metres a second on a clear road
 const SLOW = 0.62;                 // with somebody close in front
 const SPACING = 8.6;               // from one animal to the next
-const TOW = 3.1;                   // from an animal back to its cart's axle
+export const TOW = 3.1;                   // from an animal back to its cart's axle
 const AHEAD = 1.35, SIDE = 0.85;   // the driver's place: by the animal's head, to one side
 const OFF_MARK = 0.4;               // a standing driver this far from his place steps back to it
 const HALT_FOR = 38, AWAY_FOR = 25;
@@ -186,7 +186,7 @@ function poseBeast(b, t, seed) {
 }
 
 /** A two-wheeled cart built along +Z from the axle, as props.cart, but with the wheels a part of their own so they turn. */
-function makeCart(load, rng) {
+export function makeCart(load, rng) {
   const body = w => {
     const pk = w.B('planks'); pk.color = cmul(Wood, 0.88);
     pk.box([0, 0.78, 0], [1.3, 0.08, 2.5], 1, 1, true);
@@ -195,6 +195,7 @@ function makeCart(load, rng) {
     pk.beam([-0.5, 0.78, 1.2], [-0.45, 0.95, 3.6], 0.06, 0.07); pk.beam([0.5, 0.78, 1.2], [0.45, 0.95, 3.6], 0.06, 0.07);
     switch (load) {
       case 1: for (let i = 0; i < 5; i++) { const x = rng.range(-0.35, 0.35); sack(w, [x, 0.82 + (i > 2 ? 0.4 : 0), -0.9 + (i % 3) * 0.8], rng.range(0.8, 1), i); } break;
+      case 4: for (let i = 0; i < 11; i++) { const up = i > 7; sack(w, up ? [rng.range(-0.15, 0.15), 1.22, -0.7 + (i - 8) * 0.65] : [i % 2 ? 0.32 : -0.32, 0.82, -0.9 + (i >> 1) * 0.6], rng.range(0.85, 1), i); } break;
       case 2: barrel(w, [-0.3, 0.82, -0.7], 0.85); barrel(w, [0.3, 0.82, -0.1], 0.85); barrel(w, [-0.25, 0.82, 0.6], 0.85); break;
       case 3: crate(w, [-0.25, 0.82, -0.7], 0.55, 10); crate(w, [0.3, 0.82, 0.1], 0.5, -8); crate(w, [-0.1, 1.37, -0.5], 0.45, 30); sack(w, [0.1, 0.82, 0.85], 0.9, 4); break;
     }

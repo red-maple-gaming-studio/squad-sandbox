@@ -41,6 +41,7 @@ Controls:
 | Wheel, pinch | Zoom |
 | `Q` `E` | Turn the view |
 | `1` `2` `3` `4` | The duel, the whole town, follow a passer-by (again for the next), the supper table |
+| `5` `6` `7` | The market square, the market street, the night festival (also the Square, Street and Festival buttons) |
 | `Tab` | Walk about: step into the town as a pikeman (Ly first) or a townsman. `W A S D` walks, `Shift` hurries, drag or `Q` `E` looks |
 | `C` | Change who you are |
 | `N` `M` `F` `H` | Afternoon or dusk, sound, frame rate, help |
@@ -68,6 +69,8 @@ Credits:
 - Clan pikeman paintings: our own art.
 
 Both 3D pages are medieval European, in the painted style called **Maple Ink**: timber-framed houses built in code, cream plaster, oak, charcoal slate with a few clay roofs, soft ink lines. Market Town 3D follows its third version (v3): a close view at about 45 degrees, sand and packed earth, patchy olive grass, soft even daylight with gentle occlusion in the corners, and a warm dusk with small lantern points; the colour comes from clothes and goods. Its colours and light are collected in `town/src/render/palette.js`. The town's ground is one blended surface: `groundSplat` in `town/src/world/ground.js` marks where it is trodden, cobbled or worn, and `groundSurface` in `town/src/render/materials.js` paints it. On Market Town 3D the **Halls** button (or `?style=halls`) shows a trial of East Asian timber halls (`town/src/world/halls.js`); it is not the direction of the pages.
+
+Three hand-laid scenes stand on open ground outside the town, each composed after one of the Maple Ink v3 paintovers: a market square with a well, a market street with a horse cart, and a night festival round a stage. The layouts are in `town/src/world/quarters.js` (positions are written in the painting's own pixels) and the people in `town/src/scenes/quarters.js`. Only the scene in view is drawn and animated. The festival turns the light to night and gives the day back when you leave.
 
 Market Town 3D also has the landmarks from the Maple Ink sheets, all built in code in `town/src/world/landmarks.js`: a stone chapel, an open market hall, a guardhouse, a merchant's house, the south gate with its wall and wall towers, a watermill (the wheel turns), a post windmill (the sails turn), a dock, a covered wagon, hand carts, fences and ricks. Each one looks for free ground near the place it wants, so the houses keep their lots.
 

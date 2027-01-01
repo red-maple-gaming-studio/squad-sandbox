@@ -98,7 +98,7 @@ export class TownPlan {
     /** @type {Lot[]} */ this._houses = [];
     this._stalls = [];
     this._nodes = []; this._links = [];
-    this._circles = []; this._boxes = [];
+    this._circles = []; this._boxes = []; this._bridges = [BRIDGE_Z];   // where the canal can be crossed
 
     this._street('Castle Street', 6.5, 4, 21, 8.5, 38, 3.5, 54, 3, 72);
     this._street('Quay Street', 6.5, 25.5, 3, 38, 5.5, 49.5, 2);
@@ -143,8 +143,8 @@ export class TownPlan {
   _inKeep(p, margin) { return Math.abs(p[0] - this._keepCentre[0]) < this._keepSize[0] * 0.5 + margin && Math.abs(p[1] - this._keepCentre[1]) < this._keepSize[1] * 0.5 + margin; }
   /** Height of the ground under a point: 0 everywhere except over the hump of the bridge. */
   groundY(x, z) {
-    if (Math.abs(z - BRIDGE_Z) > BRIDGE_HALF + 0.5) return 0;
-    const cx = this.canalX(BRIDGE_Z), u = (x - (cx - BRIDGE_REACH)) / (2 * BRIDGE_REACH);
+    const bz = this._bridges.find(b => Math.abs(z - b) <= BRIDGE_HALF + 0.5); if (bz === undefined) return 0;
+    const cx = this.canalX(bz), u = (x - (cx - BRIDGE_REACH)) / (2 * BRIDGE_REACH);
     return u <= 0 || u >= 1 ? 0 : Math.sin(u * Math.PI) * BRIDGE_RISE + 0.04;
   }
 
@@ -359,15 +359,15 @@ export class TownPlan {
       });
     }
     // the canal: water and its coping, except where the bridge crosses
-    const bx = this.canalX(BRIDGE_Z), edge = CANAL_HALF + 0.5;
+    const edge = CANAL_HALF + 0.5;
     for (let j = 0; j < size; j++) {
-      const z = min + j * cell, cx = this.canalX(z), onBridge = Math.abs(z - BRIDGE_Z) < BRIDGE_HALF;
+      const z = min + j * cell, cx = this.canalX(z), bz = this._bridges.reduce((a, b) => (Math.abs(z - b) < Math.abs(z - a) ? b : a)), bx = this.canalX(bz), onBridge = Math.abs(z - bz) < BRIDGE_HALF;
       const i0 = Math.max(0, Math.floor((cx - edge - MAXC - min) / cell)), i1 = Math.min(size - 1, Math.ceil((cx + edge + MAXC - min) / cell));
       for (let i = i0; i <= i1; i++) {
         const x = min + i * cell; let d = Math.abs(x - cx) - edge;
         if (onBridge && Math.abs(x - bx) < BRIDGE_REACH + 1) continue;
         // near the bridge the bank ends at the parapet, so do not let the water reach round it
-        if (Math.abs(z - BRIDGE_Z) < BRIDGE_HALF + MAXC && d < 0) d = Math.max(d, -(Math.abs(z - BRIDGE_Z) - BRIDGE_HALF));
+        if (Math.abs(z - bz) < BRIDGE_HALF + MAXC && d < 0) d = Math.max(d, -(Math.abs(z - bz) - BRIDGE_HALF));
         const k = j * size + i; if (d < g[k]) g[k] = d;
       }
     }

@@ -1,11 +1,22 @@
 // The stone keep: curtain wall, round towers, a gatehouse with a real passage, the donjon, banners and pennants.
 import { TOWN } from '../render/palette.js';
-import { add, mul, len, sub, up, down, lerp, cmul, WHITE, euler, lookRotation, translate, mpoint, DEG } from './meshbuilder.js';
+import { add, mul, len, sub, up, down, lerp, cmul, WHITE, euler, trs, mmul, lookRotation, translate, mpoint, DEG } from './meshbuilder.js';
 import { archDoor } from './houses.js';
 import { haystack, barrel, crate, tree } from './props.js';
 
 const Stone = TOWN.keepStone;
 
+/** One round tower of the keep on its own, its door and banner facing `yaw`. */
+export function keepTower(w, p, yaw, rng) {
+  const keep = w.pending, st = w.B('stone'), sl = w.B('slate'), pl = w.B('plain'), cl = w.B('clothsway'), pk = w.B('planks'), r = 4.3, th = 12.5, ch = r * 1.25;
+  w.place(mmul(keep, trs(p, euler(0, yaw, 0))));
+  st.color = Stone; st.baseShade = 0.68; st.lathe([0, 0, 0], [[r + 0.5, 0], [r, 1.6], [r, th], [r + 0.45, th + 0.5], [r + 0.45, th + 1.3], [r + 0.05, th + 1.3], [r + 0.05, th + 0.5], [0, th + 0.5]], 16); st.baseShade = 1;
+  for (let i = 0; i < 10; i++) { const a = (i * Math.PI * 2) / 10; st.pushRot([Math.cos(a) * (r + 0.25), th + 1.7, Math.sin(a) * (r + 0.25)], euler(0, -a / DEG, 0)); st.box([0, 0, 0], [0.42, 0.8, 1.15]); st.pop(); }
+  sl.color = TOWN.keepRoof; sl.lathe([0, 0, 0], [[r - 0.25, th + 0.55], [r * 0.5, th + 0.55 + ch * 0.52], [0, th + 0.55 + ch]], 16);
+  for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.6; pl.color = [0.07, 0.07, 0.08]; pl.pushRot([Math.cos(a) * (r + 0.02), th * 0.55 + (i % 2) * 2.2, Math.sin(a) * (r + 0.02)], euler(0, 90 - a / DEG, 0)); pl.box([0, 0, 0], [0.16, 1.3, 0.05]); pl.pop(); }
+  banner(cl, pk, [0, th * 0.86, r + 0.1], TOWN.burgundy, TOWN.bannerTrim, rng); archDoor(w, [0, 0.25, r + 0.42], 0, 1.3, 1.9);
+  w.place(keep);
+}
 export function buildKeep(w, plan, feat, rng) {
   const c = plan._keepCentre, hx = plan._keepSize[0] * 0.5, hz = plan._keepSize[1] * 0.5;
   const m = translate([c[0], 0, c[1]]); w.place(m);

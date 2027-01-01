@@ -7,6 +7,7 @@ import { Q, V3, smooth, moveTowards, lerpU } from '../core/umath.js';
 
 const mix = (a, b, t) => new THREE.Color(lerpU(a[0], b[0], t), lerpU(a[1], b[1], t), lerpU(a[2], b[2], t));
 const MAX_LAMPS = 16;
+const NIGHT_SKY = new THREE.Color(0.16, 0.19, 0.25);   // linear
 
 /** A tiling noise texture (r: fine grain, g: blotches, b: fibres) for the paper and the wobble of the ink line. */
 function paperTexture(size = 256) {
@@ -42,6 +43,8 @@ export class Stage {
     for (let i = 0; i < MAX_LAMPS; i++) { const l = new THREE.PointLight(0xffb060, 0, 10, 1.6); l.visible = false; this.scene.add(l); this.lampLights.push(l); }
     /** Lamps of the town: [{ x, y, z, color, range, hearth? }] */
     this.lamps = [];
+    /** Past dusk: 1 is deep blue night, when the lamps do most of the work (the festival). */
+    this.night = 0; this.nightTarget = 0;
     this.dusk = 0; this.duskTarget = 0;
 
     this.target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
@@ -121,7 +124,7 @@ export class Stage {
 
   /** @param focus {x,z} where the camera looks; dist: how far the camera is (sizes the shadow map) */
   update(dt, time, focus, dist) {
-    this.dusk = moveTowards(this.dusk, this.duskTarget, dt / 2.5);
+    this.dusk = moveTowards(this.dusk, this.duskTarget, dt / 2.5); this.night = moveTowards(this.night, this.nightTarget, dt / 2.5);
     shared.uTime.value = time;
     this.apply(time, focus, dist);
   }
@@ -133,6 +136,7 @@ export class Stage {
     // the Unity colours are display values; the light is worked out in linear light here
     this.sun.color.copy(sunCol).convertSRGBToLinear(); this.sun.intensity = lerpU(2.6, 2.0, d);
     this.hemi.color.copy(sky).convertSRGBToLinear(); this.hemi.groundColor.copy(ground).convertSRGBToLinear(); this.hemi.intensity = 6.6;
+    const n = smooth(this.night); if (n > 0) { this.hemi.color.lerp(NIGHT_SKY, n); this.hemi.groundColor.lerp(NIGHT_SKY, n * 0.6); this.hemi.intensity *= 1 - 0.28 * n; this.sun.intensity *= 1 - 0.8 * n; }
     this.scene.background = fog.clone().convertSRGBToLinear();
     // the shadow map covers what the camera sees: tight when zoomed in, the whole town when far
     const half = Math.min(260, Math.max(28, dist * 0.42)), cam = this.sun.shadow.camera;
@@ -148,7 +152,7 @@ export class Stage {
       l.visible = !!s; if (!s) continue;
       s.phase ??= i * 1.618;
       const flicker = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(time * (s.hearth ? 9 : 3.7) + s.phase * 7) * Math.sin(time * 2.3 + s.phase));
-      l.position.set(s.x, s.y, s.z); l.color.set(s.color); l.distance = s.range * 1.6; l.intensity = d * flicker * 14 * (s.power || 1);
+      l.position.set(s.x, s.y, s.z); l.color.set(s.color); l.distance = s.range * 1.6; l.intensity = d * flicker * 14 * (1 - 0.5 * n) * (s.power || 1);
     }
   }
 

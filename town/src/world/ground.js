@@ -52,8 +52,9 @@ export function groundSplat(plan) {
     const v = inside ? near : -near; if (v > into[k]) into[k] = v;
     if (inside) { const r = Math.hypot(x, z); cob[k] = r < 8 ? 0 : Math.min(0.42, (r - 8) / 40); scuff[k] = Math.max(0, Math.min(1, (6.5 - r) / 3)); }
   });
+  for (const q of plan.quarters || []) for (const b of q.bands) band(b.a, b.b, b.half, b.cobbled);
   // round every house the grass is worn to earth, most before the door
-  for (const h of plan._houses) {
+  for (const h of [...plan._houses, ...(plan.quarters || []).flatMap(q => q.lots)]) {
     const R = Math.hypot(h.w, h.d) * 0.5 + 5, rt = h.right, f = h.forward;
     each(h.pos[0] - R, h.pos[0] + R, h.pos[1] - R, h.pos[1] + R, (k, x, z) => {
       const dx = x - h.pos[0], dz = z - h.pos[1], u = Math.abs(dx * rt[0] + dz * rt[1]) - h.w * 0.5, v0 = dx * f[0] + dz * f[1], v = Math.abs(v0) - h.d * 0.5;
@@ -68,6 +69,57 @@ export function groundSplat(plan) {
   return t;
 }
 
+/** The stone bridge over the canal at `bz`. */
+export function buildBridge(w, plan, bz) {
+  const st = w.B('stone'), WL = WATER_LEVEL;
+  // bridge: a humped deck on one round arch, with a ring of pale stones, a string course, capped parapets ending in
+  // square piers, and pointed cutwaters at the springing
+  const bx = plan.canalX(bz), seg = 24, R = BRIDGE_REACH, BH = BRIDGE_HALF, cob = w.B('cobble'), PH = 0.72;
+  const deckY = u => Math.sin(u * Math.PI) * BRIDGE_RISE + 0.04;
+  const AW = 4.1, AY = -1.3, AH = BRIDGE_RISE - 0.42 - AY;   // the arch: half its width, where it springs, how high it stands
+  const archY = x => Math.abs(x) >= AW ? WL - 0.6 : AY + AH * Math.sqrt(1 - (x / AW) ** 2);
+  const xs = [-R, -5.5, -AW - 0.001]; for (let i = 0; i <= seg; i++) xs.push(-AW * Math.cos((i / seg) * Math.PI)); xs.push(AW + 0.001, 5.5, R);
+  cob.color = TOWN.street;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const u0 = (xs[i] + R) / (2 * R), u1 = (xs[i + 1] + R) / (2 * R), x0 = bx + xs[i], x1 = bx + xs[i + 1], y0 = deckY(u0), y1 = deckY(u1), a0 = archY(xs[i]), a1 = archY(xs[i + 1]);
+    cob.quad([x0, y0, bz - BH], [x0, y0, bz + BH], [x1, y1, bz + BH], [x1, y1, bz - BH]);
+    for (let s = -1; s <= 1; s += 2) {
+      // a strip along the deck: z from `za` out to `zb`, from `lo` to `hi` above it
+      const strip = (za, zb, lo, hi) => {
+        const q = (x, y, h, z) => [x, y + h, bz + s * z];
+        const f = (a, b, c, d) => s < 0 ? st.quad(a, b, c, d) : st.quad(d, c, b, a);
+        f(q(x0, y0, lo, zb), q(x0, y0, hi, zb), q(x1, y1, hi, zb), q(x1, y1, lo, zb));
+        f(q(x1, y1, lo, za), q(x1, y1, hi, za), q(x0, y0, hi, za), q(x0, y0, lo, za));
+        f(q(x0, y0, hi, zb), q(x0, y0, hi, za), q(x1, y1, hi, za), q(x1, y1, hi, zb));
+        f(q(x0, y0, lo, za), q(x0, y0, lo, zb), q(x1, y1, lo, zb), q(x1, y1, lo, za));
+      };
+      const z = bz + s * BH, A = [x0, a0, z], B = [x0, y0, z], C = [x1, y1, z], D = [x1, a1, z];
+      st.color = [0.86, 0.84, 0.8]; if (s < 0) st.quad(A, B, C, D, 0.72, 1); else st.quad(D, C, B, A, 1, 0.72);
+      strip(BH - 0.36, BH, 0, PH);
+      st.color = [1.02, 1, 0.95]; strip(BH - 0.44, BH + 0.08, PH, PH + 0.16); st.color = [0.96, 0.94, 0.89]; strip(BH - 0.02, BH + 0.09, -0.12, 0.06);
+    }
+    st.color = [0.72, 0.71, 0.69]; st.quad([x0, a0, bz + BH], [x0, a0, bz - BH], [x1, a1, bz - BH], [x1, a1, bz + BH], 0.7, 0.7);
+  }
+  for (const s of [-1, 1]) {
+    const zf = bz + s * BH, N = 17;
+    for (let i = 0; i < N; i++) {
+      const t = ((i + 0.5) / N) * Math.PI, x = Math.cos(t) * (AW + 0.2), y = Math.sin(t) * (AH + 0.2), nx = Math.cos(t) / AW, ny = Math.sin(t) / AH;
+      const len = Math.hypot(Math.sin(t) * (AW + 0.2), Math.cos(t) * (AH + 0.2)) * Math.PI / N;
+      const g = 0.94 + hash01(i * 7 + s, 3) * 0.1; st.color = [1.16 * g, 1.08 * g, 0.92 * g];
+      st.pushRot([bx + x, AY + y, zf], euler(0, 0, (Math.atan2(ny, nx) * 180) / Math.PI - 90)); st.box([0, 0, 0], [len * 0.97, 0.42, 0.16], 1, 1, true); st.pop();
+    }
+    for (const e of [-1, 1]) {
+      // the pier that ends the parapet, and the cutwater against the foot of the arch
+      const px = bx + e * (R - 0.1), pz = bz + s * (BH - 0.18);
+      st.color = [0.9, 0.88, 0.84]; st.box([px, 0.5, pz], [0.72, 1.0, 0.62]); st.color = [1.02, 1, 0.95]; st.box([px, 1.08, pz], [0.84, 0.17, 0.74], 1, 1, true);
+      const cx = bx + e * (AW + 0.28), lo = WL - 0.6, hi = -0.42, a = [cx - 0.55, zf], b = [cx, zf + s * 0.75], c = [cx + 0.55, zf], tip = [cx, 0.05, zf], at = (q, y) => [q[0], y, q[1]];
+      st.color = [0.82, 0.8, 0.76];
+      for (const [m, n] of [[a, b], [b, c]]) if (s > 0) { st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
+      else { st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
+    }
+    plan.addBox(bx, bz + s * (BH - 0.2), 90, 0.2, R, 'parapet');
+  }
+}
 /** Canal walls and water, the quay, the bridge, moored boats, cargo and the crane. */
 export function buildCanal(w, plan, feat, rng) {
   const st = w.B('stone'), water = w.B('water'), h = CANAL_HALF, WL = WATER_LEVEL;
@@ -90,54 +142,8 @@ export function buildCanal(w, plan, feat, rng) {
   }
 
 
-  // bridge: a humped deck on one round arch, with a ring of pale stones, a string course, capped parapets ending in
-  // square piers, and pointed cutwaters at the springing
-  const bx = plan.canalX(BRIDGE_Z), seg = 24, R = BRIDGE_REACH, BH = BRIDGE_HALF, cob = w.B('cobble'), PH = 0.72;
-  const deckY = u => Math.sin(u * Math.PI) * BRIDGE_RISE + 0.04;
-  const AW = 4.1, AY = -1.3, AH = BRIDGE_RISE - 0.42 - AY;   // the arch: half its width, where it springs, how high it stands
-  const archY = x => Math.abs(x) >= AW ? WL - 0.6 : AY + AH * Math.sqrt(1 - (x / AW) ** 2);
-  const xs = [-R, -5.5, -AW - 0.001]; for (let i = 0; i <= seg; i++) xs.push(-AW * Math.cos((i / seg) * Math.PI)); xs.push(AW + 0.001, 5.5, R);
-  cob.color = TOWN.street;
-  for (let i = 0; i + 1 < xs.length; i++) {
-    const u0 = (xs[i] + R) / (2 * R), u1 = (xs[i + 1] + R) / (2 * R), x0 = bx + xs[i], x1 = bx + xs[i + 1], y0 = deckY(u0), y1 = deckY(u1), a0 = archY(xs[i]), a1 = archY(xs[i + 1]);
-    cob.quad([x0, y0, BRIDGE_Z - BH], [x0, y0, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z + BH], [x1, y1, BRIDGE_Z - BH]);
-    for (let s = -1; s <= 1; s += 2) {
-      // a strip along the deck: z from `za` out to `zb`, from `lo` to `hi` above it
-      const strip = (za, zb, lo, hi) => {
-        const q = (x, y, h, z) => [x, y + h, BRIDGE_Z + s * z];
-        const f = (a, b, c, d) => s < 0 ? st.quad(a, b, c, d) : st.quad(d, c, b, a);
-        f(q(x0, y0, lo, zb), q(x0, y0, hi, zb), q(x1, y1, hi, zb), q(x1, y1, lo, zb));
-        f(q(x1, y1, lo, za), q(x1, y1, hi, za), q(x0, y0, hi, za), q(x0, y0, lo, za));
-        f(q(x0, y0, hi, zb), q(x0, y0, hi, za), q(x1, y1, hi, za), q(x1, y1, hi, zb));
-        f(q(x0, y0, lo, za), q(x0, y0, lo, zb), q(x1, y1, lo, zb), q(x1, y1, lo, za));
-      };
-      const z = BRIDGE_Z + s * BH, A = [x0, a0, z], B = [x0, y0, z], C = [x1, y1, z], D = [x1, a1, z];
-      st.color = [0.86, 0.84, 0.8]; if (s < 0) st.quad(A, B, C, D, 0.72, 1); else st.quad(D, C, B, A, 1, 0.72);
-      strip(BH - 0.36, BH, 0, PH);
-      st.color = [1.02, 1, 0.95]; strip(BH - 0.44, BH + 0.08, PH, PH + 0.16); st.color = [0.96, 0.94, 0.89]; strip(BH - 0.02, BH + 0.09, -0.12, 0.06);
-    }
-    st.color = [0.72, 0.71, 0.69]; st.quad([x0, a0, BRIDGE_Z + BH], [x0, a0, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z - BH], [x1, a1, BRIDGE_Z + BH], 0.7, 0.7);
-  }
-  for (const s of [-1, 1]) {
-    const zf = BRIDGE_Z + s * BH, N = 17;
-    for (let i = 0; i < N; i++) {
-      const t = ((i + 0.5) / N) * Math.PI, x = Math.cos(t) * (AW + 0.2), y = Math.sin(t) * (AH + 0.2), nx = Math.cos(t) / AW, ny = Math.sin(t) / AH;
-      const len = Math.hypot(Math.sin(t) * (AW + 0.2), Math.cos(t) * (AH + 0.2)) * Math.PI / N;
-      const g = 0.94 + hash01(i * 7 + s, 3) * 0.1; st.color = [1.16 * g, 1.08 * g, 0.92 * g];
-      st.pushRot([bx + x, AY + y, zf], euler(0, 0, (Math.atan2(ny, nx) * 180) / Math.PI - 90)); st.box([0, 0, 0], [len * 0.97, 0.42, 0.16], 1, 1, true); st.pop();
-    }
-    for (const e of [-1, 1]) {
-      // the pier that ends the parapet, and the cutwater against the foot of the arch
-      const px = bx + e * (R - 0.1), pz = BRIDGE_Z + s * (BH - 0.18);
-      st.color = [0.9, 0.88, 0.84]; st.box([px, 0.5, pz], [0.72, 1.0, 0.62]); st.color = [1.02, 1, 0.95]; st.box([px, 1.08, pz], [0.84, 0.17, 0.74], 1, 1, true);
-      const cx = bx + e * (AW + 0.28), lo = WL - 0.6, hi = -0.42, a = [cx - 0.55, zf], b = [cx, zf + s * 0.75], c = [cx + 0.55, zf], tip = [cx, 0.05, zf], at = (q, y) => [q[0], y, q[1]];
-      st.color = [0.82, 0.8, 0.76];
-      for (const [m, n] of [[a, b], [b, c]]) if (s > 0) { st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
-      else { st.quad(at(m, lo), at(m, hi), at(n, hi), at(n, lo)); st.quad(at(n, lo), at(n, hi), at(m, hi), at(m, lo)); st.tri(at(m, hi), at(n, hi), tip); st.tri(at(n, hi), at(m, hi), tip); }
-    }
-    plan.addBox(bx, BRIDGE_Z + s * (BH - 0.2), 90, 0.2, R, 'parapet');
-  }
-  feat.poi([bx, BRIDGE_RISE + 0.8, BRIDGE_Z], 'bridge');
+  buildBridge(w, plan, BRIDGE_Z);
+  feat.poi([plan.canalX(BRIDGE_Z), BRIDGE_RISE + 0.8, BRIDGE_Z], 'bridge');
 
   // moored boats, mooring posts
   const pk = w.B('planks'), bz = [-34, -22, -9, 13, 24, 37, -52];

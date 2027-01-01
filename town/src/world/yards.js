@@ -4,6 +4,7 @@ import { Rng } from '../core/rng.js';
 import { add, sub, mul, norm, up, IDENT, euler, trs } from './meshbuilder.js';
 import { distToPolyline, CANAL_HALF } from './plan.js';
 import * as Props from './props.js';
+import { inQuarter } from './quarters.js';
 
 const dir2 = (p, i) => { const a = p[Math.min(i + 1, p.length - 1)], b = p[Math.max(i - 1, 0)], x = a[0] - b[0], y = a[1] - b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 const OPEN = { smith: 1, carpenter: 1, potter: 1, dyer: 1, stable: 1 };
@@ -138,8 +139,9 @@ function buildSupperTable(w, plan) {
 }
 
 /** Trees and bushes round the town, willows on the far bank, and field strips beyond the houses. */
-export function buildGreenery(w, plan, rng) {
-  w.place(IDENT);
+/** `scrap`: batches nobody shows. What would stand on a quarter is drawn there, so the dice fall as they always did. */
+export function buildGreenery(real, plan, rng, scrap) {
+  real.place(IDENT); scrap.place(IDENT); const on = (x, z) => (inQuarter(x, z) ? scrap : real); let w = real;
   let placed = 0;
   for (let i = 0; i < 900 && placed < 150; i++) {
     const c = rng.inCircle(), p = [c[0] * 235, c[1] * 235], r = Math.hypot(p[0], p[1]);
@@ -153,14 +155,14 @@ export function buildGreenery(w, plan, rng) {
     }
     if (ok) for (const o of plan._circles) if (Math.hypot(o.x - p[0], o.z - p[1]) < o.r + 1.2) { ok = false; break; }
     if (!ok) continue;
-    const q = [p[0], 0, p[1]];
+    const q = [p[0], 0, p[1]]; w = on(p[0], p[1]);
     if (rng.chance(0.72)) { const sz = rng.range(0.9, 1.6); Props.tree(w, q, rng, sz, rng.chance(0.08) ? 1 : rng.chance(0.05) ? 2 : 0); plan.addCircle(p[0], p[1], 0.4, 'tree'); }
     else { const sz = rng.range(0.8, 1.4); Props.bush(w, q, rng, sz); plan.addCircle(p[0], p[1], 0.7 * sz, 'tree'); }
     placed++;
   }
   // willows leaning over the far bank
   for (let i = 0; i < 9; i++) {
-    const z = -70 + i * 19 + rng.range(-4, 4), x = plan.canalX(z) + CANAL_HALF + rng.range(2, 4);
+    w = real; const z = -70 + i * 19 + rng.range(-4, 4), x = plan.canalX(z) + CANAL_HALF + rng.range(2, 4);
     let ok = true;
     for (const s of plan._streets) if (distToPolyline([x, z], s.smooth) < s.width * 0.5 + 1.5) ok = false;
     const sz = rng.range(1.1, 1.5); if (!ok) continue;
@@ -170,7 +172,7 @@ export function buildGreenery(w, plan, rng) {
   for (let i = 0; i < 14; i++) {
     const a = rng.range(0, 6.283), r = rng.range(135, 200), c = [Math.sin(a) * r, Math.cos(a) * r];
     if (Math.abs(c[0] - plan.canalX(c[1])) < 30 || plan._inKeep(c, 30)) continue;
-    const straw = !rng.chance(0.5), b = w.B(straw ? 'straw' : 'fields');
+    w = inQuarter(c[0], c[1], 32) ? scrap : real; const straw = !rng.chance(0.5), b = w.B(straw ? 'straw' : 'fields');
     b.color = straw ? rng.jitter([0.84, 0.83, 0.74], 0.04) : rng.jitter([0.86, 0.82, 0.74], 0.04);
     b.pushAt([c[0], 0.02, c[1]], rng.range(0, 180)); const fw = rng.range(14, 26), fl = rng.range(24, 44);
     // no field under the town gate and its wall (the dice are still thrown, so the other fields stay where they were)
@@ -181,4 +183,5 @@ export function buildGreenery(w, plan, rng) {
     if (!clear) for (let x = -fw + 1; x < fw; x += 2.4) fur.quad([x, 0.004, -fl + 0.5], [x, 0.004, fl - 0.5], [x + 0.5, 0.004, fl - 0.5], [x + 0.5, 0.004, -fl + 0.5]);
     fur.xf = IDENT; b.pop();
   }
+  plan._circles = plan.obstacles.circles = plan._circles.filter(c => c.kind !== 'tree' || !inQuarter(c.x, c.z));
 }
