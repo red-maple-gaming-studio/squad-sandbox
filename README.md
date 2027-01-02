@@ -113,7 +113,7 @@ How it is made:
 - Each unit follows its own Maple Ink v3 character sheet (35 sheets, eight views each). What a unit wears and carries is listed piece by piece in `roster.js`.
 - Code in `battle3d/src/`: `roster.js` (the clans and the 35 units: build, colours, clothes, gear, weapon kit), `cut.js` (the cutting table: cuts tunics, robes, trousers, skirts, belts and straps
   from the shape of the body, pulled taut and laid over what is already worn), `patterns.js` (cloth textures and clan emblems, painted in code), `gear.js` (hats, hair, weapons, shields, bags, the coffin),
-  `outfit.js` (dresses a unit and joins its pieces into few draw calls), `horsebody.js` (the living horse, the skeleton horse, tack and horse cloth),
+  `outfit.js` (dresses a unit and joins all it wears into one draw call; the patterns are layers of one array texture), `horsebody.js` (the living horse, the skeleton horse, tack and horse cloth),
   `attacks.js` (the attack kits), `unit.js` (one unit: idle, walk, strike, shots), `horse.js` (the horse's gait), `board.js`, `game.js` (turns, roster, camera).
   It uses the town's rig, motion files, crowd renderer, leg IK, materials, ink pass, particles and sound from `town/src/`.
 - Bodies are the same Quaternius characters as the town, recoloured per clan; everything they wear on top or carry is generated in code. No new files are loaded.

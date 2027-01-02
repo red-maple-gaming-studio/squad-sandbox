@@ -54,24 +54,27 @@ const EMBLEMS = {
   knot: c => { for (let i = 0; i < 6; i++) { c.save(); c.translate(50, 50); c.rotate(i * Math.PI / 3); c.lineWidth = 5; c.beginPath(); c.ellipse(0, -28, 9, 17, 0, 0, 7); c.stroke(); c.restore(); } },
 };
 
-const made = new Map();
-function texture(canvas, repeat) {
-  const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+// Every pattern is one layer of a single array texture, so all a unit wears is one draw call. Layer 0 is plain white.
+const NAMES = ['', ...Object.keys(TILES), ...Object.keys(EMBLEMS).map(n => 'emblem:' + n)];
+/** The layer of a pattern, as the crowd's shader reads it: a half added marks a cut-out picture, which does not repeat. */
+export function layer(name) { const i = NAMES.indexOf(name || ''); if (i < 0) throw new Error('no pattern called ' + name); return i + (name && name.startsWith('emblem:') ? 0.5 : 0); }
+let sheet = null;
+/** All patterns (drawn the first time they are asked for). */
+export function patterns() {
+  if (sheet) return sheet;
+  const data = new Uint8Array(N * N * 4 * NAMES.length), cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  NAMES.forEach((name, i) => {
+    c.save(); c.clearRect(0, 0, N, N);
+    if (name.startsWith('emblem:')) { c.scale(N / 100, N / 100); c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round'; EMBLEMS[name.slice(7)](c); }
+    else { const [, base, draw] = TILES[name] || [0, 1, null]; c.fillStyle = g(base); c.fillRect(0, 0, N, N); if (draw) draw(c, random(name.length * 31 + name.charCodeAt(0))); }
+    c.restore();
+    const px = c.getImageData(0, 0, N, N).data, o = i * N * N * 4;
+    for (let y = 0; y < N; y++) data.set(px.subarray(y * N * 4, (y + 1) * N * 4), o + (N - 1 - y) * N * 4);   // bottom row first, as pictures are uploaded
+  });
+  const t = sheet = new THREE.DataArrayTexture(data, N, N, NAMES.length);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
-}
-/** A material's tile as a texture (drawn the first time it is asked for). `emblem:` names give a cut-out picture. */
-export function pattern(name) {
-  let t = made.get(name); if (t) return t;
-  const cv = document.createElement('canvas'), c = cv.getContext('2d');
-  if (name.startsWith('emblem:')) {
-    cv.width = cv.height = N; c.fillStyle = '#fff'; c.fillRect(0, 0, 0, 0); c.scale(N / 100, N / 100); c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round'; EMBLEMS[name.slice(7)](c);
-    t = texture(cv, false); t.userData.cutout = true;
-  } else {
-    const [, base, draw] = TILES[name]; cv.width = cv.height = N; c.fillStyle = g(base); c.fillRect(0, 0, N, N); draw(c, random(name.length * 31 + name.charCodeAt(0)));
-    t = texture(cv, true);
-  }
-  made.set(name, t); return t;
 }
 /** Tiles per metre of a material. */
 export const density = name => (TILES[name] ? 1 / TILES[name][0] : 1);

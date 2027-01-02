@@ -80,7 +80,8 @@ export class Crowd {
     const g = new THREE.InstancedBufferGeometry();
     g.index = geometry.index; for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
     const b = { geometry: g, count: 0, max: 0, texture };
-    const m = new THREE.MeshLambertMaterial({ map: texture || null, side: THREE.DoubleSide, vertexColors: !!geometry.attributes.color, alphaTest: texture && texture.userData.cutout ? 0.5 : 0 });
+    const layered = !!(texture && texture.isDataArrayTexture);   // many patterns in one: each vertex says which (aLayer)
+    const m = new THREE.MeshLambertMaterial({ map: layered ? null : texture || null, side: THREE.DoubleSide, vertexColors: !!geometry.attributes.color, alphaTest: layered ? 0.5 : 0 });
     m.onBeforeCompile = sh => {
       patchVertex(sh, this.uBones);
       sh.fragmentShader = sh.fragmentShader
@@ -96,9 +97,15 @@ export class Crowd {
         // ink-wash contour: pigment pools towards silhouettes
         .replace('#include <opaque_fragment>', `{ float rim = abs(dot(normalize(vNormal), normalize(vViewPosition))); outgoingLight *= mix(0.62, 1.0, smoothstep(0.05, 0.45, rim)); }
           #include <opaque_fragment>`);
+      if (layered) {
+        sh.uniforms.uLayers = { value: texture };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute float aLayer; flat varying float vLayer; varying vec2 vTile;').replace('vTint = aTint;', 'vTint = aTint; vLayer = aLayer; vTile = uv;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n uniform mediump sampler2DArray uLayers; flat varying float vLayer; varying vec2 vTile;')
+          .replace('#include <map_fragment>', 'diffuseColor *= texture(uLayers, vec3(fract(vLayer) > 0.25 ? clamp(vTile, 0.002, 0.998) : vTile, floor(vLayer)));');
+      }
       paint(sh);
     };
-    m.customProgramCacheKey = () => 'crowd' + (texture ? (texture.userData.cutout ? 2 : 1) : 0) + (geometry.attributes.color ? 1 : 0);
+    m.customProgramCacheKey = () => 'crowd' + (texture ? (layered ? 2 : 1) : 0) + (geometry.attributes.color ? 1 : 0);
     b.mesh = new THREE.Mesh(g, m);
     b.mesh.frustumCulled = false; b.mesh.castShadow = true; b.mesh.receiveShadow = true; b.mesh.customDepthMaterial = this.depthMaterial;
     this.group.add(b.mesh);

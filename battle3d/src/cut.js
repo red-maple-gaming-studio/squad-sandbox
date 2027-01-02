@@ -7,7 +7,7 @@
 // a clan unit (Crowd.mirror), so R is the unit's own right hand, as on the sheets.
 import * as THREE from '../../town/vendor/three.module.js';
 import { MeshBuilder, WorldBatches, trs } from '../../town/src/world/meshbuilder.js';
-import { pattern, density } from './patterns.js';
+import { patterns, layer, density } from './patterns.js';
 
 const lin1 = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 export const lin = (c, k = 1) => [lin1(c[0]) * k, lin1(c[1]) * k, lin1(c[2]) * k];
@@ -132,17 +132,29 @@ export class Bench {
     g.pos = q.attributes.position.array; g.nrm = q.attributes.normal.array; g.col = q.attributes.color.array; g.uv = q.attributes.uv.array; g.index = q.index.array;
     for (let i = 0; i < n; i++) { g.sway.push(0); g.idx.push(bone, 0, 0, 0); g.wgt.push(255, 0, 0, 0); } this.add(tex, g);
   }
-  /** Merge and hand over: [{ tex, geometry }]. */
+  /** Merge and hand over: { tex, geometry }, one piece whose vertices each know their pattern. */
   finish() {
     for (const o of this.open) this.solid(o); this.open = [];
-    return [...this.sets].map(([tex, s]) => {
+    const all = blank(), lay = [];
+    for (const [tex, s] of this.sets) {
       // weights are bytes: make each four add up to exactly 255, or a body far from the middle of the map is pulled apart
       for (let i = 0; i < s.wgt.length; i += 4) { let k = i, sum = 0; for (let j = i; j < i + 4; j++) { sum += s.wgt[j]; if (s.wgt[j] > s.wgt[k]) k = j; } s.wgt[k] += 255 - sum; }
-      const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(Float32Array.from(a), n);
-      g.setAttribute('position', f(s.pos, 3)); g.setAttribute('normal', f(s.nrm, 3)); g.setAttribute('color', f(s.col, 3)); g.setAttribute('uv', f(s.uv, 2)); g.setAttribute('aSway', f(s.sway, 1));
-      g.setAttribute('boneIndex', new THREE.BufferAttribute(Uint8Array.from(s.idx), 4)); g.setAttribute('boneWeight', new THREE.BufferAttribute(Uint8Array.from(s.wgt), 4, true)); g.setIndex(s.index);
-      return { tex: pattern(tex), geometry: g };
-    });
+      const base = all.pos.length / 3, n = s.pos.length / 3, l = layer(tex);
+      for (const k of ['pos', 'nrm', 'col', 'uv', 'sway', 'idx', 'wgt']) { const a = all[k], b = s[k]; for (let i = 0; i < b.length; i++) a.push(b[i]); }
+      for (const i of s.index) all.index.push(i + base); for (let i = 0; i < n; i++) lay.push(l);
+    }
+    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(Float32Array.from(a), n);
+    g.setAttribute('position', f(all.pos, 3)); g.setAttribute('normal', f(all.nrm, 3)); g.setAttribute('color', f(all.col, 3)); g.setAttribute('uv', f(all.uv, 2)); g.setAttribute('aSway', f(all.sway, 1)); g.setAttribute('aLayer', f(lay, 1));
+    g.setAttribute('boneIndex', new THREE.BufferAttribute(Uint8Array.from(all.idx), 4)); g.setAttribute('boneWeight', new THREE.BufferAttribute(Uint8Array.from(all.wgt), 4, true)); g.setIndex(all.index);
+    return { tex: patterns(), geometry: g };
+  }
+  /** Add a plain piece made ready with rigid(): what follows a prop slot, such as a bow or an arrow. */
+  loose(q, tint = [1, 1, 1]) {
+    const A = q.attributes, n = A.position.count, g = blank();
+    g.pos = A.position.array; g.nrm = A.normal.array; g.uv = A.uv.array; g.idx = A.boneIndex.array; g.wgt = A.boneWeight.array; g.index = q.index ? q.index.array : [...Array(n).keys()];
+    for (let i = 0; i < n; i++) { g.sway.push(0); for (let k = 0; k < 3; k++) g.col.push((A.color ? A.color.array[i * A.color.itemSize + k] : 1) * tint[k]); }
+    const s = this.set(''), base = s.pos.length / 3; for (const k of ['pos', 'nrm', 'col', 'uv', 'sway', 'idx', 'wgt']) for (let i = 0; i < g[k].length; i++) s[k].push(g[k][i]);
+    for (const i of g.index) s.index.push(i + base);
   }
 
   // ---------- cut from the body ----------

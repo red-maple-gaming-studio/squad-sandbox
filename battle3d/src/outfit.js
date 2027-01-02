@@ -1,6 +1,6 @@
 // Dresses one clan unit: the body shape, the skin its clothes leave bare, and everything it wears and carries. What a
-// unit wears is written down in roster.js as a list of cuts and pieces (cut.js, gear.js); it is made once, merged by
-// material, and shared by every copy of that unit on the field.
+// unit wears is written down in roster.js as a list of cuts and pieces (cut.js, gear.js); it is made once, merged into
+// one piece, and shared by every copy of that unit on the field.
 import * as THREE from '../../town/vendor/three.module.js';
 import { trs, euler } from '../../town/src/world/meshbuilder.js';
 import { rigid, RIG_BONES } from '../../town/src/people/crowd.js';
@@ -50,7 +50,14 @@ export function dressUnit(assets, crowd, actor, d) {
   crowd.mirror(s);   // the baked rig is left-handed: turned over, its R bones are the unit's own right, as on the sheets
 
   // what it wears, made once
-  for (const { tex: t, geometry } of cached('unit:' + d.id, () => { const b = new Bench(bodyOf(assets, p)); d.wear(b); return b.finish(); })) crowd.addPart(s, geometry, t);
+  const all = cached('unit:' + d.id, () => {
+    const b = new Bench(bodyOf(assets, p)); d.wear(b);
+    if (d.bow) for (const q of Object.values(bowPieces(d.bow))) b.loose(q);
+    if (d.orb) b.loose(orbPiece(), d.orb);
+    if (d.pouch) b.loose(pouchPiece());
+    return b.finish();
+  });
+  crowd.addPart(s, all.geometry, all.tex);
 
   // skin: only what the outfit leaves bare is drawn at all
   const skin = lin(d.skin || [1, 0.95, 0.9], d.skinGain || 1), skinTex = tex[d.female ? 'human_female' : 'human_male'], skinHsv = d.skinHsv || one;
@@ -71,9 +78,9 @@ export function dressUnit(assets, crowd, actor, d) {
   actor.girth = girth;
 
   const held = { right: d.right || null, left: d.left || null, props: {}, bowTip: 0 };
-  if (d.bow) { const b = bowPieces(d.bow); for (const k of ['stave', 'stringA', 'stringB', 'arrow']) crowd.addPart(s, b[k], null); held.left = 'bow'; held.bowTip = d.bow.tip; }
-  if (d.orb) { crowd.addPart(s, orbPiece(), null, one, d.orb); held.props.orb = d.orb; }
-  if (d.pouch) { crowd.addPart(s, pouchPiece(), null); held.props.pouch = true; }
+  if (d.bow) { held.left = 'bow'; held.bowTip = d.bow.tip; }
+  if (d.orb) held.props.orb = d.orb;
+  if (d.pouch) held.props.pouch = true;
   return held;
 }
 export { THREE };

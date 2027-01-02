@@ -52,7 +52,7 @@ export class Horse {
   constructor(crowd, def, sound) {
     this.crowd = crowd; this.def = def; this.size = def.size || 1; this.sound = sound;
     this.row = crowd.addPerson();
-    const one = [0, 1, 1]; for (const { tex, geometry } of cached(JSON.stringify(def), () => horseBody(def))) crowd.addPart(this.row, geometry, tex);
+    const one = [0, 1, 1]; const body = cached(JSON.stringify(def), () => horseBody(def)); crowd.addPart(this.row, body.geometry, body.tex);
     if (def.trapper) crowd.addPart(this.row, trapper(), null, one, lin(def.cloth));
     if (def.trapper) crowd.addPart(this.row, crosses(), null, one, lin([0.93, 0.91, 0.85]));
     this.pos = new V3(); this.yaw = 0; this.speed = 0; this.travel = 0; this.time = Math.random() * 10;
