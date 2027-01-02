@@ -30,7 +30,7 @@ function patchVertex(sh, uBones) {
   sh.uniforms.uBones = uBones; sh.uniforms.uTime = shared.uTime;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\n' + SKIN_PARS)
-    .replace('#include <beginnormal_vertex>', 'mat4 skinM = skinMatrix();\n vec3 objectNormal = normalize(mat3(skinM) * normal);\n vHsv = aHsv; vTint = aTint;')
+    .replace('#include <beginnormal_vertex>', 'mat4 skinM = skinMatrix();\n vec3 objectNormal = normalize(mat3(skinM) * normal) * sign(determinant(mat3(skinM)));   // a mirrored body turns its faces over\n\n vHsv = aHsv; vTint = aTint;')
     .replace('#include <begin_vertex>', 'vec3 transformed = swayed((skinM * vec4(position, 1.0)).xyz);');
 }
 
@@ -44,6 +44,7 @@ export class Crowd {
     this.uBones = { value: this.texture };
     this.group = new THREE.Group(); this.group.name = 'crowd';
     this.batches = new Map();
+    this.mirrored = new Uint8Array(capacity);   // bodies drawn as their mirror image: see mirror()
     // the depth pass (shadows, and the ink outline's depth) skins the same way
     this.depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     this.depthMaterial.onBeforeCompile = sh => {
@@ -52,6 +53,9 @@ export class Crowd {
         .replace('#include <begin_vertex>', 'vec3 transformed = swayed((skinMatrix() * vec4(position, 1.0)).xyz);');
     };
   }
+
+  /** Draw a body mirrored in the plane x = 0, so that its right hand is the one on its right as we see it. */
+  mirror(slot) { this.mirrored[slot] = 1; }
 
   /** Reserve a body. Returns its slot. */
   addPerson() { if (this.people >= this.capacity) { console.warn('crowd is full'); return this.capacity - 1; } return this.people++; }
@@ -76,7 +80,7 @@ export class Crowd {
     const g = new THREE.InstancedBufferGeometry();
     g.index = geometry.index; for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
     const b = { geometry: g, count: 0, max: 0, texture };
-    const m = new THREE.MeshLambertMaterial({ map: texture || null, side: THREE.DoubleSide, vertexColors: !!geometry.attributes.color });
+    const m = new THREE.MeshLambertMaterial({ map: texture || null, side: THREE.DoubleSide, vertexColors: !!geometry.attributes.color, alphaTest: texture && texture.userData.cutout ? 0.5 : 0 });
     m.onBeforeCompile = sh => {
       patchVertex(sh, this.uBones);
       sh.fragmentShader = sh.fragmentShader
@@ -94,7 +98,7 @@ export class Crowd {
           #include <opaque_fragment>`);
       paint(sh);
     };
-    m.customProgramCacheKey = () => 'crowd' + (texture ? 1 : 0) + (geometry.attributes.color ? 1 : 0);
+    m.customProgramCacheKey = () => 'crowd' + (texture ? (texture.userData.cutout ? 2 : 1) : 0) + (geometry.attributes.color ? 1 : 0);
     b.mesh = new THREE.Mesh(g, m);
     b.mesh.frustumCulled = false; b.mesh.castShadow = true; b.mesh.receiveShadow = true; b.mesh.customDepthMaterial = this.depthMaterial;
     this.group.add(b.mesh);
@@ -127,6 +131,7 @@ export class Crowd {
       d[o++] = m00 * b00 + m01 * b10 + m02 * b20; d[o++] = m00 * b01 + m01 * b11 + m02 * b21; d[o++] = m00 * b02 + m01 * b12 + m02 * b22; d[o++] = m00 * t.x + m01 * t.y + m02 * t.z + p.x;
       d[o++] = m10 * b00 + m11 * b10 + m12 * b20; d[o++] = m10 * b01 + m11 * b11 + m12 * b21; d[o++] = m10 * b02 + m11 * b12 + m12 * b22; d[o++] = m10 * t.x + m11 * t.y + m12 * t.z + p.y;
       d[o++] = m20 * b00 + m21 * b10 + m22 * b20; d[o++] = m20 * b01 + m21 * b11 + m22 * b21; d[o++] = m20 * b02 + m21 * b12 + m22 * b22; d[o++] = m20 * t.x + m21 * t.y + m22 * t.z + p.z;
+      if (this.mirrored[slot]) { d[o - 12] = -d[o - 12]; d[o - 11] = -d[o - 11]; d[o - 10] = -d[o - 10]; d[o - 9] = -d[o - 9]; }
     }
   }
 
@@ -137,6 +142,7 @@ export class Crowd {
     d[o++] = (1 - yy - zz) * s; d[o++] = (xy - wz) * s; d[o++] = (xz + wy) * s; d[o++] = pos.x;
     d[o++] = (xy + wz) * s; d[o++] = (1 - xx - zz) * s; d[o++] = (yz - wx) * s; d[o++] = pos.y;
     d[o++] = (xz - wy) * s; d[o++] = (yz + wx) * s; d[o++] = (1 - xx - yy) * s; d[o++] = pos.z;
+    if (this.mirrored[slot]) { d[o - 12] = -d[o - 12]; d[o - 11] = -d[o - 11]; d[o - 10] = -d[o - 10]; d[o - 9] = -d[o - 9]; }
   }
   /** Place any of a row's slots by index (0..SLOTS-1): for bodies that are not people, such as a horse made of rigid pieces. */
   setSlot(row, index, pos, q, s = 1) { this.setProp(row, index - RIG_BONES, pos, q, s); }

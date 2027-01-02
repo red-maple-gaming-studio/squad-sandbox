@@ -1,5 +1,5 @@
 // The people of the three quarters (world/quarters.js): stallholders, customers, soldiers, the horse and cart, the
-// players on the festival stage and the crowd before it. Each quarter has a cast and a crowd of its own, made the
+// players on the festival stage and the crowd before it, and the clan units of Clan Battle 3D on a visit. Each quarter has a cast and a crowd of its own, made the
 // first time somebody looks at it, and it stands still and undrawn while the view is elsewhere.
 import { V3, Q, DEG, RAD } from '../core/umath.js';
 import { Rng } from '../core/rng.js';
@@ -10,6 +10,8 @@ import { trs } from '../world/meshbuilder.js';
 import { smooth } from '../world/plan.js';
 import { VIEW_DIST } from '../world/quarters.js';
 import { Horse } from '../../../battle3d/src/horse.js';
+import { Unit } from '../../../battle3d/src/unit.js';
+import { UNITS } from '../../../battle3d/src/roster.js';
 import { Mounted } from './mounted.js';
 import { makeCart, TOW } from './caravan.js';
 
@@ -43,7 +45,7 @@ export class Quarters {
 class Cast {
   constructor(game, site) {
     this.game = game; this.site = site; this.time = 0;
-    const plan = game.plan, want = site.cast.length + site.walks.length + (site.players || []).length + 8;
+    const plan = game.plan, want = site.cast.length + site.walks.length + (site.players || []).length + 8 + (site.clans || []).length * 2;
     this.crowd = new Crowd(want); game.scene.add(this.crowd.group);
     const sim = this.sim = new CrowdSim({ plan, assets: game.assets, crowd: this.crowd }); sim.rng = new Rng(site.seed * 17);
     const at = (x, y) => site.world(site.at(x, y)), focus = site.focus ? site.world(site.focus) : null;
@@ -77,7 +79,23 @@ class Cast {
     const ARMS = { townguard: 'spear', pikeman: 'pike', swordsman: 'sword', crossbowman: 'crossbow', archer: 'bow', knight: 'sword' };
     for (const g of site.guards) { const p = this.make(g.kind, 1, 'adult', ARMS[g.kind]); p.role = 'guard'; p.place(g.x, g.z, g.yaw * RAD); p.stand(SETS.guard, 9999, null, true, g.yaw * RAD); }
     if (site.cartRoute) this.cart(site);
+    this.muster(site);
     this.tick(0.001);
+  }
+
+  /** The clan units of Clan Battle 3D on a visit: each takes the free spot nearest to the place it was given. */
+  muster(site) {
+    const plan = this.game.plan, hosts = { assets: this.game.assets, crowd: this.crowd, fx: this.game.fx, sfx: (...a) => this.game.sfx(...a), glow() {} }, at = (x, y) => site.world(site.at(x, y));
+    const gap = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+    const ways = site.walks.flatMap(w => { const p = []; for (let i = 0; i < w[3].length; i += 2) p.push(at(w[3][i], w[3][i + 1])); return p.map((q, i) => [q, p[(i + 1) % p.length], 0.7]); });
+    if (site.cartRoute) site.cartRoute.forEach((q, i, r) => ways.push([q, r[(i + 1) % r.length], 1.9]));
+    const taken = this.sim.people.filter(p => p.role !== 'rounds' && !p.external).map(p => [p.x, p.z, 0.45]); this.units = []; this.posts = [];
+    for (const [id, px, py, turn] of site.clans || []) {
+      const d = UNITS.find(u => u.id === id), r = d.mount ? 1.25 : id === 'black-coffinbearer' ? 0.8 : 0.5, [x0, z0] = at(px, py); let best = null;
+      for (let k = 0; k < 900 && !best; k++) { const a = k * 2.39996, R = 0.24 * Math.sqrt(k), x = x0 + Math.cos(a) * R, z = z0 + Math.sin(a) * R; if (!plan.blocked(x, z, r) && taken.every(t => Math.hypot(x - t[0], z - t[1]) > r + t[2] + 0.15) && ways.every(([p, q, w]) => gap(x, z, p, q) > r + w)) best = [x, z]; }
+      if (!best) { console.warn('no room for ' + id); continue; }
+      const u = new Unit(hosts, d, 0); u.show(new V3(best[0], 0, best[1]), turn + site.turn); this.units.push(u); taken.push([...best, r]); this.posts.push({ x: best[0], z: best[1], r, y: 1.2 });
+    }
   }
 
   make(role, male, age, carry = 'none') {
@@ -131,6 +149,7 @@ class Cast {
     for (const p of this.sim.people) if (p.pauseFor > 0 && (p.pauseFor -= dt) <= 0) p.next();
     // the players keep to their marks: a take that wanders is drawn back before it can leave the boards
     for (const p of this.sim.people) if (p.role === 'player') { const a = p.actor.position, k = Math.min(1, dt * 1.5); a.x += (p.homeX - a.x) * k; a.z += (p.homeZ - a.z) * k; }
+    this.sim.moving.push(...this.posts); for (const u of this.units) u.tick(dt);
     this.sim.tick(dt); if (this.mounted) this.mounted.tick(dt);
     this.crowd.update();
   }

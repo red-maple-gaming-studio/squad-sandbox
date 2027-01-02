@@ -110,15 +110,20 @@ at a fixed angle, which gives a near-isometric view with no sky.
 
 How it is made:
 
-- Code in `battle3d/src/`: `roster.js` (the 35 units: build, skin, cloth colours, gear, weapon kit), `outfit.js` (dresses a body and builds helmets, hats, weapons, shields, skirts and packs in code),
-  `attacks.js` (the eight attack kits), `unit.js` (one unit: idle, walk, strike, shots), `horse.js`, `board.js`, `game.js` (turns, roster, camera).
+- Each unit follows its own Maple Ink v3 character sheet (35 sheets, eight views each). What a unit wears and carries is listed piece by piece in `roster.js`.
+- Code in `battle3d/src/`: `roster.js` (the clans and the 35 units: build, colours, clothes, gear, weapon kit), `cut.js` (the cutting table: cuts tunics, robes, trousers, skirts, belts and straps
+  from the shape of the body, pulled taut and laid over what is already worn), `patterns.js` (cloth textures and clan emblems, painted in code), `gear.js` (hats, hair, weapons, shields, bags, the coffin),
+  `outfit.js` (dresses a unit and joins its pieces into few draw calls), `horsebody.js` (the living horse, the skeleton horse, tack and horse cloth),
+  `attacks.js` (the attack kits), `unit.js` (one unit: idle, walk, strike, shots), `horse.js` (the horse's gait), `board.js`, `game.js` (turns, roster, camera).
   It uses the town's rig, motion files, crowd renderer, leg IK, materials, ink pass, particles and sound from `town/src/`.
 - Bodies are the same Quaternius characters as the town, recoloured per clan; everything they wear on top or carry is generated in code. No new files are loaded.
 - Idle and walk of the units on foot are recorded motion (the town's CMU takes). The arms that hold a weapon or shield are placed by IK on top of it.
-- Attacks are keyed by hand, one per kit: sword, axe, pike, bow, staff, throw, smash and the rider's lance. Each has wind-up, contact, recoil and recovery, and the weapon is snapped onto the point it hits.
+- The rig is left-handed, so each unit is worked out as its mirror image and drawn turned back (`crowd.mirror`). That keeps weapons in the same hand as on the sheets.
+- Clan units also stand in the three v3 scenes of Market Town: the `CLANS` table in `town/src/world/quarters.js` says who stands where, `town/src/scenes/quarters.js` places them.
+- Attacks are keyed by hand, one per kit: sword, axe, pike, bow, staff, throw (right or left hand), smash and the rider's lance. Each has wind-up, contact, recoil and recovery, and the weapon is snapped onto the point it hits.
 - The horse is built and animated in code (no horse model or recorded horse motion): hooves are planted and stepped by gait, legs solved by IK. The rider's seat is posed by hand.
 - The yard (`board.js`) is built in code from the town's houses, props and materials. Six yard guards stand along the walls; skirts and banners sway in the vertex shader.
-- Everyone is drawn about 7% taller and slimmer than the base body, with a smaller head.
+- Everyone is drawn about 5% taller and 7% slimmer than the base body, with a smaller head.
 - Arrows, magic orbs and thrown pouches fly as small props; sparks, dust and sound are made in code.
 - The battle is a show: targets are picked by simple rules and nobody takes damage or falls.
 

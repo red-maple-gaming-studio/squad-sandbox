@@ -22,8 +22,14 @@ function slerpDir(a, b, t) {
   const th = Math.acos(clamp(a.dot(b), -1, 1)); if (th < 1e-4 || t <= 0) return a; if (t >= 1) return b;
   const s = Math.sin(th); return a.mul(Math.sin((1 - t) * th) / s).add(b.mul(Math.sin(t * th) / s)).normalized;
 }
+const flip = v => new V3(-v.x, v.y, v.z);   // between the world and its mirror image
 const v3 = (a, i) => new V3(a[i], a[i + 1], a[i + 2]);
 
+/**
+ * The baked rig and motion are left-handed, so a unit lives in the mirror image of the world (x turned over) and is drawn
+ * turned back: its weapon is then in its own right hand, as on the sheets. Everything inside works in mirrored
+ * coordinates (p, h, yaw, order); what the game sees and gives (pos, home, points, show, carry) is in the world's.
+ */
 export class Unit {
   constructor(game, def, side) {
     this.game = game; this.def = def; this.side = side; this.id = def.id; this.name = def.name;
@@ -33,14 +39,15 @@ export class Unit {
     this.kit = KITS[def.kit]; this.arms = new Arms(a);
     this.hold = this.kit.hold.slice();
     this.leftKind = this.held.left;
-    if (this.leftKind === 'carry') { this.hold.splice(GL, 3, ...CARRY.L); this.hold.splice(AL, 3, ...CARRY.aL); this.hold[WL] = 1; }
+    if (this.leftKind === 'hang') { this.hold.splice(GL, 3, ...CARRY.L); this.hold.splice(AL, 3, ...CARRY.aL); this.hold[WL] = 1; }
+    if (this.held.right === 'hang') { this.hold.splice(GR, 3, ...CARRY.R); this.hold.splice(AR, 3, ...CARRY.aL); this.hold[WR] = 1; }
     if (def.kit === 'rider' && !this.leftKind) { this.leftKind = 'rein'; this.hold.splice(GL, 3, -0.14, 1.12, 0.36); this.hold.splice(AL, 3, 0, 1, 0); }
     this.arms.shieldUp = this.leftKind === 'shield' ? V3.up : null;
     a.curlR = this.hold[WR] > 0 ? 0.9 : 0.3; a.curlL = this.hold[WL] > 0 || this.leftKind ? 0.9 : 0.3;
-    this.horse = def.mount ? new Horse(crowd, def.mount, p => game.sfx('hoof', p, 0.5)) : null;
+    this.horse = def.mount ? new Horse(crowd, def.mount, p => game.sfx('hoof', flip(p), 0.5)) : null; if (this.horse) crowd.mirror(this.horse.row);
     a.afterSolve = () => this.overlay();
     this.vals = this.hold.slice(); this.dt = 0;
-    this.shown = false; this.home = new V3(); this.homeYaw = 0; this.pos = new V3(); this.yaw = 0;
+    this.shown = false; this.h = new V3(); this.hy = 0; this.p = new V3(); this.yaw = 0;
     this.state = 'idle'; this.path = []; this.then = null; this.kt = -1; this.order = null; this.cued = false;
     this.flinch = 0; this.shot = null; this.rideSpeed = 0;
     this.walk = a.clips[def.walk] || a.clips.walk_b; this.idleAt = 0;
@@ -48,21 +55,23 @@ export class Unit {
     this.hideProps();
     crowd.hide(a.slot); if (this.horse) this.horse.hide();
   }
+  get pos() { return flip(this.p); }
+  get home() { return flip(this.h); }
   get busy() { return this.state !== 'idle'; }
   get scale() { return this.actor.scale; }
 
   // ---------- placing ----------
   show(home, yaw) {
-    this.shown = true; this.home = home.clone(); this.homeYaw = yaw; this.pos = home.clone(); this.yaw = yaw;
+    yaw = -yaw; this.shown = true; this.h = flip(home); this.hy = yaw; this.p = flip(home); this.yaw = yaw;
     this.state = 'idle'; this.path = []; this.kt = -1; this.order = null; this.shot = null; this.flinch = 0; this.rideSpeed = 0; this.vals = this.hold.slice();
-    const a = this.actor; a.position = this.pos.clone(); a.yaw = yaw; a.clip = null; a.prev = null; a.resetFeet(); a.lookWeightTarget = 0;
-    if (this.horse) this.horse.place(this.pos, yaw); else this.nextIdle(true);
+    const a = this.actor; a.position = this.p.clone(); a.yaw = yaw; a.clip = null; a.prev = null; a.resetFeet(); a.lookWeightTarget = 0;
+    if (this.horse) this.horse.place(this.p, yaw); else this.nextIdle(true);
     this.hideProps();
   }
   /** Held by the pointer while the squads are being arranged: stands wherever it is put. */
   carry(p) {
-    this.pos = new V3(p.x, 0, p.z); this.home = this.pos.clone();
-    if (this.horse) this.horse.place(this.pos, this.yaw); else { const a = this.actor; a.position = this.pos.clone(); a.resetFeet(); }
+    this.p = new V3(-p.x, 0, p.z); this.h = this.p.clone();
+    if (this.horse) this.horse.place(this.p, this.yaw); else { const a = this.actor; a.position = this.p.clone(); a.resetFeet(); }
   }
   hide() { this.shown = false; this.game.crowd.hide(this.actor.slot); if (this.horse) this.horse.hide(); }
   hideProps() { for (let k = 0; k < 6; k++) this.game.crowd.setProp(this.actor.slot, k, new V3(0, -50, 0), Q.identity, 0); }
@@ -78,27 +87,28 @@ export class Unit {
    * via?: V3[] (the way there), onHit?: () => void, done?: () => void }
    */
   attack(o) {
+    o = { ...o, at: o.point, point: flip(o.point), stand: o.stand ? flip(o.stand) : null, via: (o.via || []).map(flip) };
     this.order = o; this.cued = false;
     const strike = () => { this.face(o.point, () => { this.state = 'strike'; this.kt = 0; }); };
     if (this.kit.ranged || !o.stand) strike(); else this.go([...(o.via || []), o.stand], strike);
   }
   go(points, then) {
     this.path = points.map(p => p.clone()); this.then = then; this.state = 'turn';
-    if (!this.horse) { const a = this.actor; a.rate = HURRY; a.play(this.walk, 0.3, Math.random()); this.pos = new V3(a.position.x, this.pos.y, a.position.z); this.yaw = a.yaw; }
+    if (!this.horse) { const a = this.actor; a.rate = HURRY; a.play(this.walk, 0.3, Math.random()); this.p = new V3(a.position.x, this.p.y, a.position.z); this.yaw = a.yaw; }
   }
-  face(point, then) { this.faceYaw = Math.atan2(point.x - this.pos.x, point.z - this.pos.z) * RAD; this.then = then; this.state = 'face'; }
+  face(point, then) { this.faceYaw = Math.atan2(point.x - this.p.x, point.z - this.p.z) * RAD; this.then = then; this.state = 'face'; }
   finish() {
     const o = this.order; this.order = null;
-    const rest = () => { this.faceYaw = this.homeYaw; this.then = () => { this.state = 'idle'; if (o && o.done) o.done(); }; this.state = 'face'; };
-    if (V3.distance(this.pos.flat(), this.home.flat()) > 0.2) this.go([...(o && o.via ? o.via.slice().reverse() : []), this.home], rest); else rest();
+    const rest = () => { this.faceYaw = this.hy; this.then = () => { this.state = 'idle'; if (o && o.done) o.done(); }; this.state = 'face'; };
+    if (V3.distance(this.p.flat(), this.h.flat()) > 0.2) this.go([...(o && o.via ? o.via.slice().reverse() : []), this.h], rest); else rest();
   }
   /** Struck: a short recoil. */
   hit() { this.flinch = 1; if (this.horse) this.horse.toss = 1; }
   /** Where a blow aimed at this unit lands, coming from `from`. */
   hitPoint(from) {
     const d = from.sub(this.pos).flat().normalized;
-    if (this.horse) { const c = this.horse.chest(); return new V3(c.x + d.x * 0.1, c.y, c.z + d.z * 0.1); }
-    return new V3(this.pos.x + d.x * BODY_GAP, this.pos.y + 1.22 * this.scale * (1 - (this.actor.stoop || 0) * 0.006), this.pos.z + d.z * BODY_GAP);
+    if (this.horse) { const c = flip(this.horse.chest()); return new V3(c.x + d.x * 0.1, c.y, c.z + d.z * 0.1); }
+    return new V3(this.pos.x + d.x * BODY_GAP, this.p.y + 1.22 * this.scale * (1 - (this.actor.stoop || 0) * 0.006), this.p.z + d.z * BODY_GAP);
   }
 
   // ---------- frame ----------
@@ -112,25 +122,25 @@ export class Unit {
       case 'idle':
         if (!mounted) {
           if (!a.clip || a.clip.loop) this.nextIdle();
-          else if (a.clipDone || a.clipTime >= this.idleEnd) { if (V3.distance(this.bodyAt(), this.home.flat()) > 0.45) { this.order = null; this.go([this.home], () => { this.faceYaw = this.homeYaw; this.then = () => { this.state = 'idle'; this.nextIdle(); }; this.state = 'face'; }); } else this.nextIdle(); }
+          else if (a.clipDone || a.clipTime >= this.idleEnd) { if (V3.distance(this.bodyAt(), this.h.flat()) > 0.45) { this.order = null; this.go([this.h], () => { this.faceYaw = this.hy; this.then = () => { this.state = 'idle'; this.nextIdle(); }; this.state = 'face'; }); } else this.nextIdle(); }
         }
         break;
       case 'turn': {   // turn on the spot towards the next point before setting off
         if (!this.path.length) { this.arrive(); break; }
-        const to = this.path[0], want = Math.atan2(to.x - this.pos.x, to.z - this.pos.z) * RAD;
-        if (Math.abs(deltaAngle(this.yaw, want)) < 50 || V3.distance(to.flat(), this.pos.flat()) < 0.3) this.state = 'walk';
+        const to = this.path[0], want = Math.atan2(to.x - this.p.x, to.z - this.p.z) * RAD;
+        if (Math.abs(deltaAngle(this.yaw, want)) < 50 || V3.distance(to.flat(), this.p.flat()) < 0.3) this.state = 'walk';
         else turnTo(want, mounted ? 170 : 420);
         break;
       }
       case 'walk': {
-        const to = this.path[0], d = to.sub(this.pos).flat(), dist = d.magnitude, want = Math.atan2(d.x, d.z) * RAD;
+        const to = this.path[0], d = to.sub(this.p).flat(), dist = d.magnitude, want = Math.atan2(d.x, d.z) * RAD;
         if (mounted) {
           const last = this.path.length === 1, top = dist < 2.2 && last ? RIDE_WALK : RIDE_SPEED;
           this.rideSpeed = moveTowards(this.rideSpeed, top, dt * 5); travel = this.rideSpeed * dt;
         }
         this.yaw = lerpAngle(this.yaw, want, dt * (mounted ? 5 : 9));
-        if (dist <= Math.max(travel, 0.04)) { this.pos = new V3(to.x, this.pos.y, to.z); this.path.shift(); if (!this.path.length) this.arrive(); }
-        else this.pos = this.pos.add(d.mul(travel / dist));
+        if (dist <= Math.max(travel, 0.04)) { this.p = new V3(to.x, this.p.y, to.z); this.path.shift(); if (!this.path.length) this.arrive(); }
+        else this.p = this.p.add(d.mul(travel / dist));
         break;
       }
       case 'face':
@@ -146,30 +156,30 @@ export class Unit {
       }
     }
     // standing, a unit keeps its head up and its eyes on the other side (the recorded takes look at the ground)
-    if (this.state !== 'strike') { a.lookTarget = this.pos.add(V3.heading(this.state === 'idle' ? this.homeYaw : this.yaw).mul(9)).add(new V3(0, 1.62 * a.scale, 0)); a.lookWeightTarget = 0.8; }
-    if (mounted) { this.rideSpeed = this.state === 'walk' ? this.rideSpeed : 0; this.horse.pos = this.pos.clone(); this.horse.yaw = this.yaw; this.horse.frame(dt); }
-    else if (this.state === 'walk') { a.position = this.pos.clone(); a.yaw = this.yaw; }
+    if (this.state !== 'strike') { a.lookTarget = this.p.add(V3.heading(this.state === 'idle' ? this.hy : this.yaw).mul(9)).add(new V3(0, 1.62 * a.scale, 0)); a.lookWeightTarget = 0.8; }
+    if (mounted) { this.rideSpeed = this.state === 'walk' ? this.rideSpeed : 0; this.horse.pos = this.p.clone(); this.horse.yaw = this.yaw; this.horse.frame(dt); }
+    else if (this.state === 'walk') { a.position = this.p.clone(); a.yaw = this.yaw; }
     else if (this.state === 'turn' || this.state === 'face') a.yaw = this.yaw;
     this.solve(dt);
     if (this.shot) this.fly(dt);
   }
   /** Standing takes shift their weight about; this is where the body really is. */
   bodyAt() { const p = this.actor.pose.wpos[this.actor.rig.pelvis]; return new V3(p.x, 0, p.z); }
-  syncFromActor() { const a = this.actor; this.pos = new V3(a.position.x, this.pos.y, a.position.z); }
+  syncFromActor() { const a = this.actor; this.p = new V3(a.position.x, this.p.y, a.position.z); }
   arrive() {
     const a = this.actor;
-    if (!this.horse) { a.rate = 1; this.nextIdle(); a.position = this.pos.clone(); }
+    if (!this.horse) { a.rate = 1; this.nextIdle(); a.position = this.p.clone(); }
     const t = this.then; this.then = null; this.state = 'wait'; if (t) t();
   }
 
   onCue() {
     const k = this.kit, o = this.order, g = this.game; if (!o) return;
-    const land = () => { if (o.target) o.target.hit(); if (o.onHit) o.onHit(o.point, this); };
-    if (!k.ranged) { g.sfx(k.sound, o.point, 0.9, 0.9 + Math.random() * 0.2); land(); return; }
+    const land = () => { if (o.target) o.target.hit(); if (o.onHit) o.onHit(o.at, this); };
+    if (!k.ranged) { g.sfx(k.sound, o.at, 0.9, 0.9 + Math.random() * 0.2); land(); return; }
     g.sfx(k.sound, this.pos, 0.6, 1.1);
     if (this.held.left === 'bow') this.shot = { kind: 'arrow', slot: BOW.arrow, from: this.nock.clone(), to: o.point, t: 0, time: clamp(V3.distance(this.nock, o.point) / 26, 0.18, 0.7), arc: 0.25, land };
-    else if (k.cast) this.shot = { kind: 'orb', slot: 0, from: this.staffHead(), to: o.point, t: 0, time: clamp(V3.distance(this.pos, o.point) / 13, 0.3, 1.1), arc: 0.3, land, col: this.held.props.orb || [2, 2, 2] };
-    else this.shot = { kind: 'pouch', slot: 0, from: this.fistR.clone(), to: o.point, t: 0, time: clamp(V3.distance(this.pos, o.point) / 9, 0.5, 1.3), arc: 1.6, land };
+    else if (k.cast) this.shot = { kind: 'orb', slot: 0, from: this.staffHead(), to: o.point, t: 0, time: clamp(V3.distance(this.p, o.point) / 13, 0.3, 1.1), arc: 0.3, land, col: this.held.props.orb || [2, 2, 2] };
+    else this.shot = { kind: 'pouch', slot: 0, from: (k.left ? this.fistL : this.fistR).clone(), to: o.point, t: 0, time: clamp(V3.distance(this.p, o.point) / 9, 0.5, 1.3), arc: 1.6, land };
   }
   staffHead() { return this.fistR.add(this.aimR.mul(0.8 * this.scale)); }
   fly(dt) {
@@ -177,7 +187,7 @@ export class Unit {
     const u = clamp01(s.t), at = p => { const q = V3.lerpU(s.from, s.to, p); q.y += Math.sin(p * Math.PI) * s.arc; return q; };
     const p = at(u), dir = at(Math.min(1, u + 0.02)).sub(at(Math.max(0, u - 0.02))).normalized;
     c.setProp(this.actor.slot, s.slot, s.kind === 'arrow' ? p.sub(dir.mul(0.7 * this.scale)) : p, s.kind === 'pouch' ? Q.euler(u * 500, 0, u * 200) : Q.look(dir), s.kind === 'orb' ? 1 + Math.sin(u * 30) * 0.15 : this.scale);
-    if (s.kind === 'orb') this.game.glow(p, s.col, 2);
+    if (s.kind === 'orb') this.game.glow(flip(p), s.col, 2);
     if (s.t >= 1) { c.setProp(this.actor.slot, s.slot, new V3(0, -50, 0), Q.identity, 0); this.shot = null; s.land(); }
   }
 
@@ -186,6 +196,7 @@ export class Unit {
     // the kit's numbers for this frame, eased a little so an arm has some weight
     const want = this.kt >= 0 ? this.kit.track.sample(Math.min(this.kt, this.kit.length)) : this.hold, k = 1 - Math.exp(-dt * 24);
     for (let i = 0; i < N; i++) this.vals[i] += (want[i] - this.vals[i]) * (i === SNAP ? 1 - Math.exp(-dt * 40) : k);
+    a.curlL = Math.max(this.leftKind ? 0.9 : 0.3, 0.9 * this.vals[WL]);   // the free hand closes when it takes the shaft
     if (this.horse) {
       // seated: no recorded motion. The hips ride the saddle, the legs go to the stirrups, the rest is the kit.
       const h = this.horse, pose = a.pose, rig = a.rig, s = a.scale, seat = h.saddle(), rot = h.bodyRot;
@@ -193,7 +204,7 @@ export class Unit {
       this.root = new V3(seat.x, seat.y - (rig.hipHeight - 0.07) * s, seat.z);
       pose.hips = new V3(0, rig.hipHeight, 0);
       pose.solveWorld(this.root, rot, s);
-      a.position = this.pos.clone(); a.yaw = this.yaw;
+      a.position = this.p.clone(); a.yaw = this.yaw;
       this.overlay();
       const side = 0.3 * h.size + 0.05, stir = x => h.bodyPoint(new V3(x / h.size, (SADDLE * h.size - 0.66 * s) / h.size, 0.16));
       for (const L of [true, false]) {
@@ -236,20 +247,21 @@ export class Unit {
       aimR = dir; gripR = V3.lerpU(gripR, o.point.sub(dir.mul(this.kit.len * s)), snap);
     }
     this.aimR = aimR;
-    if (v[WR] > 0.01) { arms.solveArm(false, gripR, aimR, false, v[WR], rot.rot(new V3(0.75, -0.8, -0.4))); this.fistR = pose.wpos[rig.handR].add(pose.wrot[rig.handR].mul(rig.restWorldRot[rig.handR].inverse).rot(GRIP_R.mul(s))); }
+    if (v[WR] > 0.01) { arms.solveArm(false, gripR, aimR, false, v[WR], rot.rot(new V3(0.75 - 0.6 * clamp01(aimR.y), -0.8, -0.4))); this.fistR = pose.wpos[rig.handR].add(pose.wrot[rig.handR].mul(rig.restWorldRot[rig.handR].inverse).rot(GRIP_R.mul(s))); }
     else this.fistR = pose.wpos[rig.handR].clone();
     let gripL = W(GL), aimL = D(AL), wL = v[WL];
     if (this.kit.shaftL && wL > 0.01) { gripL = gripR.add(aimR.mul(this.kit.shaftL * s)); aimL = aimR; }
     else if (this.kit.ground && snap > 0.001 && o) gripL = V3.lerpU(gripL, o.point.add(rot.rot(new V3(-0.24 * s, 0, 0))), snap);
-    if (wL > 0.01) arms.solveArm(true, gripL, aimL, this.leftKind === 'shield' || this.leftKind === 'carry' || this.leftKind === 'rein', wL, rot.rot(new V3(-0.75, -0.8, -0.4)));
+    if (wL > 0.01) arms.solveArm(true, gripL, aimL, this.leftKind === 'shield' || this.leftKind === 'rein', wL, rot.rot(new V3(-0.75, -0.8, -0.4)));
+    this.fistL = wL > 0.01 ? gripL : pose.wpos[rig.handL].clone();
     if (this.held.left === 'bow') this.bow(gripL, rot);
-    if (this.held.props.pouch && this.kt > 0.2 && !this.cued) this.game.crowd.setProp(a.slot, 0, this.fistR, Q.identity, s);
+    if (this.held.props.pouch && this.kt > 0.2 && !this.cued) this.game.crowd.setProp(a.slot, 0, this.kit.left ? this.fistL : this.fistR, Q.identity, s);
   }
 
   bow(grip, rot) {
     const c = this.game.crowd, slot = this.actor.slot, s = this.scale, o = this.order, k = this.kit;
-    const aim = this.kt >= 0 && o ? V3.lerp(rot.rot(V3.forward), o.point.add(new V3(0, 0.25, 0)).sub(grip).normalized, clamp01(this.kt / 0.4) * clamp01((k.length - this.kt) / 0.4)).normalized : rot.rot(new V3(0.25, 0, 1)).normalized;
-    const q = Q.look(aim, V3.up), tip = sy => grip.add(q.rot(new V3(0, sy * BOW.tip * s, -BOW.belly * s)));
+    const aim = this.kt >= 0 && o ? V3.lerp(rot.rot(V3.forward), o.point.add(new V3(0, 0.25, 0)).sub(grip).normalized, clamp01(this.kt / 0.4) * clamp01((k.length - this.kt) / 0.4)).normalized : rot.rot(new V3(-0.5, 0.05, 1)).normalized;
+    const q = Q.look(aim, V3.up), tip = sy => grip.add(q.rot(new V3(0, sy * this.held.bowTip * s, -BOW.belly * s)));
     const drawn = this.kt >= k.drawFrom && !this.cued, nock = drawn ? this.fistR : grip.add(q.rot(new V3(0, 0, -BOW.belly * s)));
     this.nock = nock;
     c.setProp(slot, BOW.stave, grip, q, s);

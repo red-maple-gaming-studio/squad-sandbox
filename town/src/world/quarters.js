@@ -220,7 +220,8 @@ function festival(s) {
   const ROLES = [['goodwife', 0], ['villager', 1], ['maid', 0], ['tunic', 1], ['baker', 0], ['farmer', 1], ['tunic', 1], ['goodwife', 0], ['merchant', 1], ['villager', 1]];
   const P = [[420, 440], [475, 415], [515, 475], [548, 500], [590, 440], [630, 415], [425, 545], [468, 530], [300, 490], [568, 590], [620, 545], [655, 530], [720, 505], [762, 560], [788, 515], [685, 590], [725, 600], [495, 640], [532, 660], [648, 650], [692, 680], [602, 700], [800, 620], [835, 595], [550, 750], [790, 705], [760, 760], [838, 730], [882, 745], [925, 620], [960, 620], [925, 735], [975, 700], [1005, 690], [945, 775], [855, 790], [700, 790], [875, 590],
     [645, 610], [612, 625], [668, 635], [708, 640], [745, 640], [770, 665], [735, 690], [660, 715], [625, 745], [580, 660], [555, 690], [515, 690], [735, 735], [810, 760], [855, 700], [895, 705], [905, 660], [960, 655], [985, 640], [1030, 655], [1045, 700], [1015, 735], [985, 755], [915, 775], [790, 600], [815, 565], [560, 545], [505, 545], [450, 600], [410, 500], [640, 360], [690, 375], [930, 300], [965, 290], [880, 300], [845, 325]];
-  P.forEach(([x, y], i) => { const [r, m] = ROLES[(i * 7) % 10]; s.cast.push([r, m, ['adult', 'adult', 'youth', 'adult', 'elder'][i % 5], x, y, 0, x < 600 ? 'chat' : 'crowd']); });
+  const clear = (x, y) => s.clans.every(([id, a, b]) => Math.hypot(x - a, (y - b) * 1.4) > (/rider|coffin/.test(id) ? 78 : 42));   // the clan units get a little room
+  P.forEach(([x, y], i) => { if (!clear(x, y)) return; const [r, m] = ROLES[(i * 7) % 10]; s.cast.push([r, m, ['adult', 'adult', 'youth', 'adult', 'elder'][i % 5], x, y, 0, x < 600 ? 'chat' : 'crowd']); });
   s.focus = s.at(1000, 500);
   // on the stage: a singer, a dancer, a lute and a drum
   s.players = [['lord', 1, 'adult', -0.9, 0.5, 'sing'], ['tunic', 1, 'youth', 0.5, 0.9, 'dance'], ['tunic', 1, 'adult', 1.5, -0.95, 'lute'], ['villager', 1, 'elder', 2.3, -0.25, 'drum']];
@@ -228,6 +229,12 @@ function festival(s) {
   s.walks = [['goodwife', 0, 'adult', [560, 400, 680, 440, 790, 350, 680, 440], 'basket'], ['tunic', 1, 'adult', [380, 560, 440, 610, 560, 620, 440, 610], 'jug'], ['farmer', 1, 'adult', [1180, 560, 1290, 500, 1400, 440, 1290, 500]]];
 }
 
+// Where the clan units stand: [unit, px, py, turn (0 faces the camera)]. All 35 are in one quarter or another.
+const CLANS = {
+  square: [['ly-pikeman', 400, 530, -20], ['ly-fighter', 345, 560, 15], ['ly-axeman', 290, 530, 40], ['ly-medic', 265, 430, 50], ['ly-novice', 480, 490, -30], ['ly-bowman', 300, 440, 20], ['ly-rider', 850, 610, -40], ['red-fighter', 850, 335, 10], ['red-pikeman', 960, 345, -15], ['red-axeman', 905, 385, 30], ['red-bowman', 1000, 660, -45], ['red-novice', 940, 590, -30]],
+  street: [['red-rider', 1060, 650, -40], ['red-medic', 400, 600, 20], ['frost-fighter', 640, 660, -30], ['frost-pikeman', 740, 620, -10], ['frost-axeman', 480, 560, 10], ['frost-bowman', 880, 620, -20], ['frost-novice', 860, 480, 40], ['frost-medic', 920, 520, -30], ['frost-rider', 820, 540, -35], ['jade-rider', 290, 590, 35], ['jade-fighter', 1130, 480, -20], ['jade-pikeman', 1160, 560, -40]],
+  festival: [['jade-axeman', 760, 300, 10], ['jade-bowman', 735, 400, 25], ['jade-novice', 800, 360, -20], ['jade-medic', 480, 440, 15], ['black-rider', 306, 483, 35], ['black-coffinbearer', 336, 588, 25], ['black-fighter', 446, 620, 20], ['black-pikeman', 281, 564, 40], ['black-axeman', 475, 610, 10], ['black-bowman', 1107, 540, -30], ['black-novice', 1166, 483, -25]],
+};
 const LAYOUT = [
   { id: 'square', name: 'Market square', x: 78, z: -98, turn: 135, seed: 61, build: square },
   { id: 'street', name: 'Market street', x: 122, z: 84, turn: 0, seed: 67, build: street },
@@ -239,5 +246,5 @@ export const inQuarter = (x, z, grow = 0) => LAYOUT.some(q => Math.hypot(x - q.x
 /** Build the three. `batches()` makes a fresh WorldBatches; returns the sites with their batches in `w`. */
 export function buildQuarters(plan, feat, batches) {
   const Lot = plan._houses[0].constructor;
-  return plan.quarters = LAYOUT.map(o => { const s = new Site(batches(), plan, feat, Lot, o); s.build(s); s.w.place(IDENT); return s; });
+  return plan.quarters = LAYOUT.map(o => { const s = new Site(batches(), plan, feat, Lot, o); s.clans = CLANS[o.id]; s.build(s); s.w.place(IDENT); return s; });
 }

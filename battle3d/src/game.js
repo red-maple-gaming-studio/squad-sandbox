@@ -43,7 +43,7 @@ export class Game {
   async init(canvas, options) {
     const say = options.progress || (() => {});
     this.time = 0; this.fps = 60; this.onNote = null;
-    this.stage = new YardStage(canvas); this.stage.v3 = false; this.scene = this.stage.scene; this.camera = this.stage.camera;
+    this.stage = new YardStage(canvas); this.scene = this.stage.scene; this.camera = this.stage.camera;
     this.rig = new CameraRig(this.camera, canvas);
     this.camera.fov = 2 * Math.atan(Math.tan(10 * Math.PI / 180) / LENS) * 180 / Math.PI; this.stage.ink.uniforms.uEdge.value = 0.012 / LENS;
     this.rig.pitch = () => PITCH;
@@ -63,9 +63,9 @@ export class Game {
     // every unit exists once for each side to begin with (entries 0..34, in roster order); copies are added after them
     this.units = [0, 1].map(side => UNITS.map(d => new Unit(this, d, side)));
     // a few soldiers of the yard stand along the walls and watch
-    const guard = (from, i) => { const d = UNITS.find(u => u.id === from); return { ...d, id: 'guard-' + i, name: 'Yard guard', cloth: { ...d.cloth, body: [0.5, 0.46, 0.4], arms: [0.62, 0.56, 0.46] } }; };
+    const guard = from => { const d = UNITS.find(u => u.id === from); return { ...d, name: 'Yard guard' }; };
     this.watchers = [['frost-pikeman', 2.85, 7.75, 180], ['jade-pikeman', -2.85, 7.75, 180], ['red-fighter', 13.3, -3.1, -90], ['jade-bowman', 13.35, 3.3, -90], ['ly-axeman', -13.3, 2.9, 90], ['frost-fighter', -13.35, -3.4, 90]]
-      .map(([from, x, z, yaw], i) => { const u = new Unit(this, guard(from, i), 0); u.show(new V3(x, 0, z), yaw); return u; });
+      .map(([from, x, z, yaw]) => { const u = new Unit(this, guard(from), 0); u.show(new V3(x, 0, z), yaw); return u; });
     this.clan = [options.left || 'ly', options.right || 'red'];
     this.mode = 'battle'; this.fight = 'stopped'; this.turn = 0; this.onChange = null;   // fight: 'stopped' | 'running' | 'paused'
     this.mark = new THREE.Mesh(new THREE.PlaneGeometry(CELL - 0.14, CELL - 0.14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6fd06a, transparent: true, opacity: 0.5, depthWrite: false }));
